@@ -182,7 +182,7 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
   - Tests: 0,5 y 5 se aceptan (bordes); 4,5 → 9 medias estrellas y `value()` 4,5; `0`, `-1`, `5.5`, `4.3` y
     `null` → `INVALID_RATING` en `stars`; constructor con 0 y con 11 lanza; (3, 26) → 4,333…; sin
     valoraciones no hay media; un test por invariante del resumen.
-- [ ] **2. Aplicación.**
+- [x] **2. Aplicación.** Revisado el 2026-11-24.
   - Puerto `RatingRepository`: `save(courseId, userId, RatingScore, ratedAt)` (*upsert*),
     `find(courseId, userId)` → `Optional<RatingScore>`, `summaryOf(courseId)` → `RatingSummary`.
   - `CourseRepository.findAuthorId` (decisión L) en el puerto, `InMemoryCourseRepository`, el falso de
@@ -245,6 +245,22 @@ revisión».
   - Revisión: sin cambios pedidos. Nota menor: `everyHalfStepRoundTrips` calcula lo esperado con la misma
     fórmula que el código; lo que de verdad prueba es la ida y vuelta de `value()`.
 
+- 2026-11-24: **paso 2 (aplicación) hecho y revisado.** `RatingRepository`, `RateCourse`, `FindMyRating` y sus
+  resultados en `application/rating/`; `findAuthorId` en el puerto de cursos y sus tres implementaciones.
+  654 tests en verde (614 + 40), sin avisos; rojo comprobado antes.
+  - Los records de resultado viven en `RatingOutcome` (patrón de `Publication`): `CourseNotFound` implementa
+    los dos resultados sellados, así que consultar no puede dar `OwnCourse` y el compilador lo sabe. `Found`
+    lleva un `Optional` (decisión de los estudiantes).
+  - `RateCourse` guarda y **después** lee el resumen, para que incluya la nota recién guardada.
+  - `AdjustableClock` e `InMemoryCourseRepository` pasan a `public`: los tests de valoraciones están en otro
+    paquete (`application/rating/`). Se descarta mover esos tests a `application/course/`, porque no
+    coincidirían con el paquete de lo que prueban.
+  - `JdbcCourseRepository.findAuthorId` está escrito pero **sin ejecutar** contra ninguna base: su prueba
+    manual es del paso 3.
+  - Revisión: `aCourseWithoutRatingsHasNoSummary` (en `RateCourseTest`) probaba el repositorio falso, no el
+    caso de uso: eliminado. Que `summaryOf` da `NONE` sin valoraciones sigue cubierto de forma indirecta por
+    `FindMyRatingTest.askingStoresNothingAndChangesNoSummary`.
+
 ## Pendiente para más adelante
 
 - Cuando exista «Eliminar cuenta»: qué pasa con sus valoraciones. Hoy la clave ajena a `users` no tiene
@@ -254,18 +270,19 @@ revisión».
 
 ## Relevo
 
-- **Estado:** paso 1 hecho y revisado (`RatingScore`, `RatingSummary`, `INVALID_RATING`). 614 tests en verde.
-- **Toca:** paso 2 (aplicación). El implementador propone primero; el orquestador revisa.
+- **Estado:** pasos 1 y 2 hechos y revisados (dominio y casos de uso). 654 tests en verde.
+- **Toca:** paso 3 (persistencia). El implementador propone primero; el orquestador revisa.
 - **Dudas abiertas:** ninguna. Los nombres de clases de los pasos son orientativos: se fijan en la propuesta
   de cada paso.
-- **Riesgos:** el paso 2 añade `findAuthorId` a un puerto que ya existe: hay que implementarlo en sus tres
-  implementaciones (memoria, el falso de `PublishCourseVersionTest` y JDBC) sin tocar lo demás. El paso 5
-  cambia el contrato de todas las respuestas de cursos; la decisión M evita tocar la consulta de búsqueda,
-  pero hay que revisar que ninguna respuesta se quede sin `rating`.
-- **Qué mirar en la próxima revisión (paso 2):** el orden 404 → 403 → 400 (decisión N) con sus tests de
-  precedencia; que en los tres rechazos no se guarde nada; que el resumen devuelto incluya la nota recién
-  guardada; que `findAuthorId` en JDBC solo lea `courses` (sin versiones ni contenido); que la aplicación
-  no dependa de `web` ni de JDBC.
+- **Riesgos:** el paso 3 no tiene tests automáticos: la prueba manual es la única garantía del SQL, así que
+  su salida tiene que quedar en «Progreso». Se hace en un contenedor **desechable** (como en
+  `busqueda-autor-fecha.md`, líneas 178–186), nunca en la base de desarrollo. El paso 5 cambia el contrato de
+  todas las respuestas de cursos; la decisión M evita tocar la consulta de búsqueda, pero hay que revisar
+  que ninguna respuesta se quede sin `rating`.
+- **Qué mirar en la próxima revisión (paso 3):** la migración coincide con el borrador (PK, `CHECK`, claves
+  ajenas) y sigue el estilo de `004` (`IF NOT EXISTS`); el *upsert* actualiza `half_stars` **y** `rated_at`;
+  el resumen usa `COALESCE` y devuelve `NONE` sin filas; `findAuthorId` probado con un curso existente y
+  otro inexistente; cada punto de la lista de la prueba manual con su salida; el contenedor, borrado.
 - **Acuerdos de proceso:** el orquestador indica el modelo y el esfuerzo de cada paso (tabla de «Tareas») y,
   al aprobar un paso, propone su mensaje de commit (estilo del repositorio: `add:`/`fix:`/`test:`/`docs:`,
   en inglés, terminado en `(ratings task N)`); el commit lo hacéis vosotros. Pedir primero una
@@ -274,4 +291,5 @@ revisión».
 
 ## Siguiente paso
 
-Abrir un chat implementador para el paso 2 con el mensaje que prepara el orquestador.
+Abrir un chat implementador para el paso 3 (Sonnet 5.5, esfuerzo medio) con el mensaje que prepara el
+orquestador.

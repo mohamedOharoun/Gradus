@@ -32,6 +32,12 @@ public interface CourseRepository {
     Optional<CourseVersion> findVersion(UUID courseId, int version);
 
     /**
+     * El id del autor del curso, sin cargar versiones ni contenido; vacío si el curso no existe. Sirve para
+     * comprobar la existencia y el autor antes de valorar.
+     */
+    Optional<UUID> findAuthorId(UUID courseId);
+
+    /**
      * Busca entre las últimas versiones (§4.5) las que cumplen {@link CourseSearch#matches}, ordenadas por
      * fecha de publicación descendente y después por id del curso, para que el orden sea total.
      */

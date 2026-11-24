@@ -21,7 +21,6 @@ import java.util.UUID;
  * comprobar e insertar ocurren de una vez, sin que otra publicación se cuele en medio.
  */
 public final class InMemoryCourseRepository implements CourseRepository {
-
     /**
      * Orden total compartido por {@code search} y {@code findByAuthor}: fecha de publicación descendente y
      * desempate por id como texto ascendente, coincidiendo con el orden byte a byte de UUID en PostgreSQL
@@ -97,6 +96,12 @@ public final class InMemoryCourseRepository implements CourseRepository {
                 .filter(summary -> summary.author().id().equals(authorId))
                 .sorted(LATEST_FIRST)
                 .toList();
+    }
+
+    @Override
+    public synchronized Optional<UUID> findAuthorId(UUID courseId) {
+        return Optional.ofNullable(versionsByCourse.get(courseId))
+                .map(versions -> versions.getLast().summary().author().id());
     }
 
     /** Cuántas versiones hay guardadas en total, para comprobar que un rechazo no guarda nada. */

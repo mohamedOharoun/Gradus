@@ -49,6 +49,7 @@ public final class JdbcCourseRepository implements CourseRepository {
             FOR UPDATE OF c
             """;
     private static final String SELECT_SHA256 = "SELECT sha256 FROM course_versions WHERE course_id = ? AND version = ?";
+    private static final String SELECT_AUTHOR_ID = "SELECT author_id FROM courses WHERE id = ?";
     private static final String UPDATE_LATEST_VERSION = "UPDATE courses SET latest_version = ? WHERE id = ?";
 
     private static final String SELECT_LATEST = "SELECT " + CourseRows.SUMMARY_COLUMNS + ", v.content "
@@ -118,6 +119,19 @@ public final class JdbcCourseRepository implements CourseRepository {
     @Override
     public Optional<CourseVersion> findVersion(UUID courseId, int version) {
         return findOne(SELECT_VERSION, List.of(courseId, version));
+    }
+
+    /** Solo lee la tabla {@code courses}: ni versiones ni contenido. */
+    @Override
+    public Optional<UUID> findAuthorId(UUID courseId) {
+        return transactions.inSnapshot(connection -> {
+            try (PreparedStatement select = connection.prepareStatement(SELECT_AUTHOR_ID)) {
+                select.setObject(1, courseId);
+                try (ResultSet row = select.executeQuery()) {
+                    return row.next() ? Optional.of(row.getObject("author_id", UUID.class)) : Optional.empty();
+                }
+            }
+        });
     }
 
     /** El total y la página se leen de la misma foto de la base de datos ({@link Transactions#inSnapshot}). */

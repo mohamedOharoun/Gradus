@@ -192,6 +192,11 @@ class PublishCourseVersionTest {
             }
 
             @Override
+            public Optional<UUID> findAuthorId(UUID courseId) {
+                return repository.findAuthorId(courseId);
+            }
+
+            @Override
             public Page<CourseSummary> search(CourseSearch search, PageRequest page) {
                 return repository.search(search, page);
             }

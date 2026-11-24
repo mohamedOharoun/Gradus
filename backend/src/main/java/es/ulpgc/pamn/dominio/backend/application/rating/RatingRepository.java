@@ -1,0 +1,27 @@
+package es.ulpgc.pamn.dominio.backend.application.rating;
+
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Puerto de salida: dónde se guardan las valoraciones (una por usuario y curso). La aplicación no sabe si
+ * es PostgreSQL o memoria.
+ */
+public interface RatingRepository {
+
+    /**
+     * <i>Upsert</i>: guarda la nota de {@code userId} para el curso o, si ya había una, la sustituye junto
+     * con su fecha. Debe ser atómico: dos peticiones a la vez no pueden dejar dos notas.
+     */
+    void save(UUID courseId, UUID userId, RatingScore score, Instant ratedAt);
+
+    /** La nota de ese usuario en ese curso; vacío si aún no ha valorado. */
+    Optional<RatingScore> find(UUID courseId, UUID userId);
+
+    /** Número y suma de las valoraciones del curso; {@link RatingSummary#NONE} si no tiene ninguna. */
+    RatingSummary summaryOf(UUID courseId);
+}
