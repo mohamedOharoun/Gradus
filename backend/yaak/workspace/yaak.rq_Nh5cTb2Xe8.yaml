@@ -1,0 +1,45 @@
+type: http_request
+model: http_request
+id: rq_Nh5cTb2Xe8
+createdAt: 2026-11-24T10:05:00.000000000
+updatedAt: 2026-11-24T10:05:00.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_vR4kLm2QxN
+authentication: {}
+authenticationType: null
+body:
+  text: 'null'
+bodyType: application/json
+description: 'El cuerpo es literalmente null: 400 MALFORMED_BODY en body (antes daba 500: Javalin lanza una NullPointerException y no una JacksonException).'
+headers:
+- enabled: true
+  name: Content-Type
+  value: application/json
+  id: null
+- enabled: true
+  name: Authorization
+  value: Bearer ${[ response.body.path(request='rq_ta4QvZtty8', path='$.token') ]}
+  id: null
+method: PUT
+name: Valorar con el cuerpo null (400)
+sortPriority: 7.5
+url: ${[ baseUrl ]}/api/courses/${[ response.body.path(request='rq_jAYMWnPgxc', path='$.course.id') ]}/ratings/me
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto

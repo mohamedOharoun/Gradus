@@ -1,0 +1,40 @@
+type: http_request
+model: http_request
+id: rq_Bv8dHt1Ku4
+createdAt: 2026-11-24T09:51:14.000000000
+updatedAt: 2026-11-24T09:51:14.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_vR4kLm2QxN
+authentication: {}
+authenticationType: null
+body: {}
+bodyType: null
+description: 'Un UUID válido sin curso: 404 COURSE_NOT_FOUND en id (solo un curso inexistente es 404; «no has valorado» es 200).'
+headers:
+- enabled: true
+  name: Authorization
+  value: Bearer ${[ response.body.path(request='rq_ta4QvZtty8', path='$.token') ]}
+  id: null
+method: GET
+name: Ver la valoración de un curso inexistente (404)
+sortPriority: 13.0
+url: ${[ baseUrl ]}/api/courses/00000000-0000-0000-0000-0000000000ff/ratings/me
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto

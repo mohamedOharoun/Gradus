@@ -1,0 +1,40 @@
+type: http_request
+model: http_request
+id: rq_Gi4pXc7Zs5
+createdAt: 2026-11-24T09:51:15.000000000
+updatedAt: 2026-11-24T09:51:15.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_vR4kLm2QxN
+authentication: {}
+authenticationType: null
+body: {}
+bodyType: null
+description: 'Un {id} que no es un UUID: 404 COURSE_NOT_FOUND en id.'
+headers:
+- enabled: true
+  name: Authorization
+  value: Bearer ${[ response.body.path(request='rq_ta4QvZtty8', path='$.token') ]}
+  id: null
+method: GET
+name: Ver la valoración con un id que no es UUID (404)
+sortPriority: 14.0
+url: ${[ baseUrl ]}/api/courses/no-es-un-uuid/ratings/me
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto

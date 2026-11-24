@@ -11,7 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Repositorio falso para tests: guarda los usuarios en un mapa indexado por correo. */
-final class InMemoryUserRepository implements UserRepository {
+public final class InMemoryUserRepository implements UserRepository {
 
     private final Map<Email, User> usersByEmail = new ConcurrentHashMap<>();
     private final Set<UUID> authors = ConcurrentHashMap.newKeySet();

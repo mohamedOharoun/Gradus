@@ -14,7 +14,7 @@ import java.util.UUID;
  * así que guardar dos veces sustituye. Los métodos {@code synchronized} hacen el papel de la atomicidad del
  * {@code INSERT … ON CONFLICT} de PostgreSQL.
  */
-final class InMemoryRatingRepository implements RatingRepository {
+public final class InMemoryRatingRepository implements RatingRepository {
 
     private record Key(UUID courseId, UUID userId) {
     }

@@ -205,7 +205,7 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
   - Prueba a mano en un PostgreSQL **desechable** (nunca en la base de desarrollo sin permiso): el `CHECK`
     rechaza 0 y 11; el *upsert* sustituye; las claves ajenas rechazan curso o usuario inexistentes; curso sin
     valoraciones → (0, 0); `findAuthorId` con curso existente e inexistente. La salida, en «Progreso».
-- [ ] **4. Web.**
+- [x] **4. Web.** Revisado el 2026-11-24 (con la corrección del cuerpo `null`).
   - Controlador, DTOs (`stars`, `rating { average, count }`), `ErrorCode.CANNOT_RATE_OWN_COURSE` y
     `ErrorCodeTest`, rutas en `App` con `requireSession.around`. Un `{id}` que no es UUID → 404 (`PathIds`).
   - Yaak: 200, 400, 401, 403, 404 e id no UUID, en `PUT` y `GET`.
@@ -223,7 +223,8 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
   - Tests: página con cursos con y sin valoraciones; el orden y el total no cambian; una versión antigua
     lleva la valoración del curso; el 201 lleva `null` y `0`; JSON con `rating`; la batería de búsqueda,
     intacta. Prueba manual de `ANY` en el contenedor desechable y Yaak de búsqueda y detalle.
-- [ ] **6. Cierre.** Batería completa, Yaak completo, revisión final, «Pendiente» y «Relevo».
+- [ ] **6. Cierre.** Batería completa, Yaak completo, revisión final, «Pendiente» y «Relevo». Limpieza de esta
+  tarea: `RatingEndpointsTest` pasa a usar `RatingTestServer` (hoy tiene su propia copia del montaje).
 
 Reglas de cada paso: **tests primero** (en rojo, después en verde), `mvn test` en verde y sin avisos nuevos,
 y una entrada en «Progreso». Cada comportamiento descrito aquí o en un comentario lleva su propio test,
@@ -241,7 +242,8 @@ revisión».
     `Rating` se confundiría con el `rating { average, count }` del JSON y queda libre para la valoración
     completa (curso, usuario, nota y fecha). El campo del JSON sigue siendo `stars`.
   - `RatingSummary` usa `long` porque `COUNT` y `SUM` son `bigint` en PostgreSQL.
-  - `of(Double)` también rechaza `NaN` y los infinitos (no llegan desde JSON, pero el dominio no se fía).
+  - `of(Double)` también rechaza `NaN` y los infinitos, que sí pueden llegar desde JSON (`"NaN"` y `1e400`,
+    ver paso 4).
   - Revisión: sin cambios pedidos. Nota menor: `everyHalfStepRoundTrips` calcula lo esperado con la misma
     fórmula que el código; lo que de verdad prueba es la ida y vuelta de `value()`.
 
@@ -308,34 +310,177 @@ revisión».
     - Con `jshell` no se probó concurrencia: la atomicidad del *upsert* es la garantía de `ON CONFLICT`, no algo
       medido aquí.
 
+- 2026-11-24: **paso 4 (web) hecho — pendiente de revisión.** `RatingController` y los DTOs en `web/rating/`,
+  `CANNOT_RATE_OWN_COURSE` en `ErrorCode`, las dos rutas en `App` y la sección de valoraciones en
+  `api-cursos.md`. `mvn test`: **701** tests en verde (654 + 47), sin avisos; rojo comprobado antes (no
+  compilaba) y repetido en los tres bloques de tests.
+  - **Estado y cuerpo de cada resultado** (un `switch` sin `default` sobre `RateCourseResult` y sobre
+    `FindMyRatingResult`): `Rated` → 200 `{stars, rating{average,count}}` · `Rejected` → 400 con los errores del
+    dominio (`INVALID_RATING` en `stars`) · `OwnCourse` → 403 `CANNOT_RATE_OWN_COURSE` en el campo **`id`**
+    (como `NOT_COURSE_AUTHOR`; la decisión K solo fijaba el código) · `CourseNotFound` → 404 en `id` · `Found` →
+    200 `{stars}` o `{stars: null}`.
+  - **Orden HTTP** (distinto del orden de decisión N, que es el del caso de uso): sesión (401) → `{id}` UUID
+    (404, sin leer el cuerpo) → cuerpo legible (400 `MALFORMED_BODY`) → caso de uso. Consecuencia: un JSON roto
+    sobre un curso inexistente o propio da **400**, no 404 ni 403, porque `bodyAsClass` va antes de llamar al caso
+    de uso. Está fijado con un test y escrito en `api-cursos.md`.
+  - **`ObjectMapper` (riesgo del Relevo):** el de Javalin 7.2.4 es `JavalinJackson.defaultMapper()`, un
+    `new ObjectMapper()` al que solo se añaden módulos si están en el classpath (Kotlin, jsr310…), y no hay
+    ninguno; `App` no toca `config.jsonMapper`. Por eso coincide con el de los tests de hoy. Aun así, los tests
+    nuevos usan `new JavalinJackson()` (la clase del servidor), y un test fija «sin módulos registrados» para que
+    avise si alguien añade uno. Contrastado con el servidor real (tabla de abajo): coincide en todo.
+  - **Hallazgo:** el comentario de `RatingScore.isOnTheScale` dice que `NaN` e infinitos «no llegan desde JSON».
+    Sí pueden: `"stars": "NaN"` llega como `NaN` y `1e400` como `Infinity`. El dominio los rechaza igual
+    (`INVALID_RATING`), así que no hay fallo; quedan fijados en `RateCourseRequestTest`. El comentario sigue
+    sin corregir (es del paso 1).
+  - **Tests nuevos, todos en ficheros nuevos:** `RateCourseRequestTest` (17: los seis cuerpos de la decisión J, más
+    `NaN`, `1e400`, campo desconocido, cuerpo vacío, raíz que no es objeto, array y booleano en `stars`, texto que
+    no es JSON, mapper sin módulos), `RatingResponsesTest` (9: forma de cada cuerpo, `null` escrito y no omitido,
+    `5.0`, media sin redondear, los dos errores nuevos) y `RatingEndpointsTest` (21). `ErrorCodeTest` (existente)
+    incluye el código nuevo.
+  - **`RatingEndpointsTest` es un patrón nuevo:** levanta un Javalin real en el puerto 0 (con
+    `java.net.http.HttpClient`, sin dependencias nuevas ni base de datos) con casos de uso y `RequireSession` reales
+    sobre repositorios en memoria. Cubre lo que ningún test cubría: el estado y el cuerpo de cada resultado y el
+    orden de las comprobaciones HTTP. Las rutas se registran a mano en el test porque en `App` están dentro de
+    `main`: **no prueba el cableado de `App`** (eso lo prueba la tabla de abajo). Apaga el banner de Javalin
+    (`showJavalinBanner = false`) para no llenar la salida; los INFO de Jetty siguen saliendo.
+  - **Cambios fuera de los ficheros nuevos** (todos mínimos): `PathIds` pasa a `public` (clase y `courseId`; `version`
+    sigue de paquete) porque el controlador está en otro paquete; `InMemorySessionRepository`,
+    `InMemoryUserRepository` e `InMemoryRatingRepository` pasan a `public` (solo la palabra), como en el paso 2.
+  - **`RatingSummaryResponse(average, count)` está pensado para el paso 5:** el `rating` de los metadatos usará el
+    mismo DTO. `api-cursos.md` **no** documenta aún `rating` en los metadatos (todavía no existe).
+  - `courseNotFound` queda copiado en tres sitios (`CoursePublicationController`, `CourseCatalogController` y
+    `RatingController`). No toqué los otros dos (no son de esta petición): candidato a refactor.
+  - **No cubierto:** un cuerpo de más de 2 MiB da el 413 genérico de Javalin, no un `ErrorResponse` (pasa igual en
+    `POST /api/users`); `DELETE` sobre la ruta (fuera de alcance); concurrencia (como en el paso 3, es la
+    garantía de `ON CONFLICT`).
+  - **Cómo se probó con Yaak — importante:** **no pude manejar Yaak** (es una aplicación gráfica). Escribí las
+    peticiones en `backend/yaak/workspace/` (carpeta «Cursos · Valoraciones», prioridad 6, 17 peticiones, que
+    reutilizan las cuentas, los tokens y el curso de «Cursos · Publicación») y lancé **las mismas peticiones con
+    `curl`**; la salida de abajo es de `curl`, **no de Yaak**. Los YAML no se han abierto en Yaak: falta que los
+    sincronicéis y los enviéis una vez (orden y requisitos, en la descripción de la carpeta).
+  - **Entorno desechable (la base de desarrollo no se tocó):** contenedor `gradus-pg-scratch` (`postgres:18-alpine`,
+    `127.0.0.1:55432`, sin volumen) con las migraciones 001–005 aplicadas con `psql`, y el servidor desde
+    `target/classes` con `GRADUS_DB_PORT=55432` y `GRADUS_HTTP_PORT=7071`. Todo borrado al terminar (contenedor,
+    proceso y `/tmp`); `gradus-postgres` (5432) quedó como estaba. Durante la sesión dejó de escuchar un proceso en
+    el 7070 (el servidor de desarrollo, pid 37029): no fui yo, solo envié una señal al mío (el del 7071).
+  - **Resultado de cada petición** (`curl`, servidor en el 7071; autora = dueña del curso, otra cuenta = lectora):
+    ```
+    1  GET  sin haber valorado (otra cuenta)   200 {"stars":null}
+    2  PUT  {"stars": 4.5}                       200 {"stars":4.5,"rating":{"average":4.5,"count":1}}
+    3  GET  tras valorar                         200 {"stars":4.5}
+    4  PUT  {"stars": 3} (sustituye)             200 {"stars":3.0,"rating":{"average":3.0,"count":1}}
+    5  GET  siendo la autora                     200 {"stars":null}
+    6  PUT  {"stars": 4.3}                       400 INVALID_RATING en stars
+    7  PUT  {}                                   400 INVALID_RATING en stars
+    8  PUT  {"stars": "abc"}                     400 MALFORMED_BODY en body
+    9  PUT  la autora valora su curso            403 CANNOT_RATE_OWN_COURSE en id
+    10 PUT  UUID sin curso (…0ff)                404 COURSE_NOT_FOUND en id
+    11 PUT  id "no-es-uuid"                      404 COURSE_NOT_FOUND en id
+    12 PUT  sin token                            401 UNAUTHENTICATED
+    13 PUT  token inventado                      401 UNAUTHENTICATED
+    14 GET  UUID sin curso                       404 COURSE_NOT_FOUND en id
+    15 GET  id "no-es-uuid"                      404 COURSE_NOT_FOUND en id
+    16 GET  sin token                            401 UNAUTHENTICATED
+    17 GET  token inventado                      401 UNAUTHENTICATED
+    ```
+    Cuerpos de la decisión J contra el servidor real (PUT de la otra cuenta): `"4.5"` → 200 (4,5) ·
+    `4.50000000000000001` → 200 (4,5) · `null` → 400 · `0` → 400 · `5.5` → 400 · `-1` → 400 · `0.5` → 200 ·
+    `5` → 200 (`5.0`) · `"NaN"` → 400 `INVALID_RATING` · `1e400` → 400 `INVALID_RATING` · campo desconocido →
+    400 `MALFORMED_BODY` · cuerpo vacío → 400 `MALFORMED_BODY` · `4.5` suelto → 400 `MALFORMED_BODY`. Con dos
+    lectoras (5 y 4): `{"stars":4.0,"rating":{"average":4.5,"count":2}}`, y la tabla guardó 10 y 8 medias
+    estrellas con `rated_at` distinto.
+- 2026-11-24: **revisión del paso 4: un cambio pedido.** 701 tests en verde y sin avisos; todo lo demás, aprobado.
+  - **Fallo:** un cuerpo que es literalmente `null` da **500**. `JavalinJackson.fromJsonString("null", …)` lanza
+    `NullPointerException: readValue(...) must not be null` (comprobado con `jshell`), no un `JacksonException`,
+    así que no lo recoge `ExceptionHandlers.invalidJson`. Debe ser 400 `MALFORMED_BODY` en `body`, sin guardar
+    nada, con su test. **No vale** un manejador global de `NullPointerException`: convertiría fallos del
+    servidor en 400.
+  - Lo mismo pasa en `POST /api/users` y `POST /api/sessions` (también usan `bodyAsClass`): no es de esta
+    petición, queda en «Pendiente».
+  - El «hallazgo» sobre `NaN` e infinitos era del documento, no del código: el comentario de
+    `RatingScore.isOnTheScale` es correcto. Corregida la entrada del paso 1.
+  - Falta que los estudiantes sincronicéis las 17 peticiones en Yaak y las enviéis una vez: la tabla de
+    arriba es de `curl`.
+- 2026-11-24: **corrección del paso 4 (cuerpo `null`) hecha — pendiente de revisión.** `PUT` con cuerpo `null` → 400
+  `MALFORMED_BODY` en `body`. `mvn test`: **708** tests en verde (701 + 7), sin avisos; rojo comprobado antes (los
+  tres tests del `null` daban 500, como en la revisión; los otros cuatro ya pasaban porque guardan el orden).
+  - **Pieza reutilizable:** `web/RequestBody.read(ctx, Class)` → `Optional<T>` (vacío si el cuerpo es
+    literalmente `null`) y `ExceptionHandlers.malformedBody(ctx)` (el 400 que ya daba `invalidJson`, extraído; este
+    lo sigue usando). `RatingController` las usa; `UserController` y `SessionController` no se han tocado y
+    podrán usarlas igual. La `NullPointerException` se recoge **solo alrededor de `bodyAsClass`**, no hay
+    manejador global (el resto del controlador y del caso de uso siguen sin tragarse ninguna NPE).
+  - **Desviación de la propuesta aprobada:** propuse un método privado en el controlador; lo subí a `RequestBody`
+    pública porque el Relevo pedía una pieza reutilizable en los otros dos controladores.
+  - **Tests:** `RatingNullBodyTest` (7, fichero nuevo y no `RatingEndpointsTest`, por la regla de ficheros nuevos):
+    `null`, `null` con espacios y salto de línea, `null` sobre curso inexistente y sobre el propio (400, como
+    cualquier JSON roto), `null` con id no UUID (404), sin token (401), no se guarda nada y un cuerpo válido
+    después sigue dando 200. El montaje del servidor está en `RatingTestServer` (nuevo, reutilizable);
+    **`RatingEndpointsTest` conserva su propia copia del montaje** (no lo toqué, está revisado): candidato a
+    migrar a `RatingTestServer`.
+  - `api-cursos.md` menciona el cuerpo `null` y lo distingue de `{"stars": null}` (objeto sin nota →
+    `INVALID_RATING`).
+  - **Yaak:** nueva petición «Valorar con el cuerpo null (400)» (18 en la carpeta; prioridad 7,5, entre la del
+    `stars` no numérico y la del 403). Probada con `curl` en un contenedor desechable nuevo (la base de
+    desarrollo no se tocó; contenedor, proceso y `/tmp` borrados después):
+    ```
+    PUT null                         400 MALFORMED_BODY en body
+    PUT " null\n" (espacio y salto)   400 MALFORMED_BODY en body
+    PUT null, curso inexistente      400 MALFORMED_BODY
+    PUT null, siendo la autora       400 MALFORMED_BODY
+    PUT null, id no UUID             404 COURSE_NOT_FOUND
+    PUT null, sin token              401 UNAUTHENTICATED
+    GET tras los null                200 {"stars":null}   (y la tabla sin filas)
+    PUT {"stars": 4.5} después       200 {"stars":4.5,"rating":{"average":4.5,"count":1}}
+    ```
+    El `curl` se hizo **antes** de subir la lectura del cuerpo a `RequestBody` (mismo comportamiento: era mover
+    el método); lo cubre `RatingNullBodyTest`, que corrió después con el servidor de Javalin real.
+  - **Yaak no muestra las peticiones nuevas — sin resolver.** Comprobado: los 18 YAML se leen sin error, el `id`
+    de cada uno coincide con su nombre de fichero y tienen exactamente las mismas claves que las 51 peticiones y
+    las 5 carpetas anteriores. `yaak.log` muestra que Yaak vigila `backend/yaak/workspace` y que reacciona a los
+    cambios (`Cancelling watch` → `Watching directory` a las 10:06:20, justo tras editar los ficheros), pero no
+    registra ninguna sincronización de disco a la app (el único `Applying sync ops` del log, del 23-11, es
+    `fs_create`, que es Yaak escribiendo ficheros). Hallé un defecto mío, corregido: puse `createdAt` y
+    `updatedAt` a las 10:55 (una hora inventada, en el futuro) en lugar de la real (09:51). No sé si era la
+    causa. No puedo ver la interfaz: si sigue sin aparecer, hay que comprobarlo a mano (abajo).
+- 2026-11-24: **paso 4 revisado y aprobado.** 708 tests en verde, sin avisos. `RequestBody.read` recoge la
+  `NullPointerException` solo alrededor de `bodyAsClass`, así que no oculta fallos del controlador ni del caso
+  de uso; subirla a una pieza pública (en vez de un método privado) era lo que pedía el Relevo. Queda en manos
+  de los estudiantes que Yaak muestre las 18 peticiones (el comportamiento ya está comprobado con `curl` contra
+  el servidor real y con `RatingEndpointsTest`/`RatingNullBodyTest`).
+
 ## Pendiente para más adelante
 
 - Cuando exista «Eliminar cuenta»: qué pasa con sus valoraciones. Hoy la clave ajena a `users` no tiene
   `ON DELETE` y bloquearía el borrado.
 - Para «Mejor valorados»: con pocas valoraciones, un 5 de una sola persona quedaría por encima de un 4,8 de
   cien. Habrá que decidir un mínimo de valoraciones o una media ponderada.
+- `POST /api/users` y `POST /api/sessions` responden 500 a un cuerpo que es literalmente `null` (mismo fallo
+  que el del paso 4). Cuando se corrija, que sea con la misma pieza que use `RatingController`.
+- `courseNotFound` está copiado en `CoursePublicationController`, `CourseCatalogController` y
+  `RatingController`: candidato a refactor.
+- Un cuerpo de más de 2 MiB da el 413 genérico de Javalin, sin `ErrorResponse` (en todas las rutas).
 
 ## Relevo
 
-- **Estado:** pasos 1–3 hechos y revisados (dominio, casos de uso y persistencia). 654 tests en verde.
-- **Toca:** paso 4 (web). El implementador propone primero; el orquestador revisa.
-- **Dudas abiertas:** ninguna. Los nombres de clases de los pasos son orientativos: se fijan en la propuesta
-  de cada paso.
+- **Estado:** pasos 1–4 hechos y revisados: las dos rutas de valoraciones funcionan. 708 tests en verde.
+  Pendiente de los estudiantes: que Yaak muestre las 18 peticiones de «Cursos · Valoraciones».
+- **Toca:** paso 5 (`rating` en los metadatos), con Opus 5.5 y esfuerzo alto. Propuesta primero.
+- **Dudas abiertas:** ninguna. Lo que el paso deja abierto lo resuelve la propuesta: dónde se compone
+  `RatedCourse` (los casos de uso `FindCourse` y `SearchCourses`, no los controladores) y cómo cambian sus
+  resultados.
 - **Riesgos:**
-  - Probar con Yaak exige la migración `005` en la base de desarrollo (`./gradus.sh db`) y crear
-    valoraciones en ella: **es escribir en la base de desarrollo y hay que pedir permiso antes**. Alternativa
-    sin permiso: levantar el servidor contra el contenedor desechable.
-  - Los tests JSON pueden usar un `ObjectMapper` distinto del de Javalin. Si la configuración difiere (nulos,
-    conversión de `"4.5"`), los tests pasarían y la API real haría otra cosa. Hay que comprobarlo con Yaak.
-  - El paso 5 cambia el contrato de todas las respuestas de cursos; la decisión M evita tocar la consulta de
-    búsqueda, pero hay que revisar que ninguna respuesta se quede sin `rating`.
-- **Qué mirar en la próxima revisión (paso 4):** cada resultado sellado con su estado y código (200, 400
-  `INVALID_RATING` en `stars`, 403 `CANNOT_RATE_OWN_COURSE`, 404 `COURSE_NOT_FOUND`), con un `switch` sin
-  `default` para que el compilador avise si falta uno; las dos rutas detrás de `requireSession.around`;
-  `{id}` no UUID → 404 con `PathIds`; `"stars": null` y `"average": null` presentes en el JSON; los seis
-  cuerpos de la decisión J con su test; `CANNOT_RATE_OWN_COURSE` en `ErrorCodeTest`; `api-cursos.md` (rutas,
-  cuerpos y códigos nuevos para `ApiErrorCode`); peticiones de Yaak guardadas en `backend/yaak/` y su
-  resultado en «Progreso».
+  - Cambia el contrato de **todas** las respuestas de cursos (búsqueda, 201 de publicar y los dos GET):
+    ninguna se puede quedar sin `rating`. Por eso `CourseResponse.from` pierde la versión de un parámetro.
+  - La búsqueda ya funciona y tiene su batería: la consulta paginada **no se toca** (decisión M); el resumen
+    llega en una segunda consulta con los ids de la página. Una página vacía no debe consultar nada.
+  - `summariesOf` en JDBC (`= ANY(?)` con un array de UUID) no tiene test automático: prueba manual en un
+    contenedor desechable, como en los pasos 3 y 4.
+  - La app también lee estos metadatos: el campo es **nuevo** (se añade, no se renombra nada).
+- **Qué mirar en la próxima revisión (paso 5):** `git diff` de `CourseSearchSql` y de la consulta de
+  búsqueda vacío; las cuatro respuestas con `rating`; un curso sin valoraciones da `null`/`0` y no falta en
+  el mapa; la versión antigua lleva la valoración del curso; el 201 no consulta la base; los tests
+  existentes de búsqueda solo cambian lo imprescindible (el tipo del resultado); `api-cursos.md` y la
+  especificación de cursos (§4.4) al día; salida de la prueba manual en «Progreso».
 - **Acuerdos de proceso:** el orquestador indica el modelo y el esfuerzo de cada paso (tabla de «Tareas») y,
   al aprobar un paso, propone su mensaje de commit (estilo del repositorio: `add:`/`fix:`/`test:`/`docs:`,
   en inglés, terminado en `(ratings task N)`); el commit lo hacéis vosotros. Pedir primero una
@@ -344,5 +489,5 @@ revisión».
 
 ## Siguiente paso
 
-Abrir un chat implementador para el paso 4 (Sonnet 5.5, esfuerzo alto) con el mensaje que prepara el
+Abrir un chat implementador para el paso 5 (Opus 5.5, esfuerzo alto) con el mensaje que prepara el
 orquestador.

@@ -1,0 +1,45 @@
+type: http_request
+model: http_request
+id: rq_Zn1rKe9Ci8
+createdAt: 2026-11-24T09:51:08.000000000
+updatedAt: 2026-11-24T09:51:08.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_vR4kLm2QxN
+authentication: {}
+authenticationType: null
+body:
+  text: '{"stars": "abc"}'
+bodyType: application/json
+description: 'Un texto que no es un número: 400 MALFORMED_BODY en body (lo responde el manejador de errores de JSON, no el caso de uso). Un "4.5" entre comillas sí se acepta.'
+headers:
+- enabled: true
+  name: Content-Type
+  value: application/json
+  id: null
+- enabled: true
+  name: Authorization
+  value: Bearer ${[ response.body.path(request='rq_ta4QvZtty8', path='$.token') ]}
+  id: null
+method: PUT
+name: Valorar con un stars que no es un número (400)
+sortPriority: 7.0
+url: ${[ baseUrl ]}/api/courses/${[ response.body.path(request='rq_jAYMWnPgxc', path='$.course.id') ]}/ratings/me
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto

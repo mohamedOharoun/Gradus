@@ -23,6 +23,9 @@ import es.ulpgc.pamn.dominio.backend.application.course.ValidateCourseVersion;
 import es.ulpgc.pamn.dominio.backend.application.progress.EnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.progress.SyncProgress;
 import es.ulpgc.pamn.dominio.backend.application.progress.UnenrollCourse;
+import es.ulpgc.pamn.dominio.backend.application.rating.FindMyRating;
+import es.ulpgc.pamn.dominio.backend.application.rating.RateCourse;
+import es.ulpgc.pamn.dominio.backend.application.rating.RatingRepository;
 import es.ulpgc.pamn.dominio.backend.application.submission.DownloadSubmissionPhoto;
 import es.ulpgc.pamn.dominio.backend.application.submission.ListMySubmissions;
 import es.ulpgc.pamn.dominio.backend.application.submission.SubmissionRepository;
@@ -38,6 +41,7 @@ import es.ulpgc.pamn.dominio.backend.infrastructure.course.JacksonCourseReader;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcCourseExistence;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcCourseRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcEnrollmentRepository;
+import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcRatingRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcSessionRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcSubmissionRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcUserRepository;
@@ -52,6 +56,7 @@ import es.ulpgc.pamn.dominio.backend.web.course.CoursePublicationController;
 import es.ulpgc.pamn.dominio.backend.web.course.MyCoursesController;
 import es.ulpgc.pamn.dominio.backend.web.progress.ProgressController;
 import es.ulpgc.pamn.dominio.backend.web.progress.ProgressRequestReader;
+import es.ulpgc.pamn.dominio.backend.web.rating.RatingController;
 import es.ulpgc.pamn.dominio.backend.web.submission.MultipartErrors;
 import es.ulpgc.pamn.dominio.backend.web.submission.SubmissionController;
 import es.ulpgc.pamn.dominio.backend.web.submission.UploadLimit;
@@ -105,6 +110,10 @@ public final class App {
         CourseCatalogController courseCatalog = new CourseCatalogController(
                 new FindCourse(courseRepository), new SearchCourses(courseRepository, clock));
         MyCoursesController myCourses = new MyCoursesController(new ListMyCourses(courseRepository));
+        RatingRepository ratingRepository = new JdbcRatingRepository(dataSource);
+        RatingController ratingController = new RatingController(
+                new RateCourse(courseRepository, ratingRepository, clock),
+                new FindMyRating(courseRepository, ratingRepository));
 
         // Progreso: una sola instancia del repositorio compartida entre sincronización y baja; el lector es inmutable.
         EnrollmentRepository enrollmentRepository = new JdbcEnrollmentRepository(dataSource);
@@ -143,6 +152,8 @@ public final class App {
             config.routes.post("/api/courses/{id}/versions/validate",
                     requireSession.around(coursePublication::validateVersion));
             config.routes.post("/api/courses/{id}/versions", requireSession.around(coursePublication::publishVersion));
+            config.routes.put("/api/courses/{id}/ratings/me", requireSession.around(ratingController::rate));
+            config.routes.get("/api/courses/{id}/ratings/me", requireSession.around(ratingController::mine));
             config.routes.post("/api/progress/sync", requireSession.around(progress::sync));
             config.routes.delete("/api/progress/enrollments/{courseId}", requireSession.around(progress::unenroll));
             config.routes.post("/api/courses/{id}/exercises/{exerciseId}/submissions",

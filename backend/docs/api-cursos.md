@@ -18,6 +18,8 @@ No se usa `10.0.2.2`: con `targetSdk` 37 (Android 17), la red local exige el per
 | `GET /api/courses?q=&tag=&language=&author=&published=&page=&size=` | no | 200 página · 400 |
 | `GET /api/courses/{id}` | no | 200 última versión con contenido · 404 |
 | `GET /api/courses/{id}/versions/{version}` | no | 200 versión con contenido · 404 |
+| `PUT /api/courses/{id}/ratings/me` | sí | 200 · 400 · 401 · 403 · 404 |
+| `GET /api/courses/{id}/ratings/me` | sí | 200 · 401 · 404 |
 
 - Sesión: cabecera `Authorization: Bearer <token>` (la del inicio de sesión). Sin ella, 401 `UNAUTHENTICATED`.
 - Publicar: el cuerpo es el JSON del curso **tal cual** (no va dentro de otro objeto), hasta 2 MiB. El
@@ -72,6 +74,34 @@ los cursos publicados por el usuario de la sesión, ordenados por `publishedAt` 
 
 **Otros errores** (como en cuentas y sesiones): `{ "errors": [ { "field": "…", "code": "…", "message": "…" } ] }`.
 
+## Valoraciones
+
+Un usuario con sesión valora un curso de 0,5 a 5 estrellas, en pasos de 0,5 (0,5 · 1 · 1,5 … 5). Hay una
+valoración por usuario y curso: valorar otra vez **sustituye** la nota anterior. Es del curso entero, no de
+una versión. El autor no puede valorar su propio curso.
+
+**`PUT /api/courses/{id}/ratings/me`**: cuerpo `{ "stars": 4.5 }`. Respuesta 200, con la nota guardada y la
+valoración del curso, que ya la incluye:
+
+```json
+{ "stars": 4.5, "rating": { "average": 4.333333333333333, "count": 3 } }
+```
+
+- `average` es la media de todas las notas, **sin redondear** (la app decide cómo mostrarla, por ejemplo
+  «4,3»). Los números enteros salen con decimal (`5.0`).
+- `stars` ausente, `null`, `0`, `-1`, `5.5` o `4.3` (fuera de la escala o no es un paso de 0,5): 400
+  `INVALID_RATING` en `stars`. Un número entre comillas (`"4.5"`) se acepta, como en el resto de la API.
+- Un cuerpo que no es JSON, está vacío, es literalmente `null`, no es un objeto, trae un campo desconocido o un
+  `stars` que no es un número (`"abc"`): 400 `MALFORMED_BODY` en `body`. (`{"stars": null}` es otra cosa: un
+  objeto sin nota, 400 `INVALID_RATING`.)
+- Orden de las comprobaciones: sesión (401) → `{id}` es un UUID (404) → cuerpo legible (400
+  `MALFORMED_BODY`) → el curso existe (404) → no eres el autor (403) → nota válida (400 `INVALID_RATING`). Un
+  cuerpo que no es JSON da 400 aunque el curso no exista.
+- Repetir la misma petición deja el mismo estado.
+
+**`GET /api/courses/{id}/ratings/me`**: la nota del usuario, `{ "stars": 4.5 }`, o `{ "stars": null }` si aún
+no ha valorado el curso (también el autor sobre su propio curso). El 404 es solo para un curso que no existe.
+
 ## Búsqueda
 
 - Solo últimas versiones, de la más reciente a la más antigua (desempate por id).
@@ -95,6 +125,8 @@ los cursos publicados por el usuario de la sesión, ordenados por `publishedAt` 
 | `NOT_COURSE_AUTHOR` | 403 | `id` | Publica o valida una versión quien no es el autor |
 | `IDENTICAL_TO_LATEST` | 409 | `body` | Al publicar o validar una versión, el contenido es igual al de la última versión |
 | `INVALID_PARAMETER` | 400 | `page`, `size` o `published` | Parámetro de búsqueda no válido (si hay varios, todos, en ese orden) |
+| `INVALID_RATING` | 400 | `stars` | La nota no está en la escala de 0,5 a 5 en pasos de 0,5, o falta |
+| `CANNOT_RATE_OWN_COURSE` | 403 | `id` | El autor intenta valorar su propio curso |
 
 Los códigos de los problemas del curso (`errors`/`warnings` del informe) están en §3.3 de la
 especificación; la app no necesita traducirlos.

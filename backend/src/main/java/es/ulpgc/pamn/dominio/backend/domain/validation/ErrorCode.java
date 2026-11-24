@@ -47,5 +47,7 @@ public enum ErrorCode {
     /** La entrega es de otra cuenta: solo la puede ver quien la subió (respuesta 403). */
     NOT_SUBMISSION_OWNER,
     /** La nota no está en la escala: de 0,5 a 5 estrellas en pasos de 0,5 (campo «stars», respuesta 400). */
-    INVALID_RATING
+    INVALID_RATING,
+    /** El autor de un curso intenta valorarlo (campo «id», respuesta 403). */
+    CANNOT_RATE_OWN_COURSE
 }

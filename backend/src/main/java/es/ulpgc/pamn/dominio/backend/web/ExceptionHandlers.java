@@ -13,6 +13,11 @@ public final class ExceptionHandlers {
 
     /** Cuerpo que no es JSON válido o no encaja con lo esperado: es culpa del cliente (400), no del servidor (500). */
     public static void invalidJson(JacksonException exception, Context ctx) {
+        malformedBody(ctx);
+    }
+
+    /** El 400 {@code MALFORMED_BODY} de {@link #invalidJson}, para quien reconoce el cuerpo roto por otro camino. */
+    public static void malformedBody(Context ctx) {
         ctx.status(HttpStatus.BAD_REQUEST)
                 .json(ErrorResponse.of("body", ErrorCode.MALFORMED_BODY, "El cuerpo de la petición no es un JSON válido."));
     }

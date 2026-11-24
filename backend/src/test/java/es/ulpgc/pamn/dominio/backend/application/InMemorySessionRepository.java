@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Repositorio de sesiones falso para tests, indexado por el hash del token (como la tabla). */
-final class InMemorySessionRepository implements SessionRepository {
+public final class InMemorySessionRepository implements SessionRepository {
 
     private final Map<SessionTokenHash, Session> sessionsByTokenHash = new ConcurrentHashMap<>();
 
