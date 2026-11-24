@@ -198,7 +198,7 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
     se guarda nada; precedencias (inexistente + nota inválida → `CourseNotFound`; propio + nota inválida →
     `OwnCourse`). `FindMyRating`: sin valorar → vacío; tras valorar → la nota; curso inexistente →
     `CourseNotFound`; el autor sobre su curso → vacío.
-- [ ] **3. Persistencia.**
+- [x] **3. Persistencia.** Revisado el 2026-11-24.
   - `db/init/005_create_course_ratings.sql` (borrador de arriba) y `JdbcRatingRepository`
     (`ON CONFLICT … DO UPDATE SET half_stars = EXCLUDED.half_stars, rated_at = EXCLUDED.rated_at`;
     resumen con `COUNT(*)` y `COALESCE(SUM(half_stars), 0)`).
@@ -261,6 +261,53 @@ revisión».
     caso de uso: eliminado. Que `summaryOf` da `NONE` sin valoraciones sigue cubierto de forma indirecta por
     `FindMyRatingTest.askingStoresNothingAndChangesNoSummary`.
 
+- 2026-11-24: **paso 3 (persistencia) hecho y revisado.** `db/init/005_create_course_ratings.sql`
+  (el borrador, con `IF NOT EXISTS` y comentarios al estilo de `004`) y `JdbcRatingRepository` en
+  `infrastructure/persistence/`. No está conectado en `App` (paso 4). `mvn test`: **654** tests en verde, sin
+  avisos (este paso no añade tests). Revisión: sin cambios pedidos; de acuerdo en no añadir tests unitarios,
+  porque no hay lógica propia que probar sin base de datos.
+  - **Cómo se probó:** contenedor `gradus-pg-scratch` (`postgres:18-alpine`, `127.0.0.1:55432`, sin volumen),
+    migraciones 001–005 aplicadas con `psql` (no con `./gradus.sh db`, que apunta a la base de desarrollo, que no
+    se tocó). El SQL, con `psql`; el Java, con `jshell` (`target/classes` y el driver) contra el puerto 55432.
+    Contenedor borrado al terminar (`docker ps -a` ya no lo lista) y temporales de `/tmp` eliminados.
+  - **`CHECK`, claves ajenas y migración repetida (SQL):**
+    ```
+    1a  half_stars = 0      → ERROR: violates check constraint "course_ratings_half_stars_range"
+    1b  half_stars = 11     → ERROR: violates check constraint "course_ratings_half_stars_range"
+    1c  half_stars = 1 y 10 → INSERT 0 1 (las dos)
+    2a  curso inexistente   → ERROR: violates foreign key constraint "course_ratings_course_id_fkey"
+    2b  usuario inexistente → ERROR: violates foreign key constraint "course_ratings_user_id_fkey"
+    tras 1 y 2: count = 0 (no quedó ninguna fila)
+    8   migración 005 otra vez → NOTICE: relation "course_ratings" already exists, skipping / CREATE TABLE
+    ```
+  - **Repositorios Java (salida real de `jshell`):**
+    ```
+    [5]  summaryOf curso sin valoraciones = RatingSummary[count=0, halfStarSum=0]
+    [7a] find sin valorar                 = Optional.empty
+    [7b] find tras save(9)                = Optional[RatingScore[halfStars=9]]
+    [3a] summaryOf tras 1 nota            = RatingSummary[count=1, halfStarSum=9]
+    [3b] find tras upsert(7)              = Optional[RatingScore[halfStars=7]]
+    [3c] summaryOf tras upsert            = RatingSummary[count=1, halfStarSum=7]   (el número no sube)
+    [4]  summaryOf con dos usuarios       = RatingSummary[count=2, halfStarSum=17] media=OptionalDouble[4.25]
+    [4b] el otro curso sigue sin notas    = RatingSummary[count=0, halfStarSum=0]
+    [6a] findAuthorId curso existente     = Optional[00000000-0000-0000-0000-0000000000a1]  (la autora)
+    [6b] findAuthorId curso inexistente   = Optional.empty
+    ```
+    `rated_at` leído de la tabla tras el *upsert*: la nota de Bob pasó de 10:00 a `2026-11-24 11:30:00+00`
+    (se actualiza la fecha además de la nota).
+  - **Lo que no cuenta el diff:**
+    - **Sin tests unitarios:** las consultas son constantes sin lógica, y la conversión de fila a dominio la
+      hace el constructor de `RatingScore`, ya probado.
+    - `save` usa `inTransaction` aunque sea una sola sentencia, para que el commit y el rollback sigan en
+      `Transactions`; `find` y `summaryOf` usan `inSnapshot`.
+    - `find` hidrata con `new RatingScore(int)`: una fila fuera de 1–10 (imposible por el `CHECK`) lanzaría
+      `IllegalArgumentException` en vez de pasar en silencio.
+    - No hay índice por `user_id`: la clave primaria `(course_id, user_id)` cubre `find` y `summaryOf`; solo
+      haría falta para «mis valoraciones» (fuera de alcance).
+    - La prueba de la migración repetida (comprobación 8) la añadí yo: no estaba en la lista mínima.
+    - Con `jshell` no se probó concurrencia: la atomicidad del *upsert* es la garantía de `ON CONFLICT`, no algo
+      medido aquí.
+
 ## Pendiente para más adelante
 
 - Cuando exista «Eliminar cuenta»: qué pasa con sus valoraciones. Hoy la clave ajena a `users` no tiene
@@ -270,19 +317,25 @@ revisión».
 
 ## Relevo
 
-- **Estado:** pasos 1 y 2 hechos y revisados (dominio y casos de uso). 654 tests en verde.
-- **Toca:** paso 3 (persistencia). El implementador propone primero; el orquestador revisa.
+- **Estado:** pasos 1–3 hechos y revisados (dominio, casos de uso y persistencia). 654 tests en verde.
+- **Toca:** paso 4 (web). El implementador propone primero; el orquestador revisa.
 - **Dudas abiertas:** ninguna. Los nombres de clases de los pasos son orientativos: se fijan en la propuesta
   de cada paso.
-- **Riesgos:** el paso 3 no tiene tests automáticos: la prueba manual es la única garantía del SQL, así que
-  su salida tiene que quedar en «Progreso». Se hace en un contenedor **desechable** (como en
-  `busqueda-autor-fecha.md`, líneas 178–186), nunca en la base de desarrollo. El paso 5 cambia el contrato de
-  todas las respuestas de cursos; la decisión M evita tocar la consulta de búsqueda, pero hay que revisar
-  que ninguna respuesta se quede sin `rating`.
-- **Qué mirar en la próxima revisión (paso 3):** la migración coincide con el borrador (PK, `CHECK`, claves
-  ajenas) y sigue el estilo de `004` (`IF NOT EXISTS`); el *upsert* actualiza `half_stars` **y** `rated_at`;
-  el resumen usa `COALESCE` y devuelve `NONE` sin filas; `findAuthorId` probado con un curso existente y
-  otro inexistente; cada punto de la lista de la prueba manual con su salida; el contenedor, borrado.
+- **Riesgos:**
+  - Probar con Yaak exige la migración `005` en la base de desarrollo (`./gradus.sh db`) y crear
+    valoraciones en ella: **es escribir en la base de desarrollo y hay que pedir permiso antes**. Alternativa
+    sin permiso: levantar el servidor contra el contenedor desechable.
+  - Los tests JSON pueden usar un `ObjectMapper` distinto del de Javalin. Si la configuración difiere (nulos,
+    conversión de `"4.5"`), los tests pasarían y la API real haría otra cosa. Hay que comprobarlo con Yaak.
+  - El paso 5 cambia el contrato de todas las respuestas de cursos; la decisión M evita tocar la consulta de
+    búsqueda, pero hay que revisar que ninguna respuesta se quede sin `rating`.
+- **Qué mirar en la próxima revisión (paso 4):** cada resultado sellado con su estado y código (200, 400
+  `INVALID_RATING` en `stars`, 403 `CANNOT_RATE_OWN_COURSE`, 404 `COURSE_NOT_FOUND`), con un `switch` sin
+  `default` para que el compilador avise si falta uno; las dos rutas detrás de `requireSession.around`;
+  `{id}` no UUID → 404 con `PathIds`; `"stars": null` y `"average": null` presentes en el JSON; los seis
+  cuerpos de la decisión J con su test; `CANNOT_RATE_OWN_COURSE` en `ErrorCodeTest`; `api-cursos.md` (rutas,
+  cuerpos y códigos nuevos para `ApiErrorCode`); peticiones de Yaak guardadas en `backend/yaak/` y su
+  resultado en «Progreso».
 - **Acuerdos de proceso:** el orquestador indica el modelo y el esfuerzo de cada paso (tabla de «Tareas») y,
   al aprobar un paso, propone su mensaje de commit (estilo del repositorio: `add:`/`fix:`/`test:`/`docs:`,
   en inglés, terminado en `(ratings task N)`); el commit lo hacéis vosotros. Pedir primero una
@@ -291,5 +344,5 @@ revisión».
 
 ## Siguiente paso
 
-Abrir un chat implementador para el paso 3 (Sonnet 5.5, esfuerzo medio) con el mensaje que prepara el
+Abrir un chat implementador para el paso 4 (Sonnet 5.5, esfuerzo alto) con el mensaje que prepara el
 orquestador.
