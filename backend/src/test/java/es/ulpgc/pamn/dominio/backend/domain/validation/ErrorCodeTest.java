@@ -24,6 +24,7 @@ class ErrorCodeTest {
                 "IDENTICAL_TO_LATEST", "WRONG_PASSWORD", "AUTHOR_OF_COURSES",
                 // Entregas con foto (docs/tareas/ejercicio-foto.md, decisión P).
                 "INVALID_PHOTO", "PHOTO_TOO_LARGE", "EXERCISE_NOT_FOUND", "SUBMISSION_NOT_FOUND",
-                "NOT_SUBMISSION_OWNER"), names);
+                "NOT_SUBMISSION_OWNER",
+                "INVALID_RATING"), names);
     }
 }

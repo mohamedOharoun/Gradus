@@ -45,5 +45,7 @@ public enum ErrorCode {
     /** No existe la entrega pedida (respuesta 404). */
     SUBMISSION_NOT_FOUND,
     /** La entrega es de otra cuenta: solo la puede ver quien la subió (respuesta 403). */
-    NOT_SUBMISSION_OWNER
+    NOT_SUBMISSION_OWNER,
+    /** La nota no está en la escala: de 0,5 a 5 estrellas en pasos de 0,5 (campo «stars», respuesta 400). */
+    INVALID_RATING
 }
