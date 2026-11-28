@@ -1,6 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.web.course;
 
-import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
+import es.ulpgc.pamn.dominio.backend.application.course.RatedCourse;
 
 import java.util.List;
 
@@ -15,7 +15,7 @@ public record CourseListResponse(List<CourseResponse> courses) {
         courses = List.copyOf(courses);
     }
 
-    public static CourseListResponse from(List<CourseSummary> courses) {
+    public static CourseListResponse from(List<RatedCourse> courses) {
         return new CourseListResponse(courses.stream().map(CourseResponse::from).toList());
     }
 }

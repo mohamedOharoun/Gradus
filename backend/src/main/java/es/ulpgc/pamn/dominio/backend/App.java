@@ -102,15 +102,16 @@ public final class App {
         CourseReader courseReader = new JacksonCourseReader(CourseSchema.load());
         CourseInspector courseInspector = new CourseInspector(courseReader, CourseValidator.standard());
         CourseRepository courseRepository = new JdbcCourseRepository(dataSource);
+        RatingRepository ratingRepository = new JdbcRatingRepository(dataSource);
         CoursePublicationController coursePublication = new CoursePublicationController(
                 new ValidateCourse(courseInspector),
                 new ValidateCourseVersion(courseInspector, courseReader, courseRepository),
                 new PublishCourse(courseInspector, courseRepository, clock, UUID::randomUUID),
-                new PublishCourseVersion(courseInspector, courseReader, courseRepository, clock));
+                new PublishCourseVersion(courseInspector, courseReader, courseRepository, ratingRepository, clock));
         CourseCatalogController courseCatalog = new CourseCatalogController(
-                new FindCourse(courseRepository), new SearchCourses(courseRepository, clock));
-        MyCoursesController myCourses = new MyCoursesController(new ListMyCourses(courseRepository));
-        RatingRepository ratingRepository = new JdbcRatingRepository(dataSource);
+                new FindCourse(courseRepository, ratingRepository),
+                new SearchCourses(courseRepository, ratingRepository, clock));
+        MyCoursesController myCourses = new MyCoursesController(new ListMyCourses(courseRepository, ratingRepository));
         RatingController ratingController = new RatingController(
                 new RateCourse(courseRepository, ratingRepository, clock),
                 new FindMyRating(courseRepository, ratingRepository));

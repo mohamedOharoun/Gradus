@@ -1,6 +1,5 @@
 package es.ulpgc.pamn.dominio.backend.application.course;
 
-import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.Page;
 import es.ulpgc.pamn.dominio.backend.domain.validation.ValidationError;
 
@@ -10,7 +9,7 @@ import java.util.Objects;
 /** Los dos desenlaces de buscar cursos (§4.3): 200 con una página de resultados, o 400 {@code INVALID_PARAMETER}. */
 public sealed interface SearchResult {
 
-    record Found(Page<CourseSummary> page) implements SearchResult {
+    record Found(Page<RatedCourse> page) implements SearchResult {
         public Found {
             Objects.requireNonNull(page, "page");
         }

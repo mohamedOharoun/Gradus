@@ -1,7 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.application.course;
 
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseReport;
-import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -17,7 +16,7 @@ public final class Publication {
     }
 
     /** 201: publicado. El informe solo tiene avisos (incluido {@code REMOVED_IDS}, si toca). */
-    public record Published(CourseSummary course, CourseReport report) implements PublishResult, PublishVersionResult {
+    public record Published(RatedCourse course, CourseReport report) implements PublishResult, PublishVersionResult {
         public Published {
             Objects.requireNonNull(course, "course");
             if (!report.isValid()) {

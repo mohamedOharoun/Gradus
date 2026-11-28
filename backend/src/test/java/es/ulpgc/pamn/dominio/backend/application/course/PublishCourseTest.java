@@ -4,6 +4,7 @@ import es.ulpgc.pamn.dominio.backend.domain.course.CourseIssueCode;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseReport;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.rules.CourseValidator;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -41,12 +42,13 @@ class PublishCourseTest {
         Publication.Published published = assertInstanceOf(Publication.Published.class,
                 publishCourse.publish(AUTHOR, utf8("grafos")));
 
-        CourseSummary course = published.course();
+        CourseSummary course = published.course().course();
         assertEquals(COURSE_ID, course.id());
         assertEquals(1, course.version());
         assertEquals(AUTHOR, course.author());
         assertEquals(Instant.parse("2026-11-19T10:15:30.123456Z"), course.publishedAt());
         assertEquals("Introducción a los grafos", course.metadata().title());
+        assertEquals(RatingSummary.NONE, published.course().rating());
         assertEquals(List.of(), published.report().issues());
     }
 

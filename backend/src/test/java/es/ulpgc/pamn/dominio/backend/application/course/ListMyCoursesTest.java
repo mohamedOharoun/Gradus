@@ -1,9 +1,12 @@
 package es.ulpgc.pamn.dominio.backend.application.course;
 
+import es.ulpgc.pamn.dominio.backend.application.rating.InMemoryRatingRepository;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseAuthor;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseContent;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersionDraft;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -19,9 +22,12 @@ class ListMyCoursesTest {
 
     static final CourseAuthor OTHER_AUTHOR =
             new CourseAuthor(UUID.fromString("00000000-0000-0000-0000-000000000002"), "Joel");
+    static final UUID READER_1 = UUID.fromString("00000000-0000-0000-0000-000000000011");
+    static final UUID READER_2 = UUID.fromString("00000000-0000-0000-0000-000000000012");
 
     private final InMemoryCourseRepository repository = new InMemoryCourseRepository();
-    private final ListMyCourses listMyCourses = new ListMyCourses(repository);
+    private final InMemoryRatingRepository ratings = new InMemoryRatingRepository();
+    private final ListMyCourses listMyCourses = new ListMyCourses(repository, ratings);
 
     CourseSummary publish(UUID courseId, CourseAuthor author, String title, String content, String publishedAt) {
         CourseVersionDraft draft = CourseVersionDraft.of(
@@ -52,7 +58,8 @@ class ListMyCoursesTest {
         CourseSummary third = publish(newest, AUTHOR, "Tercero", "c3", "2026-11-22T10:00:00Z");
         CourseSummary second = publish(middle, AUTHOR, "Segundo", "c2", "2026-11-21T10:00:00Z");
 
-        assertEquals(List.of(third, second, first), listMyCourses.list(AUTHOR.id()));
+        assertEquals(List.of(RatedCourse.unrated(third), RatedCourse.unrated(second), RatedCourse.unrated(first)),
+                listMyCourses.list(AUTHOR.id()));
     }
 
     @Test
@@ -63,8 +70,8 @@ class ListMyCoursesTest {
         CourseSummary other = publish(otherCourse, AUTHOR, "Árboles", "other", "2026-11-21T10:00:00Z");
         CourseSummary latest = publishVersion(updatedCourse, AUTHOR, "Grafos v2", "v2", "2026-11-22T10:00:00Z");
 
-        assertEquals(List.of(latest, other), listMyCourses.list(AUTHOR.id()));
-        assertEquals(2, listMyCourses.list(AUTHOR.id()).getFirst().version());
+        assertEquals(List.of(RatedCourse.unrated(latest), RatedCourse.unrated(other)), listMyCourses.list(AUTHOR.id()));
+        assertEquals(2, listMyCourses.list(AUTHOR.id()).getFirst().course().version());
     }
 
     @Test
@@ -77,7 +84,7 @@ class ListMyCoursesTest {
         CourseSummary second = publish(highBitId, AUTHOR, "Segundo", "c-high", sameInstant);
         CourseSummary first = publish(lowBitId, AUTHOR, "Primero", "c-low", sameInstant);
 
-        assertEquals(List.of(first, second), listMyCourses.list(AUTHOR.id()));
+        assertEquals(List.of(RatedCourse.unrated(first), RatedCourse.unrated(second)), listMyCourses.list(AUTHOR.id()));
     }
 
     @Test
@@ -92,12 +99,34 @@ class ListMyCoursesTest {
         CourseSummary mine = publish(mineId, AUTHOR, "Mío", "mine", "2026-11-20T10:00:00Z");
         publish(otherId, OTHER_AUTHOR, "De otro", "other", "2026-11-21T10:00:00Z");
 
-        assertEquals(List.of(mine), listMyCourses.list(AUTHOR.id()));
+        assertEquals(List.of(RatedCourse.unrated(mine)), listMyCourses.list(AUTHOR.id()));
+    }
+
+    @Test
+    void attachesRatingsToRatedAndUnratedCoursesInOrder() {
+        UUID ratedId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID unratedId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        CourseSummary rated = publish(ratedId, AUTHOR, "Valorado", "c1", "2026-11-22T10:00:00Z");
+        CourseSummary unrated = publish(unratedId, AUTHOR, "Sin valorar", "c2", "2026-11-21T10:00:00Z");
+        ratings.save(ratedId, READER_1, new RatingScore(9), Instant.parse("2026-11-23T10:00:00Z"));
+        ratings.save(ratedId, READER_2, new RatingScore(8), Instant.parse("2026-11-23T11:00:00Z"));
+
+        assertEquals(
+                List.of(new RatedCourse(rated, new RatingSummary(2, 17)), RatedCourse.unrated(unrated)),
+                listMyCourses.list(AUTHOR.id()));
+    }
+
+    @Test
+    void emptyListDoesNotQueryRatings() {
+        ListMyCourses withoutRatingQueries = new ListMyCourses(repository, new NoRatingQueries());
+
+        assertEquals(List.of(), withoutRatingQueries.list(AUTHOR.id()));
     }
 
     @Test
     void rejectsNullArguments() {
-        assertThrows(NullPointerException.class, () -> new ListMyCourses(null));
+        assertThrows(NullPointerException.class, () -> new ListMyCourses(null, ratings));
+        assertThrows(NullPointerException.class, () -> new ListMyCourses(repository, null));
         assertThrows(NullPointerException.class, () -> listMyCourses.list(null));
     }
 }

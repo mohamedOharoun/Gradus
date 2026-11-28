@@ -47,10 +47,17 @@ comparando contra la última versión.
 
 ```json
 { "id": "0b8f…", "version": 2, "author": { "id": "5c1d…", "name": "Ana" },
-  "publishedAt": "2026-11-18T08:35:00Z", "formatVersion": 1,
+  "publishedAt": "2026-11-18T08:35:00Z",
+  "rating": { "average": 4.333333333333333, "count": 3 },
+  "formatVersion": 1,
   "title": "Introducción a los grafos", "description": "…", "language": "es",
   "tags": ["grafos", "algoritmos"], "moduleCount": 2, "sha256": "9c1e…" }
 ```
+
+- `rating`: `{ "average", "count" }` refleja la valoración acumulada del curso (las valoraciones son del curso entero, no de una versión).
+  - Si el curso no tiene valoraciones (por ejemplo, en un curso nuevo v1 recién publicado con `POST /api/courses`): `"average": null` y `"count": 0`. `"average": null` se escribe explícitamente (nunca se omite).
+  - Si tiene valoraciones, `average` es la media de todas las notas **sin redondear** (la app decide cómo mostrarla, por ejemplo «4,3»).
+  - Al publicar una versión v2+ (`POST /api/courses/{id}/versions`) o al consultar una versión antigua (`GET /api/courses/{id}/versions/{version}`), `rating` conserva las valoraciones acumuladas del curso.
 
 **201 al publicar**: `{ "course": { …metadatos… }, "warnings": [ …como en el informe… ] }`.
 Al publicar una versión nueva puede venir el aviso `REMOVED_IDS` (ids de módulos, lecciones o ejercicios

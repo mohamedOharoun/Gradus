@@ -22,7 +22,6 @@ public final class MyCoursesController {
 
     /** {@code GET /api/users/me/courses}: 200 con la última versión de cada curso del usuario autenticado. */
     public void mine(Context ctx, AuthenticationResult.Authenticated authenticated) {
-        ctx.status(HttpStatus.OK)
-                .json(CourseListResponse.from(listMyCourses.list(authenticated.user().id())));
+        ctx.status(HttpStatus.OK).json(CourseListResponse.from(listMyCourses.list(authenticated.user().id())));
     }
 }

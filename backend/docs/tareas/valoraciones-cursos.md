@@ -228,8 +228,8 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
     lectura del cuerpo con `4.5`, ausente, `null`, `"4.5"`, `"abc"` y el texto JSON `4.50000000000000001`
     (decisión J; el test del paso 1 con ese literal solo lo documenta, porque el compilador de Java ya lo
     convierte en 4,5).
-- [ ] **5. `rating` en los metadatos** (aparte, revisión cuidadosa: cambia el contrato). Propuesta dividida en
-  tres subpasos aprobada el 2026-11-28:
+- [x] **5. `rating` en los metadatos** (aparte, revisión cuidadosa: cambia el contrato). Revisado el 2026-11-28
+  (subpasos 5a, 5b y 5c):
   - **5a. Puerto y persistencia (`summariesOf`):** `RatingRepository.summariesOf(Collection<UUID>)` →
     `Map<UUID, RatingSummary>` (colección vacía devuelve `Map.of()` sin abrir conexión; todos los ids pedidos
     están en el mapa con `RatingSummary.NONE` si no tienen notas). `JdbcRatingRepository` con
@@ -522,6 +522,80 @@ revisión».
     [5b] c3 (1 nota: 6)              = RatingSummary[count=1, halfStarSum=6] media=OptionalDouble[3.0]
     ```
 
+- 2026-11-28: **paso 5b (composición en los casos de uso) hecho y revisado.**
+  - Creados `RatedCourse(CourseSummary, RatingSummary)` (con *factory method* `RatedCourse.unrated(CourseSummary)`) y
+    `RatedCourseVersion(CourseVersion, RatingSummary)` en `application/course/`, ambos con `Objects.requireNonNull`
+    en los dos campos.
+  - Casos de uso actualizados por composición (decisión M y decisión O):
+    - `SearchCourses`: recibe `RatingRepository`, devuelve `SearchResult.Found(Page<RatedCourse>)`; no toca
+      `CourseRepository.search` ni `CourseSearchSql`; si la página está vacía (o la búsqueda es inválida), no llama
+      a `ratings.summariesOf(...)` y conserva `request` y `total`.
+    - `ListMyCourses`: recibe `RatingRepository`, devuelve `List<RatedCourse>`; si la lista está vacía, no llama a
+      `ratings.summariesOf(...)`.
+    - `FindCourse`: recibe `RatingRepository`, devuelve `Optional<RatedCourseVersion>` en `latest` y `version`,
+      consultando `ratings.summaryOf(courseId)` solo si existe (las versiones antiguas llevan la valoración del curso).
+    - `Publication.Published` lleva `RatedCourse`: `PublishCourse` (v1) sigue sin depender de `RatingRepository` y
+      devuelve `RatedCourse.unrated(...)` (`RatingSummary.NONE`); `PublishCourseVersion` (v2+) recibe
+      `RatingRepository` y consulta `ratings.summaryOf(courseId)` solo cuando `appendVersion` guarda con éxito.
+  - **Desacoplo lateral mínimo en `SubmitPhoto`:** antes construía `new FindCourse(courses)` solo para descartar
+    versiones `< 1`. Para no acoplar las entregas de fotos a `RatingRepository` ni hacer una consulta extra de
+    valoraciones al entregar una foto, ahora consulta directamente `courses.findVersion(...)` con la misma guarda
+    `courseVersion < CourseSummary.FIRST_VERSION`. Su constructor y sus 19 tests no cambian.
+  - **Ajuste temporal para compilar sin adelantar el paso 5c:** `App` pasa `ratingRepository` a los 4 casos de uso
+    afectados y los controladores (`CourseCatalogController`, `MyCoursesController`, `CoursePublicationController`)
+    desempaquetan `.course()`/`.version()` hacia los DTOs actuales. `CourseResponse` y todos los DTOs JSON siguen
+    intactos.
+  - **Tests (TDD: rojo comprobado antes de implementar → verde):** nuevo `RatedCourseTest` (3), nuevo doble
+    `NoRatingQueries` (falla si se consulta el repositorio de valoraciones) y nuevos casos en `SearchCoursesTest`
+    (+2), `ListMyCoursesTest` (+2), `FindCourseTest` (+3), `PublishCourseTest` (aserción de `NONE`) y
+    `PublishCourseVersionTest` (+3). `CourseSearchSqlTest` sin cambios. `mvn test`: **1.117** tests en verde
+    (1.104 + 13), 0 fallos, 0 errores, sin avisos nuevos.
+  - Revisión: aprobada sin cambios pedidos (`CourseSearchSql`, `CourseSearchSqlTest` y `CourseResponse` sin
+    tocar; invariantes, atajos con `NoRatingQueries` y carreras de `PublishCourseVersion` cubiertos; buen acierto
+    el desacoplo de `SubmitPhoto`).
+
+- 2026-11-28: **paso 5c (DTOs JSON con `rating`, controladores, documentación y comprobación) hecho y revisado.**
+  - `CourseResponse` gana el campo `RatingSummaryResponse rating` (reutilizando `web/rating/RatingSummaryResponse`)
+    y se elimina la fábrica de 1 parámetro `from(CourseSummary)` para que el compilador señale todos los puntos de construcción.
+    Nuevas fábricas: `from(RatedCourse)` y `from(CourseSummary, RatingSummary)`.
+  - Actualizados los DTOs de consulta y publicación: `CourseVersionResponse` (`from(RatedCourseVersion)`),
+    `CoursePageResponse` (`from(Page<RatedCourse>)`), `CourseListResponse` (`from(List<RatedCourse>)`) y
+    `PublishedCourseResponse` (`from(Publication.Published)` y `from(RatedCourse, CourseReport)`).
+  - Eliminado el desempaquetado temporal (`.course()` / `.version()`) que dejó el paso 5b en `CourseCatalogController`,
+    `MyCoursesController` y `CoursePublicationController`.
+  - Actualizada la documentación del contrato (§4.4) en `backend/docs/api-cursos.md` y `backend/docs/especificacion-cursos-v1.md`.
+  - **Tests (TDD):** rojo comprobado antes de cambiar producción (`mvn test-compile` falló con 15 errores de tipos).
+    Nuevos tests unitarios en `CourseResponsesTest` y `CatalogResponsesTest` verificando:
+    - Curso sin valorar (`"average": null` explícito, nunca omitido, y `"count": 0`).
+    - Curso valorado con media decimal sin redondear (`4.333333333333333`).
+    - `@JsonUnwrapped` en `CourseVersionResponse`: `"rating"` aparece en la raíz junto a `"id"` y `"content"` (nunca anidado dentro de `"course"`).
+    - `CoursePageResponse`, `CourseListResponse` y `PublishedCourseResponse` (curso sin valorar y curso valorado).
+  - `mvn test`: **1.120** tests en verde (1.117 + 3 netos nuevos), 0 fallos, 0 errores, sin avisos nuevos.
+  - **Prueba real con `curl` sobre PostgreSQL desechable:**
+    Contenedor `gradus-pg-scratch` (`postgres:18-alpine`, `127.0.0.1:55432`, sin volumen), migraciones `001..007` aplicadas con `psql`,
+    y backend ejecutado en `7071` con `GRADUS_DB_PORT=55432` y `GRADUS_HTTP_PORT=7071`. Salidas comprobadas de las 6 rutas:
+    ```
+    1. POST /api/courses (v1): 201 CREATED
+       {"course":{"id":"043813cf...","version":1,...,"rating":{"average":null,"count":0},...},"warnings":[]}
+    2. PUT /api/courses/{id}/ratings/me (Bob valora 4.5 estrellas): 200 OK
+       {"stars":4.5,"rating":{"average":4.5,"count":1}}
+    3. GET /api/courses (búsqueda): 200 OK
+       {"items":[{"id":"043813cf...","version":1,...,"rating":{"average":4.5,"count":1},...}],"page":0,"size":20,"total":1}
+    4. GET /api/users/me/courses (mis cursos de Ana): 200 OK
+       {"courses":[{"id":"043813cf...","version":1,...,"rating":{"average":4.5,"count":1},...}]}
+    5. GET /api/courses/{id} (última versión con contenido): 200 OK
+       Root keys: ['id', 'version', 'author', 'publishedAt', 'rating', 'formatVersion', 'title', 'description', 'language', 'tags', 'moduleCount', 'sha256', 'content']
+       rating: {'average': 4.5, 'count': 1}
+    6. POST /api/courses/{id}/versions (v2 de Ana): 201 CREATED
+       {"course":{"id":"043813cf...","version":2,...,"rating":{"average":4.5,"count":1},...},"warnings":[]}
+    7. GET /api/courses/{id}/versions/1 (versión 1 antigua): 200 OK
+       version: 1, rating: {'average': 4.5, 'count': 1}
+    ```
+    Servidor detenido (`kill`), contenedor desechable detenido y eliminado (`docker ps -a` verificado; solo `gradus-postgres` en 5432) y temporales limpios.
+  - Revisión: aprobada sin cambios pedidos (fábrica de 1 parámetro eliminada, 5 DTOs y 3 controladores limpios,
+    `@JsonUnwrapped` y `"average": null` fijados con test, §4.4 al día, 1.120 tests en verde y sin contenedores
+    pendientes). Paso 5 cerrado `[x]`.
+
 ## Pendiente para más adelante
 
 - Para «Mejor valorados»: con pocas valoraciones, un 5 de una sola persona quedaría por encima de un 4,8 de
@@ -534,35 +608,26 @@ revisión».
 
 ## Relevo
 
-- **Estado:** pasos 1–4 y **5a** hechos y revisados (**1.104** tests en verde, sin avisos) en la rama
-  `dev/course-ratings`. Pendiente solo el commit de 5a por los estudiantes.
-- **Toca:** implementar el **Paso 5b** (casos de uso con `RatedCourse` y `RatedCourseVersion`, decisión O)
-  siguiendo TDD (rojo → verde). Para que `mvn test` siga compilando en verde al final de 5b sin adelantar el
-  cambio de contrato JSON de 5c, en 5b se hace solo el ajuste mínimo en `App` y los controladores de `web/course`
-  (pasar `ratingRepository` y desempaquetar temporalmente `.course()`/`.version()` hasta 5c, sin tocar todavía
-  `CourseResponse` ni el JSON).
-- **Dudas abiertas:** ninguna. Todo el diseño del paso 5 está cerrado: `RatedCourse` y `RatedCourseVersion` en
-  `application/course/`; `SearchCourses` y `ListMyCourses` usan `summariesOf` sin tocar `CourseSearchSql` ni
-  consultar si la lista está vacía; `FindCourse` usa `summaryOf` en `latest` y `version`; `PublishCourse`
-  devuelve `RatingSummary.NONE` sin depender de `RatingRepository`; `PublishCourseVersion` consulta
-  `ratings.summaryOf(courseId)` (decisión O).
-- **Riesgos:**
-  - La consulta paginada de búsqueda (`CourseSearchSql` / `CourseRepository.search`) **no se toca**
-    (decisión M). Página vacía y «Mis cursos» vacío no deben llamar a `summariesOf`.
-  - En 5b, los tests existentes de búsqueda, detalle, «Mis cursos» y publicación solo cambian lo imprescindible
-    (inyectar `InMemoryRatingRepository` y leer el nuevo tipo compuesto), más los tests nuevos de valoraciones.
-  - En 5c cambiará el contrato de las **6** respuestas con `CourseResponse` (al eliminar
-    `CourseResponse.from(CourseSummary)` el compilador avisará en todas).
-- **Qué mirar en la próxima revisión (paso 5b):** `git diff` de `CourseSearchSql` y `CourseResponse` vacío;
-  `RatedCourse` y `RatedCourseVersion` con invariantes (`Objects.requireNonNull`); búsqueda y «Mis cursos» no
-  llaman a `summariesOf` con lista vacía; orden y `total` intactos; versión antigua y `PublishCourseVersion`
-  llevan la valoración del curso; `PublishCourse` sigue sin depender de `RatingRepository` y devuelve `NONE`;
-  `mvn test` en verde y sin avisos.
-- **Acuerdos de proceso:** al cerrar cada paso, proponer mensaje de commit (estilo del repositorio:
-  `add:`/`fix:`/`test:`/`docs:`, en inglés, terminado en `(ratings task 5b)` / `5c`); el commit lo hacen los
-  estudiantes. Nada de escribir en la base de desarrollo sin permiso; no hacen falta dependencias nuevas.
+- **Estado:** pasos 1–5 (incluidos 5a, 5b y 5c) revisados y aprobados (**1.120** tests en verde, sin avisos;
+  5b+5c pendientes de commit por los estudiantes) en la rama `dev/course-ratings`.
+- **Toca:** ejecutar el **Paso 6 (Cierre)**:
+  1. Migrar `RatingEndpointsTest` para reutilizar `RatingTestServer` (eliminando su copia duplicada del montaje
+     de Javalin), manteniendo todos sus 21 tests en verde y sin cambiar comportamiento.
+  2. Ejecutar la batería completa (`mvn test` en `backend/` y verificar que no haya avisos nuevos) y revisar que
+     los YAML de Yaak en `backend/yaak/workspace/` sigan coherentes tras 5c (sin tocar la base de desarrollo).
+  3. Revisar «Pendiente para más adelante» y dejar «Relevo» y «Siguiente paso» listos para cerrar la rama
+     (dejando la casilla `[x]` del Paso 6 para quien revise).
+- **Dudas abiertas:** ninguna.
+- **Riesgos:** al migrar `RatingEndpointsTest` a `RatingTestServer`, comprobar que se conserven todos los
+  escenarios (estado, cuerpo, orden HTTP y limpieza del servidor al terminar).
+- **Qué mirar en la revisión final (paso 6):** `RatingEndpointsTest` usando `RatingTestServer` sin código de
+  montaje duplicado ni pérdida de casos; `mvn test` con 1.120 tests (o más) en verde y sin avisos; YAML de Yaak
+  coherentes; documento `valoraciones-cursos.md` limpio y listo para cerrar.
+- **Acuerdos de proceso:** el commit lo hacen los estudiantes (mensaje del cierre terminado en
+  `(ratings task 6)`). No tocar la base de datos de desarrollo sin permiso; no añadir dependencias nuevas.
 
 ## Siguiente paso
 
-Hacer commit del Paso 5a y abrir un chat implementador para el **Paso 5b** (casos de uso con `RatedCourse` y
-`RatedCourseVersion`).
+Hacer commit de los cambios de 5b+5c y abrir un chat implementador (modelo ligero / esfuerzo bajo) para el
+**Paso 6 (Cierre)**.
+

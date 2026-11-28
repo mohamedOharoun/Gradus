@@ -138,7 +138,8 @@ public final class CoursePublicationController {
     }
 
     private static void published(Context ctx, Publication.Published published) {
-        ctx.status(HttpStatus.CREATED).json(PublishedCourseResponse.from(published.course(), published.report()));
+        ctx.status(HttpStatus.CREATED)
+                .json(PublishedCourseResponse.from(published));
     }
 
     private static void report(Context ctx, HttpStatus status, CourseReport report) {
