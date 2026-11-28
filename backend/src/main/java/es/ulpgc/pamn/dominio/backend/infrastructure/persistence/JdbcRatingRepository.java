@@ -15,7 +15,7 @@ import static es.ulpgc.pamn.dominio.backend.infrastructure.persistence.Timestamp
 
 /**
  * {@link RatingRepository} sobre PostgreSQL con JDBC (tabla {@code course_ratings}, ver
- * {@code 005_create_course_ratings.sql}).
+ * {@code 007_create_course_ratings.sql}).
  */
 public final class JdbcRatingRepository implements RatingRepository {
 

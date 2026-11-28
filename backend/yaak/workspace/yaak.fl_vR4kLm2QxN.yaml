@@ -7,10 +7,10 @@ workspaceId: wk_kGqZSBRAjF
 folderId: null
 authentication: {}
 authenticationType: null
-description: 'PUT y GET /api/courses/{id}/ratings/me (valoraciones). Usa las cuentas y el curso de «Cursos · Publicación»: envía antes, en orden, los dos registros, los dos inicios de sesión y «Publicar curso (201)» (cada envío crea un curso nuevo, sin valoraciones). Después envía estas peticiones en el orden de la lista: la 1 comprueba «sin valorar» y solo da stars null con un curso recién publicado. La otra cuenta valora; la autora no puede (403). Requiere la migración 005 aplicada en la base y el servidor con este código.'
+description: 'PUT y GET /api/courses/{id}/ratings/me (valoraciones). Usa las cuentas y el curso de «Cursos · Publicación»: envía antes, en orden, los dos registros, los dos inicios de sesión y «Publicar curso (201)» (cada envío crea un curso nuevo, sin valoraciones). Después envía estas peticiones en el orden de la lista: la 1 comprueba «sin valorar» y solo da stars null con un curso recién publicado. La otra cuenta valora; la autora no puede (403). Requiere la migración 007 aplicada en la base y el servidor con este código.'
 headers: []
 name: Cursos · Valoraciones
-sortPriority: 6.0
+sortPriority: 7.0
 settingSendCookies:
   enabled: false
   value: true

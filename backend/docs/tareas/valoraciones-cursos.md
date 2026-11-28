@@ -1,6 +1,7 @@
 # Tarea — Valoraciones de cursos (backend)
 
-Rama: `dev/backend-course-ratings`. Proyecto: `backend/` (Maven, Java 25, Javalin 7, PostgreSQL en Docker).
+Rama: `dev/course-ratings` (creada sobre `dev/course-inscription-frontend` con los commits de
+`dev/backend-course-ratings`). Proyecto: `backend/` (Maven, Java 25, Javalin 7, PostgreSQL en Docker).
 Especificación: [`docs/especificacion.md`](../../../docs/especificacion.md) §8 y §9 (el anillo 2 incluye
 «valoraciones»); [`backend/docs/especificacion-cursos-v1.md`](../especificacion-cursos-v1.md) §8 las dejó
 fuera de la v1, así que esta tarea las añade. Contrato para la app: [`backend/docs/api-cursos.md`](../api-cursos.md).
@@ -24,11 +25,17 @@ Rutas desde `backend/src/main/java/es/ulpgc/pamn/dominio/backend/` (los tests, e
   `CourseRows` (`SUMMARY_COLUMNS`, `FROM_LATEST`, alias `c`, `v`, `u`), `domain/course/CourseSummary`
   (metadatos sin contenido) y `web/course/CourseResponse` (los metadatos en JSON).
   `findLatest` carga también el contenido (hasta 2 MiB).
-- Ids de la ruta: `web/course/PathIds` (un `{id}` que no es UUID da 404).
+- Ids de la ruta: `web/course/PathIds` (delega en `web/CanonicalUuid.parse`; un `{id}` que no es UUID da 404).
 - Validación: `domain/validation/Result`, `ValidationError` y `ErrorCode` (los códigos son contrato con la
   app: se añaden, no se renombran). Ejemplo de *value object* con *factory method*: `domain/TermsAcceptance.of`.
 - Migraciones: `db/init/NNN_*.sql`, aplicadas en orden por `./gradus.sh db` (tabla `schema_migrations`).
-  La última es `004_create_courses.sql`.
+  Tras integrar `dev/course-inscription-frontend`, las anteriores son hasta `006_create_enrollments.sql`, por
+  lo que la de valoraciones es `007_create_course_ratings.sql`.
+- También existe `GET /api/users/me/courses` (`application/course/ListMyCourses`, `web/course/MyCoursesController`
+  y `web/course/CourseListResponse`), que devuelve metadatos con `CourseResponse`.
+- Existe «Eliminar cuenta» (`DELETE /api/users/me`): `JdbcUserRepository.removeUnlessAuthor` borra de `users`
+  y depende de `ON DELETE CASCADE` en las tablas dependientes (`sessions`, `submissions`, `enrollments` y
+  `course_ratings`).
 - Los cursos **no se borran** ni cambian de autor (no hay ruta para ello).
 - Tests de repositorios y endpoints: no son automáticos (pendiente del CI/CD); el SQL se prueba a mano en un
   contenedor desechable y los endpoints con Yaak, como en `busqueda-autor-fecha.md`.
@@ -77,8 +84,9 @@ no tiene condición de carrera; la clave ajena sigue protegiendo frente a un cur
 - `GET`: `{ "stars": 4.5 }`, o `{ "stars": null }` si el usuario aún no ha valorado el curso. El 404 es solo
   para un curso que no existe (`COURSE_NOT_FOUND`), no para «no has valorado».
 - Los **metadatos de un curso** (§4.4) ganan `"rating": { "average", "count" }`. Así lo llevan la búsqueda,
-  el 201 al publicar (siempre `null` y `0`) y los dos GET de un curso. Es la valoración del curso, también
-  al pedir una versión antigua. Una sola forma de metadatos en toda la API.
+  «Mis cursos» (`GET /api/users/me/courses`), el 201 al publicar (siempre `null` y `0`) y los dos GET de un
+  curso. Es la valoración del curso, también al pedir una versión antigua. Una sola forma de metadatos en toda
+  la API.
 
 **G. Opiniones: en una tabla aparte y en otra rama.** Una opinión podrá existir sin valoración. Por eso no
 se mezclan: esta rama no añade ninguna columna de texto a las valoraciones, y la futura `course_opinions`
@@ -216,13 +224,15 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
     convierte en 4,5).
 - [ ] **5. `rating` en los metadatos** (aparte, revisión cuidadosa: cambia el contrato).
   - `RatingRepository.summariesOf(ids)` → `Map` (en JDBC, `= ANY(?)` y `GROUP BY`); `RatedCourse` en la
-    búsqueda y en los dos GET; al publicar, `RatingSummary.NONE` sin consulta.
+    búsqueda, en «Mis cursos» (`ListMyCourses` / `GET /api/users/me/courses`) y en los dos GET; al publicar,
+    `RatingSummary.NONE` sin consulta.
   - `CourseResponse.from(summary, rating)` sin sobrecarga de un parámetro, para que el compilador señale
-    todas las respuestas.
+    todas las respuestas (incluida `CourseListResponse`).
   - Documentos: §4.4 en `api-cursos.md` y en la especificación de cursos.
-  - Tests: página con cursos con y sin valoraciones; el orden y el total no cambian; una versión antigua
-    lleva la valoración del curso; el 201 lleva `null` y `0`; JSON con `rating`; la batería de búsqueda,
-    intacta. Prueba manual de `ANY` en el contenedor desechable y Yaak de búsqueda y detalle.
+  - Tests: página con cursos con y sin valoraciones; «Mis cursos» con y sin valoraciones (y lista vacía sin
+    consultar); el orden y el total no cambian; una versión antigua lleva la valoración del curso; el 201 lleva
+    `null` y `0`; JSON con `rating`; la batería de búsqueda, intacta. Prueba manual de `ANY` en el contenedor
+    desechable y Yaak de búsqueda, detalle y «Mis cursos».
 - [ ] **6. Cierre.** Batería completa, Yaak completo, revisión final, «Pendiente» y «Relevo». Limpieza de esta
   tarea: `RatingEndpointsTest` pasa a usar `RatingTestServer` (hoy tiene su propia copia del montaje).
 
@@ -448,10 +458,31 @@ revisión».
   de los estudiantes que Yaak muestre las 18 peticiones (el comportamiento ya está comprobado con `curl` contra
   el servidor real y con `RatingEndpointsTest`/`RatingNullBodyTest`).
 
+- 2026-11-28: **integración sobre `dev/course-inscription-frontend` y paso puente.** Nueva rama
+  `dev/course-ratings` creada desde `dev/course-inscription-frontend` con los 4 commits de valoraciones
+  aplicados por `cherry-pick` (conflictos mecánicos resueltos en `ErrorCode`, `ErrorCodeTest`,
+  `InMemoryCourseRepository`, `PathIds` delegando en `CanonicalUuid.parse`, y `App`).
+  - Migración renombrada de `005_create_course_ratings.sql` a `007_create_course_ratings.sql` (005 y 006 ya
+    eran `submissions` y `enrollments`).
+  - Añadido `ON DELETE CASCADE` a `course_ratings.user_id` (coherente con `sessions`, `submissions` y
+    `enrollments`, porque «Eliminar cuenta» ya existe) y el índice `course_ratings_user_id_idx (user_id)` para
+    que el borrado en cascada no escanee toda la tabla (la clave primaria empieza por `course_id`).
+  - Actualizada la referencia en el Javadoc de `JdbcRatingRepository` (`007_create_course_ratings.sql`) y la
+    carpeta de Yaak (`yaak.fl_vR4kLm2QxN.yaml`: migración `007` y `sortPriority: 7.0`).
+  - **Prueba en PostgreSQL desechable** (`gradus-pg-scratch`, `postgres:18-alpine`, `127.0.0.1:55432`,
+    eliminado al terminar; base de desarrollo sin tocar):
+    ```
+    Migraciones 001..007          → aplicadas sin error
+    Migración 007 repetida        → NOTICE already exists (tabla e índice), sin error
+    before_delete (Bob 9, Carol 8) → cnt=2, sum=17
+    DELETE Bob (DELETE_UNLESS_AUTHOR)   → DELETE 1 → after_bob_delete: cnt=1, sum=8
+    DELETE Carol (DELETE_UNLESS_AUTHOR) → DELETE 1 → after_carol_delete: cnt=0, sum=0
+    \di course_ratings_user_id_idx      → índice presente en course_ratings
+    ```
+  - `mvn test`: **1.097** tests en verde (0 fallos, 0 errores, sin avisos nuevos).
+
 ## Pendiente para más adelante
 
-- Cuando exista «Eliminar cuenta»: qué pasa con sus valoraciones. Hoy la clave ajena a `users` no tiene
-  `ON DELETE` y bloquearía el borrado.
 - Para «Mejor valorados»: con pocas valoraciones, un 5 de una sola persona quedaría por encima de un 4,8 de
   cien. Habrá que decidir un mínimo de valoraciones o una media ponderada.
 - `POST /api/users` y `POST /api/sessions` responden 500 a un cuerpo que es literalmente `null` (mismo fallo
@@ -462,32 +493,39 @@ revisión».
 
 ## Relevo
 
-- **Estado:** pasos 1–4 hechos y revisados: las dos rutas de valoraciones funcionan. 708 tests en verde.
-  Pendiente de los estudiantes: que Yaak muestre las 18 peticiones de «Cursos · Valoraciones».
+- **Estado:** pasos 1–4 hechos y revisados, ya integrados sobre `dev/course-inscription-frontend` en la rama
+  `dev/course-ratings` con migración `007_create_course_ratings.sql` (`ON DELETE CASCADE`). **1.097** tests en
+  verde. Pendiente de los estudiantes: hacer el commit del paso puente y comprobar en Yaak las 18 peticiones
+  de «Cursos · Valoraciones».
 - **Toca:** paso 5 (`rating` en los metadatos), con Opus 5.5 y esfuerzo alto. Propuesta primero.
 - **Dudas abiertas:** ninguna. Lo que el paso deja abierto lo resuelve la propuesta: dónde se compone
-  `RatedCourse` (los casos de uso `FindCourse` y `SearchCourses`, no los controladores) y cómo cambian sus
-  resultados.
+  `RatedCourse` (los casos de uso `FindCourse`, `SearchCourses` y `ListMyCourses`, no los controladores) y cómo
+  cambian sus resultados.
 - **Riesgos:**
-  - Cambia el contrato de **todas** las respuestas de cursos (búsqueda, 201 de publicar y los dos GET):
-    ninguna se puede quedar sin `rating`. Por eso `CourseResponse.from` pierde la versión de un parámetro.
+  - Cambia el contrato de **todas** las respuestas de cursos (búsqueda, «Mis cursos» `GET /api/users/me/courses`,
+    201 de publicar y los dos GET): ninguna se puede quedar sin `rating`. Por eso `CourseResponse.from` pierde la
+    versión de un parámetro.
   - La búsqueda ya funciona y tiene su batería: la consulta paginada **no se toca** (decisión M); el resumen
-    llega en una segunda consulta con los ids de la página. Una página vacía no debe consultar nada.
+    llega en una segunda consulta con los ids de la página. Una página vacía (o «Mis cursos» vacío) no debe
+    consultar nada.
   - `summariesOf` en JDBC (`= ANY(?)` con un array de UUID) no tiene test automático: prueba manual en un
     contenedor desechable, como en los pasos 3 y 4.
-  - La app también lee estos metadatos: el campo es **nuevo** (se añade, no se renombra nada).
+  - La app también lee estos metadatos: el campo es **nuevo** (se añade, no se renombra nada) y `sharedLogic`
+    usa `ignoreUnknownKeys = true`.
 - **Qué mirar en la próxima revisión (paso 5):** `git diff` de `CourseSearchSql` y de la consulta de
-  búsqueda vacío; las cuatro respuestas con `rating`; un curso sin valoraciones da `null`/`0` y no falta en
-  el mapa; la versión antigua lleva la valoración del curso; el 201 no consulta la base; los tests
-  existentes de búsqueda solo cambian lo imprescindible (el tipo del resultado); `api-cursos.md` y la
-  especificación de cursos (§4.4) al día; salida de la prueba manual en «Progreso».
+  búsqueda vacío; las **cinco** respuestas con `rating` (incluida `GET /api/users/me/courses`); un curso sin
+  valoraciones da `null`/`0` y no falta en el mapa; la versión antigua lleva la valoración del curso; el 201 no
+  consulta la base; los tests existentes de búsqueda y «Mis cursos» solo cambian lo imprescindible (el tipo del
+  resultado); `api-cursos.md` y la especificación de cursos (§4.4) al día; salida de la prueba manual en
+  «Progreso».
 - **Acuerdos de proceso:** el orquestador indica el modelo y el esfuerzo de cada paso (tabla de «Tareas») y,
   al aprobar un paso, propone su mensaje de commit (estilo del repositorio: `add:`/`fix:`/`test:`/`docs:`,
   en inglés, terminado en `(ratings task N)`); el commit lo hacéis vosotros. Pedir primero una
-  **propuesta** al implementador (ficheros, forma y tests) y esperar el OK; nada de escribir en la base de desarrollo sin permiso; no hacen falta dependencias nuevas
-  (si apareciera alguna, se pregunta antes de tocar `pom.xml`).
+  **propuesta** al implementador (ficheros, forma y tests) y esperar el OK; nada de escribir en la base de
+  desarrollo sin permiso; no hacen falta dependencias nuevas (si apareciera alguna, se pregunta antes de tocar
+  `pom.xml`).
 
 ## Siguiente paso
 
-Abrir un chat implementador para el paso 5 (Opus 5.5, esfuerzo alto) con el mensaje que prepara el
-orquestador.
+Hacer commit del paso puente y, después, empezar el paso 5 (`rating` en los metadatos) empezando por la
+propuesta.
