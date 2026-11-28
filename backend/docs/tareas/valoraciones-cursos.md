@@ -165,6 +165,12 @@ media) necesitará meter la agregación en la consulta o guardar los datos en `c
 **N. Orden de las comprobaciones al valorar:** curso existe (404) → no es el autor (403) → nota válida (400),
 como en `PublishCourseVersion`.
 
+**O. Publicar v1 frente a publicar v2+ (aprobado el 2026-11-28):** `POST /api/courses` (curso nuevo, v1)
+devuelve `RatingSummary.NONE` sin consultar `RatingRepository`. En cambio, `POST /api/courses/{id}/versions`
+(versión nueva de un curso existente) consulta `ratings.summaryOf(courseId)` y devuelve la valoración real del
+curso (coherente con la decisión C: las valoraciones son del curso, no de la versión). `Publication.Published`
+lleva `RatedCourse` (o `CourseSummary` + `RatingSummary`).
+
 ## Tareas
 
 Cada lista de tests es la **mínima**. Punto de partida: 579 tests en verde (2026-11-24).
@@ -222,17 +228,26 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
     lectura del cuerpo con `4.5`, ausente, `null`, `"4.5"`, `"abc"` y el texto JSON `4.50000000000000001`
     (decisión J; el test del paso 1 con ese literal solo lo documenta, porque el compilador de Java ya lo
     convierte en 4,5).
-- [ ] **5. `rating` en los metadatos** (aparte, revisión cuidadosa: cambia el contrato).
-  - `RatingRepository.summariesOf(ids)` → `Map` (en JDBC, `= ANY(?)` y `GROUP BY`); `RatedCourse` en la
-    búsqueda, en «Mis cursos» (`ListMyCourses` / `GET /api/users/me/courses`) y en los dos GET; al publicar,
-    `RatingSummary.NONE` sin consulta.
-  - `CourseResponse.from(summary, rating)` sin sobrecarga de un parámetro, para que el compilador señale
-    todas las respuestas (incluida `CourseListResponse`).
-  - Documentos: §4.4 en `api-cursos.md` y en la especificación de cursos.
-  - Tests: página con cursos con y sin valoraciones; «Mis cursos» con y sin valoraciones (y lista vacía sin
-    consultar); el orden y el total no cambian; una versión antigua lleva la valoración del curso; el 201 lleva
-    `null` y `0`; JSON con `rating`; la batería de búsqueda, intacta. Prueba manual de `ANY` en el contenedor
-    desechable y Yaak de búsqueda, detalle y «Mis cursos».
+- [ ] **5. `rating` en los metadatos** (aparte, revisión cuidadosa: cambia el contrato). Propuesta dividida en
+  tres subpasos aprobada el 2026-11-28:
+  - **5a. Puerto y persistencia (`summariesOf`):** `RatingRepository.summariesOf(Collection<UUID>)` →
+    `Map<UUID, RatingSummary>` (colección vacía devuelve `Map.of()` sin abrir conexión; todos los ids pedidos
+    están en el mapa con `RatingSummary.NONE` si no tienen notas). `JdbcRatingRepository` con
+    `WHERE course_id = ANY(?) GROUP BY course_id` (`connection.createArrayOf("uuid", ...)`). Tests en
+    `InMemoryRatingRepository`, test con `NoConnectionDataSource` para colección vacía y prueba manual en
+    PostgreSQL desechable.
+  - **5b. Casos de uso (composición):** `RatedCourse(CourseSummary, RatingSummary)` y
+    `RatedCourseVersion(CourseVersion, RatingSummary)` en `application/course/`. `SearchCourses` →
+    `Page<RatedCourse>` (sin tocar `CourseRepository.search` ni `CourseSearchSql`; página vacía no consulta
+    `summariesOf`), `ListMyCourses` → `List<RatedCourse>` (lista vacía no consulta), `FindCourse` →
+    `Optional<RatedCourseVersion>` (`latest` y `version` llevan la valoración del curso), `PublishCourse` →
+    `RatingSummary.NONE` sin depender de `RatingRepository`, `PublishCourseVersion` → `ratings.summaryOf(courseId)`.
+  - **5c. Web, `App`, documentación y comprobación:** `CourseResponse` añade `RatingSummaryResponse rating` y
+    elimina la fábrica de 1 parámetro para que el compilador señale las **6** rutas (`CourseVersionResponse`,
+    `CoursePageResponse`, `CourseListResponse`, `PublishedCourseResponse`, `CourseCatalogController`,
+    `MyCoursesController`, `CoursePublicationController`, `App`). Actualizar §4.4 en `api-cursos.md` y
+    `especificacion-cursos-v1.md`, y probar con `curl` en servidor real sobre PostgreSQL desechable (búsqueda,
+    detalle v1/v2, «Mis cursos» y publicar v1/v2).
 - [ ] **6. Cierre.** Batería completa, Yaak completo, revisión final, «Pendiente» y «Relevo». Limpieza de esta
   tarea: `RatingEndpointsTest` pasa a usar `RatingTestServer` (hoy tiene su propia copia del montaje).
 
@@ -481,6 +496,32 @@ revisión».
     ```
   - `mvn test`: **1.097** tests en verde (0 fallos, 0 errores, sin avisos nuevos).
 
+- 2026-11-28: **paso 5a (puerto y persistencia: `summariesOf`) hecho y revisado.** Añadido
+  `Map<UUID, RatingSummary> summariesOf(Collection<UUID> courseIds)` a `RatingRepository`,
+  `InMemoryRatingRepository` y `JdbcRatingRepository` (`WHERE course_id = ANY(?) GROUP BY course_id` con
+  `connection.createArrayOf("uuid", ...)`).
+  - Colección vacía devuelve `Map.of()` sin abrir conexión (fijado con `NoConnectionDataSource` en
+    `JdbcEmptyInputTest`).
+  - Todos los ids pedidos aparecen en el mapa devuelto (los cursos sin valoraciones con `RatingSummary.NONE`),
+    se deduplican entradas repetidas y no se incluyen cursos no pedidos; el mapa devuelto es inmutable
+    (`Map.copyOf`).
+  - Tests nuevos (rojo comprobado antes con `mvn test`): `InMemoryRatingRepositoryTest` (6) y 1 caso nuevo en
+    `JdbcEmptyInputTest`. `mvn test`: **1.104** tests en verde (1.097 + 7), 0 fallos, 0 errores, sin avisos.
+  - **Prueba en PostgreSQL desechable** (`gradus-pg-scratch`, `postgres:18-alpine`, `127.0.0.1:55432`, sin
+    volumen, migraciones 001..007 aplicadas con `psql`; contenedor eliminado al terminar y `docker ps -a`
+    comprobado; base de desarrollo sin tocar). Salida real de `jshell` con `JdbcRatingRepository`:
+    ```
+    [1] summariesOf(vacio)           = {}
+    [2] summariesOf sin notas        = {00000000-0000-0000-0000-0000000000c2=RatingSummary[count=0, halfStarSum=0], 00000000-0000-0000-0000-0000000000c1=RatingSummary[count=0, halfStarSum=0]}
+    [3a] mix c1 (2 notas: 9+8)       = RatingSummary[count=2, halfStarSum=17] media=OptionalDouble[4.25]
+    [3b] mix c2 (sin notas)          = RatingSummary[count=0, halfStarSum=0] media=OptionalDouble.empty
+    [3c] mix ghost (no existe)       = RatingSummary[count=0, halfStarSum=0]
+    [3d] mix contiene c3 no pedido?  = false (size=3)
+    [4] duplicados [c1, c1]          = {00000000-0000-0000-0000-0000000000c1=RatingSummary[count=2, halfStarSum=17]} (size=1)
+    [5a] tras upsert c1 (5+8=13)     = RatingSummary[count=2, halfStarSum=13] media=OptionalDouble[3.25]
+    [5b] c3 (1 nota: 6)              = RatingSummary[count=1, halfStarSum=6] media=OptionalDouble[3.0]
+    ```
+
 ## Pendiente para más adelante
 
 - Para «Mejor valorados»: con pocas valoraciones, un 5 de una sola persona quedaría por encima de un 4,8 de
@@ -493,39 +534,35 @@ revisión».
 
 ## Relevo
 
-- **Estado:** pasos 1–4 hechos y revisados, ya integrados sobre `dev/course-inscription-frontend` en la rama
-  `dev/course-ratings` con migración `007_create_course_ratings.sql` (`ON DELETE CASCADE`). **1.097** tests en
-  verde. Pendiente de los estudiantes: hacer el commit del paso puente y comprobar en Yaak las 18 peticiones
-  de «Cursos · Valoraciones».
-- **Toca:** paso 5 (`rating` en los metadatos), con Opus 5.5 y esfuerzo alto. Propuesta primero.
-- **Dudas abiertas:** ninguna. Lo que el paso deja abierto lo resuelve la propuesta: dónde se compone
-  `RatedCourse` (los casos de uso `FindCourse`, `SearchCourses` y `ListMyCourses`, no los controladores) y cómo
-  cambian sus resultados.
+- **Estado:** pasos 1–4 y **5a** hechos y revisados (**1.104** tests en verde, sin avisos) en la rama
+  `dev/course-ratings`. Pendiente solo el commit de 5a por los estudiantes.
+- **Toca:** implementar el **Paso 5b** (casos de uso con `RatedCourse` y `RatedCourseVersion`, decisión O)
+  siguiendo TDD (rojo → verde). Para que `mvn test` siga compilando en verde al final de 5b sin adelantar el
+  cambio de contrato JSON de 5c, en 5b se hace solo el ajuste mínimo en `App` y los controladores de `web/course`
+  (pasar `ratingRepository` y desempaquetar temporalmente `.course()`/`.version()` hasta 5c, sin tocar todavía
+  `CourseResponse` ni el JSON).
+- **Dudas abiertas:** ninguna. Todo el diseño del paso 5 está cerrado: `RatedCourse` y `RatedCourseVersion` en
+  `application/course/`; `SearchCourses` y `ListMyCourses` usan `summariesOf` sin tocar `CourseSearchSql` ni
+  consultar si la lista está vacía; `FindCourse` usa `summaryOf` en `latest` y `version`; `PublishCourse`
+  devuelve `RatingSummary.NONE` sin depender de `RatingRepository`; `PublishCourseVersion` consulta
+  `ratings.summaryOf(courseId)` (decisión O).
 - **Riesgos:**
-  - Cambia el contrato de **todas** las respuestas de cursos (búsqueda, «Mis cursos» `GET /api/users/me/courses`,
-    201 de publicar y los dos GET): ninguna se puede quedar sin `rating`. Por eso `CourseResponse.from` pierde la
-    versión de un parámetro.
-  - La búsqueda ya funciona y tiene su batería: la consulta paginada **no se toca** (decisión M); el resumen
-    llega en una segunda consulta con los ids de la página. Una página vacía (o «Mis cursos» vacío) no debe
-    consultar nada.
-  - `summariesOf` en JDBC (`= ANY(?)` con un array de UUID) no tiene test automático: prueba manual en un
-    contenedor desechable, como en los pasos 3 y 4.
-  - La app también lee estos metadatos: el campo es **nuevo** (se añade, no se renombra nada) y `sharedLogic`
-    usa `ignoreUnknownKeys = true`.
-- **Qué mirar en la próxima revisión (paso 5):** `git diff` de `CourseSearchSql` y de la consulta de
-  búsqueda vacío; las **cinco** respuestas con `rating` (incluida `GET /api/users/me/courses`); un curso sin
-  valoraciones da `null`/`0` y no falta en el mapa; la versión antigua lleva la valoración del curso; el 201 no
-  consulta la base; los tests existentes de búsqueda y «Mis cursos» solo cambian lo imprescindible (el tipo del
-  resultado); `api-cursos.md` y la especificación de cursos (§4.4) al día; salida de la prueba manual en
-  «Progreso».
-- **Acuerdos de proceso:** el orquestador indica el modelo y el esfuerzo de cada paso (tabla de «Tareas») y,
-  al aprobar un paso, propone su mensaje de commit (estilo del repositorio: `add:`/`fix:`/`test:`/`docs:`,
-  en inglés, terminado en `(ratings task N)`); el commit lo hacéis vosotros. Pedir primero una
-  **propuesta** al implementador (ficheros, forma y tests) y esperar el OK; nada de escribir en la base de
-  desarrollo sin permiso; no hacen falta dependencias nuevas (si apareciera alguna, se pregunta antes de tocar
-  `pom.xml`).
+  - La consulta paginada de búsqueda (`CourseSearchSql` / `CourseRepository.search`) **no se toca**
+    (decisión M). Página vacía y «Mis cursos» vacío no deben llamar a `summariesOf`.
+  - En 5b, los tests existentes de búsqueda, detalle, «Mis cursos» y publicación solo cambian lo imprescindible
+    (inyectar `InMemoryRatingRepository` y leer el nuevo tipo compuesto), más los tests nuevos de valoraciones.
+  - En 5c cambiará el contrato de las **6** respuestas con `CourseResponse` (al eliminar
+    `CourseResponse.from(CourseSummary)` el compilador avisará en todas).
+- **Qué mirar en la próxima revisión (paso 5b):** `git diff` de `CourseSearchSql` y `CourseResponse` vacío;
+  `RatedCourse` y `RatedCourseVersion` con invariantes (`Objects.requireNonNull`); búsqueda y «Mis cursos» no
+  llaman a `summariesOf` con lista vacía; orden y `total` intactos; versión antigua y `PublishCourseVersion`
+  llevan la valoración del curso; `PublishCourse` sigue sin depender de `RatingRepository` y devuelve `NONE`;
+  `mvn test` en verde y sin avisos.
+- **Acuerdos de proceso:** al cerrar cada paso, proponer mensaje de commit (estilo del repositorio:
+  `add:`/`fix:`/`test:`/`docs:`, en inglés, terminado en `(ratings task 5b)` / `5c`); el commit lo hacen los
+  estudiantes. Nada de escribir en la base de desarrollo sin permiso; no hacen falta dependencias nuevas.
 
 ## Siguiente paso
 
-Hacer commit del paso puente y, después, empezar el paso 5 (`rating` en los metadatos) empezando por la
-propuesta.
+Hacer commit del Paso 5a y abrir un chat implementador para el **Paso 5b** (casos de uso con `RatedCourse` y
+`RatedCourseVersion`).

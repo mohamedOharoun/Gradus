@@ -4,6 +4,7 @@ import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -45,6 +46,18 @@ public final class InMemoryRatingRepository implements RatingRepository {
             }
         }
         return new RatingSummary(count, halfStarSum);
+    }
+
+    @Override
+    public synchronized Map<UUID, RatingSummary> summariesOf(Collection<UUID> courseIds) {
+        if (courseIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, RatingSummary> summaries = new HashMap<>();
+        for (UUID courseId : courseIds) {
+            summaries.computeIfAbsent(courseId, this::summaryOf);
+        }
+        return Map.copyOf(summaries);
     }
 
     /** Cuándo se guardó la última valoración de un usuario, para comprobar que valorar de nuevo la actualiza. */

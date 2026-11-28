@@ -4,6 +4,8 @@ import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,4 +26,11 @@ public interface RatingRepository {
 
     /** Número y suma de las valoraciones del curso; {@link RatingSummary#NONE} si no tiene ninguna. */
     RatingSummary summaryOf(UUID courseId);
+
+    /**
+     * Resúmenes de varios cursos en una sola consulta: todos los ids pedidos aparecen en el mapa (los cursos
+     * sin valoraciones, con {@link RatingSummary#NONE}). Si la colección está vacía devuelve un mapa vacío
+     * sin tocar la base de datos.
+     */
+    Map<UUID, RatingSummary> summariesOf(Collection<UUID> courseIds);
 }

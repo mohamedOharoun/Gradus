@@ -8,7 +8,11 @@ import javax.sql.DataSource;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static es.ulpgc.pamn.dominio.backend.infrastructure.persistence.Timestamps.toColumn;
@@ -33,6 +37,14 @@ public final class JdbcRatingRepository implements RatingRepository {
     // que COALESCE convierte en 0.
     private static final String SELECT_SUMMARY =
             "SELECT COUNT(*), COALESCE(SUM(half_stars), 0) FROM course_ratings WHERE course_id = ?";
+    // GROUP BY solo devuelve filas para los cursos con al menos una valoración; los demás se rellenan con
+    // RatingSummary.NONE para que todos los ids pedidos estén presentes en el mapa.
+    private static final String SELECT_SUMMARIES = """
+            SELECT course_id, COUNT(*), SUM(half_stars)
+            FROM course_ratings
+            WHERE course_id = ANY(?)
+            GROUP BY course_id
+            """;
 
     private final Transactions transactions;
 
@@ -78,6 +90,30 @@ public final class JdbcRatingRepository implements RatingRepository {
                     return new RatingSummary(row.getLong(1), row.getLong(2));
                 }
             }
+        });
+    }
+
+    @Override
+    public Map<UUID, RatingSummary> summariesOf(Collection<UUID> courseIds) {
+        if (courseIds.isEmpty()) {
+            return Map.of(); // Respuesta ya conocida: no hace falta abrir conexión.
+        }
+        Set<UUID> uniqueIds = Set.copyOf(courseIds);
+        return transactions.inSnapshot(connection -> {
+            Map<UUID, RatingSummary> summaries = HashMap.newHashMap(uniqueIds.size());
+            for (UUID courseId : uniqueIds) {
+                summaries.put(courseId, RatingSummary.NONE);
+            }
+            try (PreparedStatement select = connection.prepareStatement(SELECT_SUMMARIES)) {
+                select.setArray(1, connection.createArrayOf("uuid", uniqueIds.toArray()));
+                try (ResultSet rows = select.executeQuery()) {
+                    while (rows.next()) {
+                        UUID courseId = rows.getObject(1, UUID.class);
+                        summaries.put(courseId, new RatingSummary(rows.getLong(2), rows.getLong(3)));
+                    }
+                }
+            }
+            return Map.copyOf(summaries);
         });
     }
 }
