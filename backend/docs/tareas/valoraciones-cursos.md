@@ -248,8 +248,8 @@ Modelo y esfuerzo del chat implementador (el mínimo que mantiene la calidad):
     `MyCoursesController`, `CoursePublicationController`, `App`). Actualizar §4.4 en `api-cursos.md` y
     `especificacion-cursos-v1.md`, y probar con `curl` en servidor real sobre PostgreSQL desechable (búsqueda,
     detalle v1/v2, «Mis cursos» y publicar v1/v2).
-- [ ] **6. Cierre.** Batería completa, Yaak completo, revisión final, «Pendiente» y «Relevo». Limpieza de esta
-  tarea: `RatingEndpointsTest` pasa a usar `RatingTestServer` (hoy tiene su propia copia del montaje).
+- [x] **6. Cierre.** Revisado el 2026-11-28. Batería completa, Yaak completo, revisión final, «Pendiente» y
+  «Relevo». Limpieza de esta tarea: `RatingEndpointsTest` pasa a usar `RatingTestServer`.
 
 Reglas de cada paso: **tests primero** (en rojo, después en verde), `mvn test` en verde y sin avisos nuevos,
 y una entrada en «Progreso». Cada comportamiento descrito aquí o en un comentario lleva su propio test,
@@ -596,38 +596,53 @@ revisión».
     `@JsonUnwrapped` y `"average": null` fijados con test, §4.4 al día, 1.120 tests en verde y sin contenedores
     pendientes). Paso 5 cerrado `[x]`.
 
+- 2026-11-28: **paso 6 (cierre) hecho y revisado.**
+  - **Limpieza en tests (`RatingEndpointsTest` → `RatingTestServer`):**
+    - `RatingTestServer.Reply` añade el campo `contentType` (extraído de la cabecera `Content-Type` de la
+      respuesta HTTP), único ajuste mínimo necesario para conservar `theAnswersAreJson()` sin romper
+      `RatingNullBodyTest`.
+    - `RatingEndpointsTest` elimina su copia duplicada del montaje de Javalin, usuarios, sesiones, cliente HTTP
+      y helpers, reutilizando `RatingTestServer` (con `server.close()` en `@AfterEach`) y conservando intactos
+      los 21 tests (estados, cuerpos, cabecera `Content-Type` y orden de comprobaciones HTTP).
+  - **Revisión de coherencia de Yaak (`backend/yaak/workspace/`):** revisada la carpeta «Cursos · Valoraciones»
+    (`yaak.fl_vR4kLm2QxN.yaml`, `sortPriority: 7.0`, referencia a la migración `007`) y sus 18 peticiones
+    (`sortPriority` de `0.0` a `16.0`, con `7.5` para el cuerpo `null`). Todas las referencias cruzadas
+    (`rq_jAYMWnPgxc`, `rq_ta4QvZtty8`, `rq_BidRTgEuwC`), rutas, códigos de error y respuestas JSON con `rating`
+    son coherentes tras 5a–5c; no ha hecho falta modificar ningún YAML.
+  - **Batería completa:** `mvn test` en `backend/` → **1.120** tests en verde (21 en `RatingEndpointsTest`, 7 en
+    `RatingNullBodyTest`), 0 fallos, 0 errores, 0 omitidos y sin avisos de compilación. No se ha tocado la base
+    de datos de desarrollo ni se han añadido dependencias.
+  - Revisión: aprobada sin cambios pedidos (refactor limpio en `RatingTestServer` y `RatingEndpointsTest`,
+    1.120 tests en verde sin avisos, Yaak y documento al día). Tarea completada `[x]`.
+
 ## Pendiente para más adelante
 
 - Para «Mejor valorados»: con pocas valoraciones, un 5 de una sola persona quedaría por encima de un 4,8 de
   cien. Habrá que decidir un mínimo de valoraciones o una media ponderada.
-- `POST /api/users` y `POST /api/sessions` responden 500 a un cuerpo que es literalmente `null` (mismo fallo
-  que el del paso 4). Cuando se corrija, que sea con la misma pieza que use `RatingController`.
-- `courseNotFound` está copiado en `CoursePublicationController`, `CourseCatalogController` y
-  `RatingController`: candidato a refactor.
+- `UserController` (`POST /api/users`, `PATCH /api/users/me`, `PUT /api/users/me/password`, `DELETE /api/users/me`)
+  y `SessionController` (`POST /api/sessions`) siguen usando `ctx.bodyAsClass(...)` y responden 500 a un cuerpo
+  que es literalmente `null` (mismo fallo que el del paso 4). Cuando se corrija, reutilizar `web/RequestBody.read`
+  y `ExceptionHandlers.malformedBody`, igual que `RatingController`.
+- `courseNotFound` sigue duplicado en `CoursePublicationController`, `CourseCatalogController`, `RatingController`
+  (y `SubmissionReplies`): candidato a refactor.
 - Un cuerpo de más de 2 MiB da el 413 genérico de Javalin, sin `ErrorResponse` (en todas las rutas).
 
 ## Relevo
 
-- **Estado:** pasos 1–5 (incluidos 5a, 5b y 5c) revisados y aprobados (**1.120** tests en verde, sin avisos;
-  5b+5c pendientes de commit por los estudiantes) en la rama `dev/course-ratings`.
-- **Toca:** ejecutar el **Paso 6 (Cierre)**:
-  1. Migrar `RatingEndpointsTest` para reutilizar `RatingTestServer` (eliminando su copia duplicada del montaje
-     de Javalin), manteniendo todos sus 21 tests en verde y sin cambiar comportamiento.
-  2. Ejecutar la batería completa (`mvn test` en `backend/` y verificar que no haya avisos nuevos) y revisar que
-     los YAML de Yaak en `backend/yaak/workspace/` sigan coherentes tras 5c (sin tocar la base de desarrollo).
-  3. Revisar «Pendiente para más adelante» y dejar «Relevo» y «Siguiente paso» listos para cerrar la rama
-     (dejando la casilla `[x]` del Paso 6 para quien revise).
+- **Estado:** **tarea completada** en `dev/course-ratings` (pasos 1–6 hechos y revisados; **1.120** tests en
+  verde, 0 fallos, sin avisos; pendiente únicamente el commit de cierre del Paso 6 por los estudiantes).
+- **Toca:** hacer el commit de cierre `(ratings task 6)` y, cuando proceda, integrar `dev/course-ratings` o
+  empezar la parte de la app Android (mostrar y enviar valoraciones y añadir `INVALID_RATING` y
+  `CANNOT_RATE_OWN_COURSE` en `ApiErrorCode`).
 - **Dudas abiertas:** ninguna.
-- **Riesgos:** al migrar `RatingEndpointsTest` a `RatingTestServer`, comprobar que se conserven todos los
-  escenarios (estado, cuerpo, orden HTTP y limpieza del servidor al terminar).
-- **Qué mirar en la revisión final (paso 6):** `RatingEndpointsTest` usando `RatingTestServer` sin código de
-  montaje duplicado ni pérdida de casos; `mvn test` con 1.120 tests (o más) en verde y sin avisos; YAML de Yaak
-  coherentes; documento `valoraciones-cursos.md` limpio y listo para cerrar.
-- **Acuerdos de proceso:** el commit lo hacen los estudiantes (mensaje del cierre terminado en
-  `(ratings task 6)`). No tocar la base de datos de desarrollo sin permiso; no añadir dependencias nuevas.
+- **Riesgos:** ninguno en el código; queda en manos de los estudiantes abrir/sincronizar en la app de
+  escritorio de Yaak las 18 peticiones de «Cursos · Valoraciones» si aún no lo han hecho (el comportamiento
+  real está verificado en tests y con `curl`).
+- **Acuerdos de proceso:** el commit y la fusión los hacen los estudiantes. No se ha tocado la base de datos
+  de desarrollo ni `pom.xml`.
 
 ## Siguiente paso
 
-Hacer commit de los cambios de 5b+5c y abrir un chat implementador (modelo ligero / esfuerzo bajo) para el
-**Paso 6 (Cierre)**.
+Hacer el commit de cierre del Paso 6 (`(ratings task 6)`) y continuar con el frontend de valoraciones en la app
+o fusionar `dev/course-ratings` cuando corresponda.
 

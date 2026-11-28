@@ -40,7 +40,7 @@ import static es.ulpgc.pamn.dominio.backend.domain.course.PublishedCourses.draft
  */
 final class RatingTestServer implements AutoCloseable {
 
-    record Reply(int status, String body) {
+    record Reply(int status, String body, String contentType) {
     }
 
     private static final Instant NOW = Instant.parse("2026-11-24T10:00:00Z");
@@ -95,7 +95,8 @@ final class RatingTestServer implements AutoCloseable {
 
     private Reply send(HttpRequest.Builder request) throws IOException, InterruptedException {
         HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
-        return new Reply(response.statusCode(), response.body());
+        return new Reply(response.statusCode(), response.body(),
+                response.headers().firstValue("Content-Type").orElse(""));
     }
 
     Reply put(String courseId, SessionToken token, String body) throws IOException, InterruptedException {
