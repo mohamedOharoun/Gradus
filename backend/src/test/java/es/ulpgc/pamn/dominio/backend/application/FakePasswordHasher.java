@@ -7,7 +7,7 @@ import es.ulpgc.pamn.dominio.backend.domain.RawPassword;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Hasher falso y rápido para tests. Cuenta cuántas veces se ha hasheado y comparado. */
-final class FakePasswordHasher implements PasswordHasher {
+public final class FakePasswordHasher implements PasswordHasher {
 
     private static final String PREFIX = "fake$";
     /** No empieza por {@link #PREFIX}, así que ninguna contraseña coincide con él. */
@@ -17,7 +17,7 @@ final class FakePasswordHasher implements PasswordHasher {
     private final AtomicInteger matchesCalls = new AtomicInteger();
 
     /** El hash que guardaría este hasher para {@code password}, sin aplicar reglas de fortaleza. */
-    static PasswordHash hashOf(String password) {
+    public static PasswordHash hashOf(String password) {
         return new PasswordHash(PREFIX + password);
     }
 

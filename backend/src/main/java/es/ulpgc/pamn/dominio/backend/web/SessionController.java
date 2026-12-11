@@ -9,6 +9,7 @@ import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /** Traduce HTTP ↔ casos de uso de sesión. No contiene reglas de negocio. */
 public final class SessionController {
@@ -23,9 +24,13 @@ public final class SessionController {
 
     /** {@code POST /api/sessions}. */
     public void logIn(Context ctx) {
-        LogInRequest request = ctx.bodyAsClass(LogInRequest.class);
+        Optional<LogInRequest> request = RequestBody.read(ctx, LogInRequest.class);
+        if (request.isEmpty()) {
+            ExceptionHandlers.malformedBody(ctx);
+            return;
+        }
 
-        switch (logIn.logIn(request.toCommand())) {
+        switch (logIn.logIn(request.get().toCommand())) {
             case LogInResult.LoggedIn loggedIn -> ctx
                     .status(HttpStatus.CREATED)
                     // Ningún proxy ni caché intermedia debe guardar una respuesta con un token.

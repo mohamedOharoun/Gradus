@@ -14,6 +14,7 @@ import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /** Traduce HTTP ↔ caso de uso. No contiene reglas de negocio: solo lee el JSON y elige el código de respuesta. */
 public final class UserController {
@@ -33,9 +34,13 @@ public final class UserController {
 
     /** {@code POST /api/users}. */
     public void register(Context ctx) {
-        RegisterUserRequest request = ctx.bodyAsClass(RegisterUserRequest.class);
+        Optional<RegisterUserRequest> request = RequestBody.read(ctx, RegisterUserRequest.class);
+        if (request.isEmpty()) {
+            ExceptionHandlers.malformedBody(ctx);
+            return;
+        }
 
-        switch (registerUser.register(request.toCommand())) {
+        switch (registerUser.register(request.get().toCommand())) {
             case RegistrationResult.Registered registered -> ctx
                     .status(HttpStatus.CREATED)
                     .json(UserResponse.from(registered.user()));
@@ -55,9 +60,13 @@ public final class UserController {
 
     /** {@code PATCH /api/users/me}: cambia el nombre del dueño del token. Protegida con {@link RequireSession}. */
     public void rename(Context ctx, AuthenticationResult.Authenticated authenticated) {
-        RenameUserRequest request = ctx.bodyAsClass(RenameUserRequest.class);
+        Optional<RenameUserRequest> request = RequestBody.read(ctx, RenameUserRequest.class);
+        if (request.isEmpty()) {
+            ExceptionHandlers.malformedBody(ctx);
+            return;
+        }
 
-        switch (renameUser.rename(authenticated.user(), request.name())) {
+        switch (renameUser.rename(authenticated.user(), request.get().name())) {
             case RenameResult.Renamed renamed -> ctx.json(UserResponse.from(renamed.user()));
             case RenameResult.Rejected rejected -> ctx
                     .status(HttpStatus.BAD_REQUEST)
@@ -70,9 +79,13 @@ public final class UserController {
      * dispositivos (la de esta petición sigue). Protegida con {@link RequireSession}.
      */
     public void changePassword(Context ctx, AuthenticationResult.Authenticated authenticated) {
-        ChangePasswordRequest request = ctx.bodyAsClass(ChangePasswordRequest.class);
+        Optional<ChangePasswordRequest> request = RequestBody.read(ctx, ChangePasswordRequest.class);
+        if (request.isEmpty()) {
+            ExceptionHandlers.malformedBody(ctx);
+            return;
+        }
 
-        switch (changePassword.change(authenticated.user(), authenticated.session(), request.toCommand())) {
+        switch (changePassword.change(authenticated.user(), authenticated.session(), request.get().toCommand())) {
             case ChangePasswordResult.Changed ignored -> ctx.status(HttpStatus.NO_CONTENT);
             case ChangePasswordResult.Rejected rejected -> ctx
                     .status(HttpStatus.BAD_REQUEST)
@@ -89,9 +102,13 @@ public final class UserController {
      * salvo que sea autora de cursos. Protegida con {@link RequireSession}.
      */
     public void deleteAccount(Context ctx, AuthenticationResult.Authenticated authenticated) {
-        DeleteAccountRequest request = ctx.bodyAsClass(DeleteAccountRequest.class);
+        Optional<DeleteAccountRequest> request = RequestBody.read(ctx, DeleteAccountRequest.class);
+        if (request.isEmpty()) {
+            ExceptionHandlers.malformedBody(ctx);
+            return;
+        }
 
-        switch (deleteAccount.delete(authenticated.user(), request.toCommand())) {
+        switch (deleteAccount.delete(authenticated.user(), request.get().toCommand())) {
             case DeleteAccountResult.Deleted ignored -> ctx.status(HttpStatus.NO_CONTENT);
             case DeleteAccountResult.Rejected rejected -> ctx
                     .status(HttpStatus.BAD_REQUEST)
