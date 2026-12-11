@@ -5,7 +5,6 @@ import es.ulpgc.pamn.dominio.backend.application.course.RatedCourseVersion;
 import es.ulpgc.pamn.dominio.backend.application.course.SearchCourses;
 import es.ulpgc.pamn.dominio.backend.application.course.SearchCoursesQuery;
 import es.ulpgc.pamn.dominio.backend.application.course.SearchResult;
-import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
 import es.ulpgc.pamn.dominio.backend.web.ErrorResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -44,20 +43,18 @@ public final class CourseCatalogController {
 
     /** {@code GET /api/courses/{id}}: la última versión, con contenido; 404. */
     public void latest(Context ctx) {
-        respond(ctx, "id", PathIds.courseId(ctx.pathParam("id")).flatMap(findCourse::latest));
+        respond(ctx, PathIds.courseId(ctx.pathParam("id")).flatMap(findCourse::latest),
+                () -> CourseErrors.notFound(ctx, "id"));
     }
 
     /** {@code GET /api/courses/{id}/versions/{version}}: una versión concreta, con contenido; 404. */
     public void version(Context ctx) {
         Optional<RatedCourseVersion> found = PathIds.courseId(ctx.pathParam("id"))
                 .flatMap(id -> PathIds.version(ctx.pathParam("version")).flatMap(number -> findCourse.version(id, number)));
-        respond(ctx, "version", found);
+        respond(ctx, found, () -> CourseErrors.versionNotFound(ctx));
     }
 
-    private static void respond(Context ctx, String field, Optional<RatedCourseVersion> version) {
-        version.ifPresentOrElse(
-                found -> ctx.json(CourseVersionResponse.from(found)),
-                () -> ctx.status(HttpStatus.NOT_FOUND).json(ErrorResponse.of(field, ErrorCode.COURSE_NOT_FOUND,
-                        "id".equals(field) ? "No existe ese curso." : "No existe ese curso o esa versión.")));
+    private static void respond(Context ctx, Optional<RatedCourseVersion> version, Runnable notFound) {
+        version.ifPresentOrElse(found -> ctx.json(CourseVersionResponse.from(found)), notFound);
     }
 }

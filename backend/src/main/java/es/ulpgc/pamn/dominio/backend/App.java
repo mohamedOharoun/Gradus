@@ -20,6 +20,11 @@ import es.ulpgc.pamn.dominio.backend.application.course.PublishCourse;
 import es.ulpgc.pamn.dominio.backend.application.course.PublishCourseVersion;
 import es.ulpgc.pamn.dominio.backend.application.course.ValidateCourse;
 import es.ulpgc.pamn.dominio.backend.application.course.ValidateCourseVersion;
+import es.ulpgc.pamn.dominio.backend.application.opinion.DeleteMyOpinion;
+import es.ulpgc.pamn.dominio.backend.application.opinion.FindMyOpinion;
+import es.ulpgc.pamn.dominio.backend.application.opinion.ListCourseOpinions;
+import es.ulpgc.pamn.dominio.backend.application.opinion.OpinionRepository;
+import es.ulpgc.pamn.dominio.backend.application.opinion.PublishOpinion;
 import es.ulpgc.pamn.dominio.backend.application.progress.EnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.progress.SyncProgress;
 import es.ulpgc.pamn.dominio.backend.application.progress.UnenrollCourse;
@@ -41,6 +46,7 @@ import es.ulpgc.pamn.dominio.backend.infrastructure.course.JacksonCourseReader;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcCourseExistence;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcCourseRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcEnrollmentRepository;
+import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcOpinionRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcRatingRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcSessionRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcSubmissionRepository;
@@ -54,6 +60,7 @@ import es.ulpgc.pamn.dominio.backend.web.UserController;
 import es.ulpgc.pamn.dominio.backend.web.course.CourseCatalogController;
 import es.ulpgc.pamn.dominio.backend.web.course.CoursePublicationController;
 import es.ulpgc.pamn.dominio.backend.web.course.MyCoursesController;
+import es.ulpgc.pamn.dominio.backend.web.opinion.OpinionController;
 import es.ulpgc.pamn.dominio.backend.web.progress.ProgressController;
 import es.ulpgc.pamn.dominio.backend.web.progress.ProgressRequestReader;
 import es.ulpgc.pamn.dominio.backend.web.rating.RatingController;
@@ -115,6 +122,12 @@ public final class App {
         RatingController ratingController = new RatingController(
                 new RateCourse(courseRepository, ratingRepository, clock),
                 new FindMyRating(courseRepository, ratingRepository));
+        OpinionRepository opinionRepository = new JdbcOpinionRepository(dataSource);
+        OpinionController opinionController = new OpinionController(
+                new PublishOpinion(courseRepository, opinionRepository, clock),
+                new FindMyOpinion(courseRepository, opinionRepository),
+                new DeleteMyOpinion(courseRepository, opinionRepository),
+                new ListCourseOpinions(courseRepository, ratingRepository, opinionRepository));
 
         // Progreso: una sola instancia del repositorio compartida entre sincronización y baja; el lector es inmutable.
         EnrollmentRepository enrollmentRepository = new JdbcEnrollmentRepository(dataSource);
@@ -155,6 +168,9 @@ public final class App {
             config.routes.post("/api/courses/{id}/versions", requireSession.around(coursePublication::publishVersion));
             config.routes.put("/api/courses/{id}/ratings/me", requireSession.around(ratingController::rate));
             config.routes.get("/api/courses/{id}/ratings/me", requireSession.around(ratingController::mine));
+            config.routes.put("/api/courses/{id}/opinions/me", requireSession.around(opinionController::publish));
+            config.routes.get("/api/courses/{id}/opinions/me", requireSession.around(opinionController::mine));
+            config.routes.delete("/api/courses/{id}/opinions/me", requireSession.around(opinionController::deleteMine));
             config.routes.post("/api/progress/sync", requireSession.around(progress::sync));
             config.routes.delete("/api/progress/enrollments/{courseId}", requireSession.around(progress::unenroll));
             config.routes.post("/api/courses/{id}/exercises/{exerciseId}/submissions",
@@ -165,6 +181,7 @@ public final class App {
             config.routes.get("/api/courses", courseCatalog::search);
             config.routes.get("/api/courses/{id}", courseCatalog::latest);
             config.routes.get("/api/courses/{id}/versions/{version}", courseCatalog::version);
+            config.routes.get("/api/courses/{id}/opinions", opinionController::list);
             config.routes.exception(JacksonException.class, ExceptionHandlers::invalidJson);
             config.routes.exception(ServletException.class, MultipartErrors::unreadable);
         }).start();

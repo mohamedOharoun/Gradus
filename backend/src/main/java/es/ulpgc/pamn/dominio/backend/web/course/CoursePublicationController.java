@@ -60,7 +60,7 @@ public final class CoursePublicationController {
     public void validateVersion(Context ctx, AuthenticationResult.Authenticated authenticated) {
         Optional<UUID> courseId = PathIds.courseId(ctx.pathParam("id"));
         if (courseId.isEmpty()) {
-            courseNotFound(ctx);
+            CourseErrors.notFound(ctx, "id");
             return;
         }
         Optional<byte[]> body = body(ctx);
@@ -71,7 +71,7 @@ public final class CoursePublicationController {
         switch (validateCourseVersion.validate(authenticated.user().id(), courseId.get(), body.get())) {
             case VersionValidationResult.Checked checked -> report(ctx, HttpStatus.OK, checked.report());
             case VersionValidationResult.TooLarge tooLarge -> report(ctx, HttpStatus.CONTENT_TOO_LARGE, tooLarge.report());
-            case VersionValidationResult.CourseNotFound notFound -> courseNotFound(ctx);
+            case VersionValidationResult.CourseNotFound notFound -> CourseErrors.notFound(ctx, "id");
             case VersionValidationResult.NotAuthor notAuthor -> notAuthor(ctx);
             case VersionValidationResult.IdenticalToLatest identical -> identicalToLatest(ctx);
         }
@@ -96,7 +96,7 @@ public final class CoursePublicationController {
     public void publishVersion(Context ctx, AuthenticationResult.Authenticated authenticated) {
         Optional<UUID> courseId = PathIds.courseId(ctx.pathParam("id"));
         if (courseId.isEmpty()) {
-            courseNotFound(ctx);
+            CourseErrors.notFound(ctx, "id");
             return;
         }
         Optional<byte[]> body = body(ctx);
@@ -109,7 +109,7 @@ public final class CoursePublicationController {
             case Publication.TooLarge tooLarge -> report(ctx, HttpStatus.CONTENT_TOO_LARGE, tooLarge.report());
             case Publication.Unreadable unreadable -> report(ctx, HttpStatus.BAD_REQUEST, unreadable.report());
             case Publication.Rejected rejected -> report(ctx, HttpStatus.UNPROCESSABLE_CONTENT, rejected.report());
-            case Publication.CourseNotFound notFound -> courseNotFound(ctx);
+            case Publication.CourseNotFound notFound -> CourseErrors.notFound(ctx, "id");
             case Publication.NotAuthor notAuthor -> notAuthor(ctx);
             case Publication.IdenticalToLatest identical -> identicalToLatest(ctx);
         }
@@ -148,10 +148,6 @@ public final class CoursePublicationController {
 
     private static void tooLarge(Context ctx) {
         report(ctx, HttpStatus.CONTENT_TOO_LARGE, new CourseReport(List.of(SizeLimit.exceeded())));
-    }
-
-    private static void courseNotFound(Context ctx) {
-        ctx.status(HttpStatus.NOT_FOUND).json(ErrorResponse.of("id", ErrorCode.COURSE_NOT_FOUND, "No existe ese curso."));
     }
 
     private static void notAuthor(Context ctx) {

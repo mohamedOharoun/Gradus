@@ -20,6 +20,10 @@ No se usa `10.0.2.2`: con `targetSdk` 37 (Android 17), la red local exige el per
 | `GET /api/courses/{id}/versions/{version}` | no | 200 versión con contenido · 404 |
 | `PUT /api/courses/{id}/ratings/me` | sí | 200 · 400 · 401 · 403 · 404 |
 | `GET /api/courses/{id}/ratings/me` | sí | 200 · 401 · 404 |
+| `PUT /api/courses/{id}/opinions/me` | sí | 200 · 400 · 401 · 403 · 404 |
+| `GET /api/courses/{id}/opinions/me` | sí | 200 · 401 · 404 |
+| `DELETE /api/courses/{id}/opinions/me` | sí | 204 · 401 · 404 |
+| `GET /api/courses/{id}/opinions?sort=&page=&size=` | no | 200 página · 400 · 404 |
 
 - Sesión: cabecera `Authorization: Bearer <token>` (la del inicio de sesión). Sin ella, 401 `UNAUTHENTICATED`.
 - Publicar: el cuerpo es el JSON del curso **tal cual** (no va dentro de otro objeto), hasta 2 MiB. El
@@ -109,6 +113,80 @@ valoración del curso, que ya la incluye:
 **`GET /api/courses/{id}/ratings/me`**: la nota del usuario, `{ "stars": 4.5 }`, o `{ "stars": null }` si aún
 no ha valorado el curso (también el autor sobre su propio curso). El 404 es solo para un curso que no existe.
 
+## Opiniones
+
+Un usuario con sesión escribe **una opinión de texto** por curso, de **1 a 500 caracteres**. Es independiente de
+las estrellas: se puede opinar sin valorar, valorar sin opinar, y borrar una cosa deja la otra intacta. El autor
+no puede opinar sobre su propio curso. Es del curso entero, no de una versión. No se exige estar inscrito.
+
+**`PUT /api/courses/{id}/opinions/me`** (publicar o editar): cuerpo `{ "comment": "Por fin entiendo Dijkstra." }`.
+Respuesta 200:
+
+```json
+{ "comment": "Por fin entiendo Dijkstra.", "createdAt": "2026-11-28T10:00:00Z", "updatedAt": "2026-11-28T10:00:00Z" }
+```
+
+- Se quitan los espacios y saltos de línea de los extremos antes de contar y de guardar. Los caracteres se
+  cuentan como *code points* (un emoji vale uno; en Kotlin, `codePointCount` y no `length`).
+- Editar sustituye el texto, conserva `createdAt` y actualiza `updatedAt` (aunque el texto sea el mismo).
+- `comment` ausente, `null`, vacío, solo espacios, de más de 500 caracteres o con el carácter nulo (U+0000):
+  400 `INVALID_OPINION` en `comment`. Un número (`5`) se acepta como texto, como en el resto de la API.
+- Un cuerpo que no es JSON, está vacío, es literalmente `null`, no es un objeto, trae un campo desconocido o un
+  `comment` que es una lista o un objeto: 400 `MALFORMED_BODY` en `body`.
+- Orden de las comprobaciones: sesión (401) → `{id}` es un UUID (404) → cuerpo legible (400
+  `MALFORMED_BODY`) → el curso existe (404) → no eres el autor (403 `CANNOT_OPINE_OWN_COURSE`) → comentario
+  válido (400 `INVALID_OPINION`).
+
+**`GET /api/courses/{id}/opinions/me`**: la opinión del usuario, con la misma forma que la respuesta del `PUT`. Si
+no ha opinado (también el autor sobre su propio curso), 200 con los tres campos a `null`:
+
+```json
+{ "comment": null, "createdAt": null, "updatedAt": null }
+```
+
+**`DELETE /api/courses/{id}/opinions/me`**: borra la opinión propia (las estrellas se quedan). 204 sin cuerpo,
+hubiera opinión o no. El 404 es solo para un curso que no existe. Como el `PUT` no admite texto vacío, así es
+como se vacía la opinión al editar.
+
+**`GET /api/courses/{id}/opinions?sort=recent&page=0&size=20`** (pública, sin sesión): la valoración del curso con
+su histograma y una página de opiniones.
+
+```json
+{
+  "rating": {
+    "average": 4.5,
+    "count": 18,
+    "distribution": { "1": 0, "2": 1, "3": 1, "4": 4, "5": 12 }
+  },
+  "items": [
+    {
+      "author": { "id": "5c1d…", "name": "Laura M." },
+      "stars": 5.0,
+      "comment": "Por fin entiendo Dijkstra…",
+      "createdAt": "2026-11-28T10:00:00Z",
+      "updatedAt": "2026-11-28T10:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total": 12
+}
+```
+
+- `rating.average` es la media **sin redondear**, o `null` (se escribe) si `count` es 0.
+- `rating.distribution` tiene **siempre** las claves `"1"` a `"5"`, con 0 si no hay votos. Las medias estrellas
+  suben a la barra siguiente (0,5 y 1 → `"1"`; 4,5 y 5 → `"5"`). Las barras suman `count`, salvo un instante si
+  entran votos a la vez que la consulta. La app las pinta de la 5 a la 1.
+- `items` solo trae opiniones **con texto**. `stars` es la nota de quien opina, o `null` (se escribe) si no ha
+  valorado. `total` cuenta las opiniones con texto, así que puede no coincidir con `rating.count`.
+- `sort`: `recent` (por defecto; última edición primero), `highest` o `lowest` (por la nota; las opiniones sin
+  nota van al final en los dos sentidos). Los empates se resuelven por fecha de edición, la más reciente primero.
+  Se escriben exactamente así, en minúsculas; ausente o en blanco equivale a `recent`.
+- `page` desde 0 (por defecto 0); `size` entre 1 y 100 (por defecto 20). Una página más allá del final devuelve
+  `items: []` con el `total` real.
+- Si `sort`, `page` o `size` no son válidos: 400 `INVALID_PARAMETER`, con todos los errores juntos y en ese orden.
+- Orden de las comprobaciones: `{id}` es un UUID (404) → parámetros (400) → el curso existe (404).
+
 ## Búsqueda
 
 - Solo últimas versiones, de la más reciente a la más antigua (desempate por id).
@@ -131,9 +209,11 @@ no ha valorado el curso (también el autor sobre su propio curso). El 404 es sol
 | `COURSE_NOT_FOUND` | 404 | `id` o `version` | No existe el curso o la versión |
 | `NOT_COURSE_AUTHOR` | 403 | `id` | Publica o valida una versión quien no es el autor |
 | `IDENTICAL_TO_LATEST` | 409 | `body` | Al publicar o validar una versión, el contenido es igual al de la última versión |
-| `INVALID_PARAMETER` | 400 | `page`, `size` o `published` | Parámetro de búsqueda no válido (si hay varios, todos, en ese orden) |
+| `INVALID_PARAMETER` | 400 | `page`, `size`, `published` o `sort` | Parámetro de la búsqueda o del listado de opiniones no válido (si hay varios, todos: en la búsqueda `page`, `size`, `published`; en opiniones `sort`, `page`, `size`) |
 | `INVALID_RATING` | 400 | `stars` | La nota no está en la escala de 0,5 a 5 en pasos de 0,5, o falta |
 | `CANNOT_RATE_OWN_COURSE` | 403 | `id` | El autor intenta valorar su propio curso |
+| `INVALID_OPINION` | 400 | `comment` | El comentario falta, está vacío, pasa de 500 caracteres o contiene U+0000 |
+| `CANNOT_OPINE_OWN_COURSE` | 403 | `id` | El autor intenta opinar sobre su propio curso |
 
 Los códigos de los problemas del curso (`errors`/`warnings` del informe) están en §3.3 de la
 especificación; la app no necesita traducirlos.

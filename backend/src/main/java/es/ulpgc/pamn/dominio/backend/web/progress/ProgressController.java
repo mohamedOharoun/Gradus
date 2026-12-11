@@ -6,6 +6,7 @@ import es.ulpgc.pamn.dominio.backend.application.progress.UnenrollCourse;
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
 import es.ulpgc.pamn.dominio.backend.web.CanonicalUuid;
 import es.ulpgc.pamn.dominio.backend.web.ErrorResponse;
+import es.ulpgc.pamn.dominio.backend.web.course.CourseErrors;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 
@@ -55,7 +56,6 @@ public final class ProgressController {
                     unenrollCourse.unenroll(authenticated.user().id(), courseId);
                     ctx.status(HttpStatus.NO_CONTENT);
                 },
-                () -> ctx.status(HttpStatus.NOT_FOUND).json(ErrorResponse.of(
-                        "courseId", ErrorCode.COURSE_NOT_FOUND, "No existe ese curso.")));
+                () -> CourseErrors.notFound(ctx, "courseId"));
     }
 }

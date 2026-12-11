@@ -10,6 +10,7 @@ import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
 import es.ulpgc.pamn.dominio.backend.web.ErrorResponse;
 import es.ulpgc.pamn.dominio.backend.web.ExceptionHandlers;
 import es.ulpgc.pamn.dominio.backend.web.RequestBody;
+import es.ulpgc.pamn.dominio.backend.web.course.CourseErrors;
 import es.ulpgc.pamn.dominio.backend.web.course.PathIds;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -43,7 +44,7 @@ public final class RatingController {
     public void rate(Context ctx, AuthenticationResult.Authenticated authenticated) {
         Optional<UUID> courseId = PathIds.courseId(ctx.pathParam("id"));
         if (courseId.isEmpty()) {
-            courseNotFound(ctx);
+            CourseErrors.notFound(ctx, "id");
             return;
         }
         Optional<RateCourseRequest> request = RequestBody.read(ctx, RateCourseRequest.class);
@@ -58,7 +59,7 @@ public final class RatingController {
                     .json(new ErrorResponse(rejected.errors()));
             case RatingOutcome.OwnCourse ignored -> ctx.status(HttpStatus.FORBIDDEN).json(ErrorResponse.of(
                     "id", ErrorCode.CANNOT_RATE_OWN_COURSE, "No puedes valorar tu propio curso."));
-            case RatingOutcome.CourseNotFound ignored -> courseNotFound(ctx);
+            case RatingOutcome.CourseNotFound ignored -> CourseErrors.notFound(ctx, "id");
         }
     }
 
@@ -66,17 +67,13 @@ public final class RatingController {
     public void mine(Context ctx, AuthenticationResult.Authenticated authenticated) {
         Optional<UUID> courseId = PathIds.courseId(ctx.pathParam("id"));
         if (courseId.isEmpty()) {
-            courseNotFound(ctx);
+            CourseErrors.notFound(ctx, "id");
             return;
         }
         FindMyRatingResult result = findMyRating.find(authenticated.user().id(), courseId.get());
         switch (result) {
             case RatingOutcome.Found found -> ctx.json(MyRatingResponse.from(found.score()));
-            case RatingOutcome.CourseNotFound ignored -> courseNotFound(ctx);
+            case RatingOutcome.CourseNotFound ignored -> CourseErrors.notFound(ctx, "id");
         }
-    }
-
-    private static void courseNotFound(Context ctx) {
-        ctx.status(HttpStatus.NOT_FOUND).json(ErrorResponse.of("id", ErrorCode.COURSE_NOT_FOUND, "No existe ese curso."));
     }
 }
