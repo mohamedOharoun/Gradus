@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.application.rating;
 
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingDistribution;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
@@ -9,6 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Repositorio falso para tests. La clave es la misma que la clave primaria de la tabla (curso y usuario),
@@ -58,6 +60,15 @@ public final class InMemoryRatingRepository implements RatingRepository {
             summaries.computeIfAbsent(courseId, this::summaryOf);
         }
         return Map.copyOf(summaries);
+    }
+
+    @Override
+    public synchronized RatingDistribution distributionOf(UUID courseId) {
+        return RatingDistribution.of(entries.entrySet().stream()
+                .filter(entry -> entry.getKey().courseId().equals(courseId))
+                .collect(Collectors.groupingBy(
+                        entry -> RatingDistribution.bucketFor(entry.getValue().score()),
+                        Collectors.counting())));
     }
 
     /** Cuándo se guardó la última valoración de un usuario, para comprobar que valorar de nuevo la actualiza. */

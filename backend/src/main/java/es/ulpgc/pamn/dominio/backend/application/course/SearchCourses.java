@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * Caso de uso: buscar entre las últimas versiones de los cursos (§4.5). Los filtros se normalizan en
@@ -27,8 +26,6 @@ import java.util.regex.Pattern;
  */
 public final class SearchCourses {
 
-    /** Solo dígitos, y no tantos que desborden un {@code int}: «+1», «2.5» o «-1» no son válidos. */
-    private static final Pattern WHOLE_NUMBER = Pattern.compile("\\d{1,9}");
     private static final String INVALID_PUBLISHED = "Debe ser «month» o «year».";
 
     private final CourseRepository repository;
@@ -42,7 +39,7 @@ public final class SearchCourses {
     }
 
     public SearchResult search(SearchCoursesQuery query) {
-        return Result.combine(pageRequest(query), publishedWithin(query.published()),
+        return Result.combine(PageParameters.parse(query.page(), query.size()), publishedWithin(query.published()),
                         (page, window) -> attachRatings(repository.search(criteria(query, window), page)))
                 .fold(SearchResult.Rejected::new, SearchResult.Found::new);
     }
@@ -67,16 +64,6 @@ public final class SearchCourses {
         return window.map(within -> search.publishedSince(within.since(clock.instant()))).orElse(search);
     }
 
-    private static Result<PageRequest> pageRequest(SearchCoursesQuery query) {
-        return Result.combine(
-                wholeNumber("page", query.page(), PageRequest.FIRST_PAGE, PageRequest.FIRST_PAGE,
-                        Integer.MAX_VALUE, "Debe ser un número entero desde " + PageRequest.FIRST_PAGE + "."),
-                wholeNumber("size", query.size(), PageRequest.DEFAULT_SIZE, PageRequest.MIN_SIZE,
-                        PageRequest.MAX_SIZE, "Debe ser un número entero entre " + PageRequest.MIN_SIZE
-                                + " y " + PageRequest.MAX_SIZE + "."),
-                PageRequest::new);
-    }
-
     /**
      * {@code published}: si falta o está en blanco, cualquier fecha (vacío). Hay que mirarlo antes de
      * {@link PublishedWithin#fromParameter}, que da vacío también para un valor inválido.
@@ -87,22 +74,6 @@ public final class SearchCourses {
         }
         Optional<PublishedWithin> within = PublishedWithin.fromParameter(raw);
         return within.isPresent() ? Result.success(within) : invalid("published", INVALID_PUBLISHED);
-    }
-
-    /** Un parámetro entero opcional: si falta o está en blanco, vale {@code fallback}. */
-    private static Result<Integer> wholeNumber(String field, String raw, int fallback, int min, int max,
-                                               String message) {
-        if (raw == null || raw.isBlank()) {
-            return Result.success(fallback);
-        }
-        String value = raw.strip();
-        if (WHOLE_NUMBER.matcher(value).matches()) {
-            int number = Integer.parseInt(value);
-            if (number >= min && number <= max) {
-                return Result.success(number);
-            }
-        }
-        return invalid(field, message);
     }
 
     private static <T> Result<T> invalid(String field, String message) {

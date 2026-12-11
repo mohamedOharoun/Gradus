@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.application.rating;
 
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingDistribution;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
@@ -33,4 +34,10 @@ public interface RatingRepository {
      * sin tocar la base de datos.
      */
     Map<UUID, RatingSummary> summariesOf(Collection<UUID> courseIds);
+
+    /**
+     * Cuántas valoraciones del curso caen en cada barra ({@link RatingDistribution#bucketFor});
+     * {@link RatingDistribution#EMPTY} si no tiene ninguna.
+     */
+    RatingDistribution distributionOf(UUID courseId);
 }

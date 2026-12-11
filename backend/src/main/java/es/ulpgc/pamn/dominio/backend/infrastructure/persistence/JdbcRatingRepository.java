@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.infrastructure.persistence;
 
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingRepository;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingDistribution;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
@@ -44,6 +45,13 @@ public final class JdbcRatingRepository implements RatingRepository {
             FROM course_ratings
             WHERE course_id = ANY(?)
             GROUP BY course_id
+            """;
+    // La barra de cada nota es la de RatingDistribution.bucketFor: (half_stars + 1) / 2, división entera.
+    private static final String SELECT_DISTRIBUTION = """
+            SELECT (half_stars + 1) / 2 AS bucket, COUNT(*)
+            FROM course_ratings
+            WHERE course_id = ?
+            GROUP BY bucket
             """;
 
     private final Transactions transactions;
@@ -114,6 +122,22 @@ public final class JdbcRatingRepository implements RatingRepository {
                 }
             }
             return Map.copyOf(summaries);
+        });
+    }
+
+    @Override
+    public RatingDistribution distributionOf(UUID courseId) {
+        return transactions.inSnapshot(connection -> {
+            Map<Integer, Long> counts = new HashMap<>();
+            try (PreparedStatement select = connection.prepareStatement(SELECT_DISTRIBUTION)) {
+                select.setObject(1, courseId);
+                try (ResultSet rows = select.executeQuery()) {
+                    while (rows.next()) {
+                        counts.put(rows.getInt(1), rows.getLong(2));
+                    }
+                }
+            }
+            return counts.isEmpty() ? RatingDistribution.EMPTY : RatingDistribution.of(counts);
         });
     }
 }

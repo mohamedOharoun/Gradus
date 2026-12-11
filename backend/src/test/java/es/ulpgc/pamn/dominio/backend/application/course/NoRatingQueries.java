@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.application.course;
 
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingRepository;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingDistribution;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
@@ -34,5 +35,10 @@ final class NoRatingQueries implements RatingRepository {
     @Override
     public Map<UUID, RatingSummary> summariesOf(Collection<UUID> courseIds) {
         throw new AssertionError("No debía llamarse a RatingRepository.summariesOf");
+    }
+
+    @Override
+    public RatingDistribution distributionOf(UUID courseId) {
+        throw new AssertionError("No debía llamarse a RatingRepository.distributionOf");
     }
 }

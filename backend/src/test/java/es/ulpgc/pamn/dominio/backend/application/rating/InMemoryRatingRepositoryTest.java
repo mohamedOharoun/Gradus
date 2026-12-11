@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.application.rating;
 
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingDistribution;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,10 @@ import static es.ulpgc.pamn.dominio.backend.domain.course.PublishedCourses.COURS
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/** Contrato de {@link RatingRepository#summariesOf}: varios cursos en una sola consulta. */
+/**
+ * Contrato de {@link RatingRepository#summariesOf} (varios cursos en una sola consulta) y de
+ * {@link RatingRepository#distributionOf} (el histograma de un curso).
+ */
 class InMemoryRatingRepositoryTest {
 
     private final InMemoryRatingRepository ratings = new InMemoryRatingRepository();
@@ -82,5 +86,35 @@ class InMemoryRatingRepositoryTest {
         ratings.save(COURSE_ID, READER_1, new RatingScore(5), START.plusSeconds(60));
 
         assertEquals(Map.of(COURSE_ID, new RatingSummary(1, 5)), ratings.summariesOf(List.of(COURSE_ID)));
+    }
+
+    @Test
+    void theDistributionOfAnUnratedCourseIsEmpty() {
+        assertEquals(RatingDistribution.EMPTY, ratings.distributionOf(COURSE_ID));
+    }
+
+    @Test
+    void halfStarsCountInTheBarAbove() {
+        List<Integer> halfStars = List.of(1, 2, 3, 6, 9, 10);
+        halfStars.forEach(value -> ratings.save(COURSE_ID, UUID.randomUUID(), new RatingScore(value), START));
+
+        assertEquals(new RatingDistribution(2, 1, 1, 0, 2), ratings.distributionOf(COURSE_ID));
+    }
+
+    @Test
+    void theDistributionIgnoresOtherCourses() {
+        ratings.save(COURSE_ID, READER_1, new RatingScore(10), START);
+        ratings.save(OTHER_COURSE_ID, READER_1, new RatingScore(2), START);
+        ratings.save(OTHER_COURSE_ID, READER_2, new RatingScore(2), START);
+
+        assertEquals(new RatingDistribution(0, 0, 0, 0, 1), ratings.distributionOf(COURSE_ID));
+    }
+
+    @Test
+    void theDistributionCountsOnlyTheLastRatingOfAUser() {
+        ratings.save(COURSE_ID, READER_1, new RatingScore(10), START);
+        ratings.save(COURSE_ID, READER_1, new RatingScore(2), START.plusSeconds(60));
+
+        assertEquals(new RatingDistribution(1, 0, 0, 0, 0), ratings.distributionOf(COURSE_ID));
     }
 }
