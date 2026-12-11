@@ -49,5 +49,9 @@ public enum ErrorCode {
     /** La nota no está en la escala: de 0,5 a 5 estrellas en pasos de 0,5 (campo «stars», respuesta 400). */
     INVALID_RATING,
     /** El autor de un curso intenta valorarlo (campo «id», respuesta 403). */
-    CANNOT_RATE_OWN_COURSE
+    CANNOT_RATE_OWN_COURSE,
+    /** La opinión falta, está en blanco o pasa de 500 caracteres (campo «comment», respuesta 400). */
+    INVALID_OPINION,
+    /** El autor de un curso intenta opinar sobre él (campo «id», respuesta 403). */
+    CANNOT_OPINE_OWN_COURSE
 }

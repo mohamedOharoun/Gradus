@@ -25,6 +25,8 @@ class ErrorCodeTest {
                 // Entregas con foto (docs/tareas/ejercicio-foto.md, decisión P).
                 "INVALID_PHOTO", "PHOTO_TOO_LARGE", "EXERCISE_NOT_FOUND", "SUBMISSION_NOT_FOUND",
                 "NOT_SUBMISSION_OWNER",
-                "INVALID_RATING", "CANNOT_RATE_OWN_COURSE"), names);
+                "INVALID_RATING", "CANNOT_RATE_OWN_COURSE",
+                // Opiniones (docs/tareas/opiniones-cursos.md, decisión O1).
+                "INVALID_OPINION", "CANNOT_OPINE_OWN_COURSE"), names);
     }
 }
