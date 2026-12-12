@@ -33,6 +33,11 @@ public final class InMemoryRatingRepository implements RatingRepository {
     }
 
     @Override
+    public synchronized void delete(UUID courseId, UUID userId) {
+        entries.remove(new Key(courseId, userId));
+    }
+
+    @Override
     public synchronized Optional<RatingScore> find(UUID courseId, UUID userId) {
         return Optional.ofNullable(entries.get(new Key(courseId, userId))).map(Entry::score);
     }

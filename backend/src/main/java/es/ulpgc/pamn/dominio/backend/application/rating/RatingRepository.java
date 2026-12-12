@@ -22,6 +22,9 @@ public interface RatingRepository {
      */
     void save(UUID courseId, UUID userId, RatingScore score, Instant ratedAt);
 
+    /** Borra la nota de ese usuario en ese curso; idempotente: si no había nota, no hace nada. */
+    void delete(UUID courseId, UUID userId);
+
     /** La nota de ese usuario en ese curso; vacío si aún no ha valorado. */
     Optional<RatingScore> find(UUID courseId, UUID userId);
 

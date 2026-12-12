@@ -28,6 +28,7 @@ import es.ulpgc.pamn.dominio.backend.application.opinion.PublishOpinion;
 import es.ulpgc.pamn.dominio.backend.application.progress.EnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.progress.SyncProgress;
 import es.ulpgc.pamn.dominio.backend.application.progress.UnenrollCourse;
+import es.ulpgc.pamn.dominio.backend.application.rating.DeleteMyRating;
 import es.ulpgc.pamn.dominio.backend.application.rating.FindMyRating;
 import es.ulpgc.pamn.dominio.backend.application.rating.RateCourse;
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingRepository;
@@ -123,7 +124,8 @@ public final class App {
         EnrollmentRepository enrollmentRepository = new JdbcEnrollmentRepository(dataSource);
         RatingController ratingController = new RatingController(
                 new RateCourse(courseRepository, ratingRepository, enrollmentRepository, clock),
-                new FindMyRating(courseRepository, ratingRepository));
+                new FindMyRating(courseRepository, ratingRepository),
+                new DeleteMyRating(courseRepository, ratingRepository));
         OpinionRepository opinionRepository = new JdbcOpinionRepository(dataSource);
         OpinionController opinionController = new OpinionController(
                 new PublishOpinion(courseRepository, opinionRepository, enrollmentRepository, clock),
@@ -169,6 +171,7 @@ public final class App {
             config.routes.post("/api/courses/{id}/versions", requireSession.around(coursePublication::publishVersion));
             config.routes.put("/api/courses/{id}/ratings/me", requireSession.around(ratingController::rate));
             config.routes.get("/api/courses/{id}/ratings/me", requireSession.around(ratingController::mine));
+            config.routes.delete("/api/courses/{id}/ratings/me", requireSession.around(ratingController::deleteMine));
             config.routes.put("/api/courses/{id}/opinions/me", requireSession.around(opinionController::publish));
             config.routes.get("/api/courses/{id}/opinions/me", requireSession.around(opinionController::mine));
             config.routes.delete("/api/courses/{id}/opinions/me", requireSession.around(opinionController::deleteMine));

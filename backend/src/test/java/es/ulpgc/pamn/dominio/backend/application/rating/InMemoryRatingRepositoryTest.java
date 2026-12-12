@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -116,5 +117,36 @@ class InMemoryRatingRepositoryTest {
         ratings.save(COURSE_ID, READER_1, new RatingScore(2), START.plusSeconds(60));
 
         assertEquals(new RatingDistribution(1, 0, 0, 0, 0), ratings.distributionOf(COURSE_ID));
+    }
+
+    @Test
+    void deleteRemovesTheNote() {
+        ratings.save(COURSE_ID, READER_1, new RatingScore(10), START);
+
+        ratings.delete(COURSE_ID, READER_1);
+
+        assertEquals(Optional.empty(), ratings.find(COURSE_ID, READER_1));
+    }
+
+    @Test
+    void deleteWithoutANoteDoesNothing() {
+        ratings.save(COURSE_ID, READER_2, new RatingScore(10), START);
+
+        ratings.delete(COURSE_ID, READER_1);
+
+        assertEquals(1, ratings.ratingCount());
+    }
+
+    @Test
+    void deleteKeepsOtherUsersAndCourses() {
+        ratings.save(COURSE_ID, READER_1, new RatingScore(10), START);
+        ratings.save(COURSE_ID, READER_2, new RatingScore(8), START);
+        ratings.save(OTHER_COURSE_ID, READER_1, new RatingScore(6), START);
+
+        ratings.delete(COURSE_ID, READER_1);
+
+        assertEquals(2, ratings.ratingCount());
+        assertEquals(new RatingSummary(1, 8), ratings.summaryOf(COURSE_ID));
+        assertEquals(new RatingSummary(1, 6), ratings.summaryOf(OTHER_COURSE_ID));
     }
 }

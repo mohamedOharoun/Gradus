@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.web.rating;
 
 import es.ulpgc.pamn.dominio.backend.application.AuthenticationResult;
+import es.ulpgc.pamn.dominio.backend.application.rating.DeleteMyRating;
 import es.ulpgc.pamn.dominio.backend.application.rating.FindMyRating;
 import es.ulpgc.pamn.dominio.backend.application.rating.FindMyRatingResult;
 import es.ulpgc.pamn.dominio.backend.application.rating.RateCourse;
@@ -22,17 +23,19 @@ import java.util.UUID;
 /**
  * Traduce HTTP ↔ casos de uso de valoraciones. Sin reglas de negocio: lee el id y el cuerpo y elige la
  * respuesta con un {@code switch} sin {@code default} sobre cada resultado sellado, de modo que si se añade un
- * resultado, el compilador avisa. Las dos rutas están protegidas con {@code RequireSession}: la nota es
+ * resultado, el compilador avisa. Las tres rutas están protegidas con {@code RequireSession}: la nota es
  * siempre la del usuario de la sesión.
  */
 public final class RatingController {
 
     private final RateCourse rateCourse;
     private final FindMyRating findMyRating;
+    private final DeleteMyRating deleteMyRating;
 
-    public RatingController(RateCourse rateCourse, FindMyRating findMyRating) {
+    public RatingController(RateCourse rateCourse, FindMyRating findMyRating, DeleteMyRating deleteMyRating) {
         this.rateCourse = Objects.requireNonNull(rateCourse, "rateCourse");
         this.findMyRating = Objects.requireNonNull(findMyRating, "findMyRating");
+        this.deleteMyRating = Objects.requireNonNull(deleteMyRating, "deleteMyRating");
     }
 
     /**
@@ -75,6 +78,19 @@ public final class RatingController {
         FindMyRatingResult result = findMyRating.find(authenticated.user().id(), courseId.get());
         switch (result) {
             case RatingOutcome.Found found -> ctx.json(MyRatingResponse.from(found.score()));
+            case RatingOutcome.CourseNotFound ignored -> CourseErrors.notFound(ctx, "id");
+        }
+    }
+
+    /** {@code DELETE /api/courses/{id}/ratings/me}: 204 sin cuerpo (hubiera nota o no) o 404. */
+    public void deleteMine(Context ctx, AuthenticationResult.Authenticated authenticated) {
+        Optional<UUID> courseId = PathIds.courseId(ctx.pathParam("id"));
+        if (courseId.isEmpty()) {
+            CourseErrors.notFound(ctx, "id");
+            return;
+        }
+        switch (deleteMyRating.delete(authenticated.user().id(), courseId.get())) {
+            case RatingOutcome.Deleted ignored -> ctx.status(HttpStatus.NO_CONTENT);
             case RatingOutcome.CourseNotFound ignored -> CourseErrors.notFound(ctx, "id");
         }
     }

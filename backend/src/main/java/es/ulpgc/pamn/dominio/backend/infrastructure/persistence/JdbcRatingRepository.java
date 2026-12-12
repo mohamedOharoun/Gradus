@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -32,6 +33,8 @@ public final class JdbcRatingRepository implements RatingRepository {
             ON CONFLICT (course_id, user_id)
             DO UPDATE SET half_stars = EXCLUDED.half_stars, rated_at = EXCLUDED.rated_at
             """;
+    private static final String DELETE =
+            "DELETE FROM course_ratings WHERE course_id = ? AND user_id = ?";
     private static final String SELECT_ONE =
             "SELECT half_stars FROM course_ratings WHERE course_id = ? AND user_id = ?";
     // Una agregación sin GROUP BY siempre devuelve una fila: sin valoraciones, COUNT es 0 y SUM es NULL,
@@ -69,6 +72,20 @@ public final class JdbcRatingRepository implements RatingRepository {
                 upsert.setShort(3, (short) score.halfStars());
                 upsert.setObject(4, toColumn(ratedAt));
                 upsert.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public void delete(UUID courseId, UUID userId) {
+        Objects.requireNonNull(courseId, "courseId");
+        Objects.requireNonNull(userId, "userId");
+        transactions.inTransaction(connection -> {
+            try (PreparedStatement delete = connection.prepareStatement(DELETE)) {
+                delete.setObject(1, courseId);
+                delete.setObject(2, userId);
+                delete.executeUpdate();
             }
             return null;
         });

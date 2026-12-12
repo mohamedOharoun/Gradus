@@ -6,6 +6,7 @@ import es.ulpgc.pamn.dominio.backend.application.InMemorySessionRepository;
 import es.ulpgc.pamn.dominio.backend.application.InMemoryUserRepository;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
 import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
+import es.ulpgc.pamn.dominio.backend.application.rating.DeleteMyRating;
 import es.ulpgc.pamn.dominio.backend.application.rating.FindMyRating;
 import es.ulpgc.pamn.dominio.backend.application.rating.InMemoryRatingRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.RateCourse;
@@ -35,7 +36,7 @@ import static es.ulpgc.pamn.dominio.backend.domain.course.PublishedCourses.COURS
 import static es.ulpgc.pamn.dominio.backend.domain.course.PublishedCourses.draft;
 
 /**
- * Un Javalin real en el puerto 0 con las dos rutas de valoraciones, sin base de datos: casos de uso reales sobre
+ * Un Javalin real en el puerto 0 con las tres rutas de valoraciones, sin base de datos: casos de uso reales sobre
  * repositorios en memoria y {@link RequireSession} real con tres sesiones (Ana, la autora del curso publicado;
  * Ben, un lector inscrito, y Carla, una lectora sin inscripción). Las rutas se registran aquí a mano: en {@code App} están dentro de {@code main}.
  */
@@ -80,13 +81,14 @@ final class RatingTestServer implements AutoCloseable {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         RequireSession requireSession = new RequireSession(new Authenticate(sessions, users, SessionPolicy.STANDARD, clock));
         RatingController controller = new RatingController(new RateCourse(courses, ratings, enrollments, clock),
-                new FindMyRating(courses, ratings));
+                new FindMyRating(courses, ratings), new DeleteMyRating(courses, ratings));
 
         server = Javalin.create(config -> {
             config.jetty.port = 0;
             config.startup.showJavalinBanner = false;
             config.routes.put("/api/courses/{id}/ratings/me", requireSession.around(controller::rate));
             config.routes.get("/api/courses/{id}/ratings/me", requireSession.around(controller::mine));
+            config.routes.delete("/api/courses/{id}/ratings/me", requireSession.around(controller::deleteMine));
             config.routes.exception(JacksonException.class, ExceptionHandlers::invalidJson);
         }).start();
     }
@@ -113,6 +115,10 @@ final class RatingTestServer implements AutoCloseable {
 
     Reply get(String courseId, SessionToken token) throws IOException, InterruptedException {
         return send(request(courseId, token).GET());
+    }
+
+    Reply delete(String courseId, SessionToken token) throws IOException, InterruptedException {
+        return send(request(courseId, token).DELETE());
     }
 
     @Override

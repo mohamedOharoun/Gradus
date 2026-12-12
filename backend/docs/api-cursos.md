@@ -20,6 +20,7 @@ No se usa `10.0.2.2`: con `targetSdk` 37 (Android 17), la red local exige el per
 | `GET /api/courses/{id}/versions/{version}` | no | 200 versión con contenido · 404 |
 | `PUT /api/courses/{id}/ratings/me` | sí | 200 · 400 · 401 · 403 · 404 |
 | `GET /api/courses/{id}/ratings/me` | sí | 200 · 401 · 404 |
+| `DELETE /api/courses/{id}/ratings/me` | sí | 204 · 401 · 404 |
 | `PUT /api/courses/{id}/opinions/me` | sí | 200 · 400 · 401 · 403 · 404 |
 | `GET /api/courses/{id}/opinions/me` | sí | 200 · 401 · 404 |
 | `DELETE /api/courses/{id}/opinions/me` | sí | 204 · 401 · 404 |
@@ -115,6 +116,11 @@ valoración del curso, que ya la incluye:
 
 **`GET /api/courses/{id}/ratings/me`**: la nota del usuario, `{ "stars": 4.5 }`, o `{ "stars": null }` si aún
 no ha valorado el curso (también el autor sobre su propio curso). El 404 es solo para un curso que no existe.
+
+**`DELETE /api/courses/{id}/ratings/me`**: borra la nota propia. 204 sin cuerpo, hubiera nota o no (repetirlo deja
+el mismo estado). El 404 es solo para un curso que no existe o un `{id}` que no es un UUID. No exige inscripción (se
+puede quitar tras darse de baja) ni mira al autor, y **no borra la opinión**: son dos recursos separados. La media
+y la distribución del curso dejan de contarla al momento.
 
 ## Opiniones
 

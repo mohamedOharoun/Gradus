@@ -424,6 +424,52 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   - Tests: TDD en `sharedLogic` (sin comas) y JVM en `app` para cada regla; prueba en el emulador: inscribirse sin
     red, volver la red y valorar al momento (o el caso más cercano que se pueda reproducir).
 
+- [x] **14. Backend: `DELETE ratings/me`** (`backend/`). Sonnet · esfuerzo medio.
+  Añadido el 2026-12-12 por decisión de los estudiantes (con 15 y 16). **Decisión A:** en la app, «Eliminar
+  valoración» borra la nota y la opinión. El backend mantiene los dos recursos separados: este paso solo borra la nota.
+  - `DELETE /api/courses/{id}/ratings/me`: **204 idempotente** (hubiera nota o no), 404 si el curso no existe o el id
+    no es un UUID, 401 sin sesión. Sin cuerpo. Copia exacta de `DELETE opinions/me`: no exige inscripción (se puede
+    quitar tras darse de baja) y no mira al autor (nunca tiene nota). No borra la opinión.
+  - `RatingRepository.delete(courseId, userId)` (JDBC + `InMemoryRatingRepository`), caso de uso `DeleteMyRating`
+    con `DeleteMyRatingResult permits RatingOutcome.Deleted, RatingOutcome.CourseNotFound` (record `Deleted` nuevo),
+    `RatingController.deleteMine` y la ruta en `App.java`. Patrón: `DeleteMyOpinion`, `OpinionController.deleteMine`.
+  - Contrato `backend/docs/api-cursos.md`: fila en la tabla de rutas y párrafo en «Valoraciones»; la media y la
+    distribución dejan de contarla al momento.
+  - Tests JUnit: borra la nota; idempotente (sin nota → 204); 404; solo borra la de ese usuario y ese curso; la
+    opinión se queda; el resumen se recalcula; nulos; JDBC como `JdbcOpinionRepositoryTest`; endpoints como
+    `RatingEndpointsTest` (204, 204 sin nota, 204 sin inscripción, 404, id no UUID, 401).
+  - Comprobación en vivo solo sin datos: curl sin sesión (401) y con un curso inexistente (404), tras reiniciar el
+    servidor (permiso de los estudiantes).
+- [ ] **15. sharedLogic: quitar la valoración** (`sharedLogic`). Sonnet · esfuerzo medio.
+  - Gateway: `deleteRating(session, courseId): DeleteRatingOutcome` (`Deleted`, `NotFound`, `SessionExpired`,
+    `Unreachable`, `ServerFailure`), mismo mapeo que `deleteOpinion` (200/204 → `Deleted`, 400/403 →
+    `ServerFailure`). Falsa con lambda y registro.
+  - Caso de uso `RemoveCourseReview(gateway)`: `invoke(session, courseId, hasOpinion: Boolean): ReviewRemoval`.
+    **Orden: primero `deleteOpinion` (solo si `hasOpinion`), después `deleteRating`.** Así un fallo a medias deja
+    «nota sin opinión», que es un estado válido (`ReviewCard.Mine`); al revés quedaría una opinión sin nota.
+  - `ReviewRemoval`: `Removed` · `PartiallyRemoved(failure)` (opinión borrada, nota no; solo si hubo dos llamadas) ·
+    `Failed(failure)` (falla la primera llamada; si falla `deleteOpinion` no se llama a `deleteRating`). `failure` es
+    `ReviewFailure`, reutilizando `COURSE_NOT_FOUND`, `SESSION_EXPIRED`, `UNREACHABLE`, `SERVER_FAILURE`.
+  - `ReviewDraft.withDeletedOpinion()`: `initialOpinion` = null y `text` = "" (tras un parcial, el siguiente plan no
+    vuelve a guardar la opinión borrada). Como `withSavedRating`.
+  - Tests TDD sin comas: mapeo del adaptador (ruta, método, sin cuerpo, Bearer, cada estado), orden de llamadas en la
+    falsa, cada desenlace, sin opinión → una sola llamada, `withDeletedOpinion` y su plan.
+- [ ] **16. App: «Eliminar valoración»** (`app`). Sonnet · esfuerzo alto. 📎 `hoja-para-valorar.png` (no hay diseño
+  del botón: el implementador propone sitio y estilo antes de pintar).
+  - Hoja: botón de texto «Eliminar valoración» en color `error`, **solo si `draft.initialRating != null`**, a la
+    izquierda de la fila de botones (Cancelar/Publicar a la derecha). 48 dp. Deshabilitado mientras `sending`.
+  - Confirmación (acción irreversible): `AlertDialog` «¿Eliminar tu valoración?» / «Se borrarán tu nota y tu opinión.
+    No se puede deshacer.» con «Eliminar» y «Cancelar». El estado del diálogo vive en el ViewModel
+    (`Open.confirmingRemoval`) para sobrevivir al giro.
+  - ViewModel: `onRemoveRequest`, `onRemoveDismiss`, `onRemoveConfirm(onRemoved)`. Usa `sending` (bloquea cerrar y
+    editar, como al publicar). `Removed` → `Closed` + `onRemoved` una vez; `PartiallyRemoved` → hoja abierta,
+    borrador con `withDeletedOpinion()`, banner «Tu opinión se ha borrado, pero tu nota no.» + motivo y `onRemoved`
+    una vez; `Failed` → hoja abierta con el banner, sin refresco; 401 → `clearIfCurrent` + `Closed`, como al publicar.
+    `onRemoved` = `opinionsViewModel::refresh`. `RemoveCourseReview` se crea en la factoría.
+  - Textos es/en, previews claro/oscuro (botón visible, diálogo, eliminando, parcial), tests JVM de cada regla.
+  - Emulador (con permiso de los estudiantes para la cuenta de prueba): valorar y opinar, eliminar → la tarjeta vuelve a
+    «Valora este curso», el recuento baja y la opinión desaparece de la lista; primera valoración → sin botón.
+
 ## Progreso
 
 - **Paso 1 — revisado (2026-12-12).** Seis tipos en `sharedLogic/.../course/opinion/`, con sus tests
@@ -802,6 +848,23 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   ella (la media de «QA Opiniones» vuelve a `null`, `count` 0). No queda nada en el servidor. En el emulador queda su
   sesión local (ya inválida) y sus inscripciones locales (no comprobado cómo reacciona la app al abrirla ahora).
 
+## Progreso · Paso 14 — revisado (2026-12-12)
+
+- `DELETE /api/courses/{id}/ratings/me`: 204 sin cuerpo, 404 y 401, copia de `DELETE opinions/me`. Solo borra la nota;
+  no recibe `OpinionRepository`, y el test SQL exacto de `JdbcRatingRepositoryDeleteTest` fija que solo se toca
+  `course_ratings`. `RatingRepository.delete(courseId, userId)` (orden curso, usuario como `save`) hace
+  `requireNonNull` en JDBC.
+- `RatingOutcome.Deleted` es nuevo y `CourseNotFound` pasa a implementar también `DeleteMyRatingResult`.
+- Hubo que añadir `delete` al doble `NoRatingQueries` (falla si se llama), que también implementa el puerto.
+- `theOpinionOfTheUserStays` va en `DeleteMyRatingTest` con `InMemoryOpinionRepository` (ya público): comprueba que la
+  opinión sigue, sin cambiar ninguna visibilidad.
+- Contrato `api-cursos.md`: fila en la tabla y párrafo en «Valoraciones».
+- **Tests:** `mvn test` en verde, 1449 tests, 0 fallos. No se hizo una pasada aparte en rojo: `mvn` se ejecutó una
+  sola vez al final (la primera vez no compilaba por `NoRatingQueries`, y se repitió tras arreglarlo).
+- **Curl en vivo: no hecho.** No hay servidor en el puerto 7070 (el 8080 es Adminer, no el backend) y no se arranca.
+  Falta, tras reiniciarlo: sin sesión → 401, y con sesión y un curso inexistente → 404. El 404 necesita un token, así
+  que lo hacen los estudiantes con una sesión suya.
+
 ## Pendiente
 
 - D1 en el backend: hecho (pasos 12 y 13, revisados el 2026-12-12).
@@ -809,7 +872,7 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   texto, el texto), las estrellas y el contador. La semántica está comprobada con tests y con `uiautomator`.
   También ver en español el «4,5» de la cabecera. El placeholder visible «Tu opinión» se queda: es el nombre accesible
   del campo vacío (decisión de los estudiantes, 2026-12-12).
-- No existe `DELETE ratings/me`: una valoración solo desaparece al borrar la cuenta.
+- `DELETE ratings/me`: decidido hacerlo (2026-12-12), opción A (borra nota y opinión), pasos 14 a 16.
 - **Datos de prueba que quedan en la base de desarrollo:** el usuario `qa-autor` (`qa-autor@qa.test`) y el curso
   «QA Opiniones» (`afcd4278-…`), que no se pueden borrar por la API porque un autor no se puede borrar (decisión de
   los estudiantes: se quedan, sin SQL). Borrados: `qa-0`, `qa-401`, `qa-1`, `qa-2`, `qa-3` y `qa-lector`; la media de
@@ -821,17 +884,28 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado final (2026-12-12): funcionalidad cerrada.** Pasos 1 a 13 revisados y aprobados. El 13 traduce el 403
-  `NOT_ENROLLED` en la app: aviso «Tu inscripción aún se está sincronizando…», una petición de sincronización por
-  envío y la hoja abierta para reintentar. No queda ningún paso para un agente.
-- **Comportamiento conocido (no es defecto):** si la inscripción no existe en el servidor y tampoco está pendiente en
-  el móvil (borrada a mano en el servidor), cada reintento vuelve a dar el mismo aviso y pide otra sincronización.
+- **Siguiente: paso 15** (`sharedLogic`: gateway `deleteRating` y caso de uso `RemoveCourseReview`), luego el 16.
+  Pasos 1 a 14 revisados y aprobados. El 14 añade `DELETE /api/courses/{id}/ratings/me`: 204 sin cuerpo e idempotente,
+  404 si el curso no existe o el id no es un UUID, 401 sin sesión; no exige inscripción, no mira al autor y solo borra
+  la nota (la opinión se queda).
+- **Riesgos del paso 15:**
+  - Mapeo del adaptador: copiar `deleteOpinion` sin cambiar nada (200/204 → `Deleted`, 404 → `NotFound`, 401 →
+    `SessionExpired`, 400/403 → `ServerFailure`, sin red → `Unreachable`). El backend nunca da 403 en esta ruta, pero se
+    mapea igual. Sin cuerpo en la petición y con `Bearer`.
+  - Orden: **primero `deleteOpinion` (solo si `hasOpinion`), después `deleteRating`.** Si falla `deleteOpinion`, no se
+    llama a `deleteRating` (`Failed`). `PartiallyRemoved` solo existe si hubo dos llamadas: con `hasOpinion = false`
+    un fallo de `deleteRating` es `Failed`, nunca parcial. Que la falsa registre el orden y que haya un test que lo fije.
+  - `NotFound` de cualquiera de las dos llamadas → `COURSE_NOT_FOUND`; `NOT_ENROLLED` no puede salir aquí.
+  - `withDeletedOpinion()`: comprobar con un test que el plan siguiente ya no vuelve a guardar la opinión borrada y que
+    la nota del borrador no cambia.
+  - No refactorizar `deleteOpinion` ni `SubmitCourseReview` para compartir código salvo que se proponga antes.
+  - TDD en `commonTest` con `kotlin.test`, nombres **sin comas**; en `commonMain`, nada de `java.*`/`android.*`.
 - **Queda en «Pendiente», para los estudiantes:**
   - TalkBack real en la hoja «Valora el curso» y ver en español el «4,5» de la cabecera.
   - Leer en el emulador, con la app en español, el aviso de `NOT_ENROLLED` (solo se vio en inglés).
-  - El curl en vivo del paso 12 (reiniciar antes el servidor).
+  - Curl en vivo de los pasos 12 y 14 tras reiniciar el servidor: `DELETE ratings/me` sin sesión → 401 y, con una
+    sesión vuestra, sobre un curso inexistente → 404.
   - Datos que quedan en la base: `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta»; en el emulador,
     la sesión local inválida de `qa-13` (cerrar sesión o borrar datos de la app).
-  - Decidir si hace falta `DELETE ratings/me` (hoy no existe).
 - **Acuerdos de proceso:** los commits los hacen los estudiantes. El cambio de `AGENTS.md` no es de este trabajo:
   dejarlo fuera del commit.

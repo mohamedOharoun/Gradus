@@ -10,9 +10,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Los desenlaces de valorar y de consultar la nota propia, compartidos por {@link RateCourseResult} y
- * {@link FindMyRatingResult} (mismo patrón que {@code Publication}): cada record implementa solo los
- * resultados en los que puede aparecer, así consultar nunca da, por ejemplo, {@code OwnCourse}.
+ * Los desenlaces de valorar, consultar y borrar la nota propia, compartidos por {@link RateCourseResult},
+ * {@link FindMyRatingResult} y {@link DeleteMyRatingResult} (mismo patrón que {@code Publication}): cada
+ * record implementa solo los resultados en los que puede aparecer, así consultar nunca da, por ejemplo,
+ * {@code OwnCourse}.
  */
 public final class RatingOutcome {
 
@@ -43,7 +44,11 @@ public final class RatingOutcome {
     }
 
     /** 404. */
-    public record CourseNotFound(UUID courseId) implements RateCourseResult, FindMyRatingResult {
+    public record CourseNotFound(UUID courseId) implements RateCourseResult, FindMyRatingResult, DeleteMyRatingResult {
+    }
+
+    /** 204: la nota ya no existe (la hubiera o no). */
+    public record Deleted() implements DeleteMyRatingResult {
     }
 
     /** 200: la nota del usuario, o vacío si aún no ha valorado (no es un error). */

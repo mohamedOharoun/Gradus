@@ -23,6 +23,11 @@ final class NoRatingQueries implements RatingRepository {
     }
 
     @Override
+    public void delete(UUID courseId, UUID userId) {
+        throw new AssertionError("No debía llamarse a RatingRepository.delete");
+    }
+
+    @Override
     public Optional<RatingScore> find(UUID courseId, UUID userId) {
         throw new AssertionError("No debía llamarse a RatingRepository.find");
     }

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Las dos rutas de valoraciones sobre {@link RatingTestServer} (un Javalin real en el puerto 0, sin base de datos:
+ * Las tres rutas de valoraciones sobre {@link RatingTestServer} (un Javalin real en el puerto 0, sin base de datos:
  * casos de uso reales sobre repositorios en memoria y {@code RequireSession} real con una sesión en memoria). Prueba
  * lo que ningún otro test cubre: qué estado, cabecera {@code Content-Type} y cuerpo da cada resultado, y el orden de
  * las comprobaciones HTTP. El cableado de {@code App} lo prueba Yaak.
@@ -219,6 +219,91 @@ class RatingEndpointsTest {
 
         assertEquals(404, reply.status());
         assertEquals(COURSE_NOT_FOUND, reply.body());
+    }
+
+    // ---- DELETE ----
+
+    @Test
+    void deletingMyRatingAnswers204WithoutABodyAndTheNoteIsGone() throws Exception {
+        server.put(COURSE, BEN_TOKEN, "{\"stars\": 4.5}");
+
+        Reply reply = server.delete(COURSE, BEN_TOKEN);
+
+        assertEquals(204, reply.status());
+        assertEquals("", reply.body());
+        assertEquals("{\"stars\":null}", server.get(COURSE, BEN_TOKEN).body());
+    }
+
+    @Test
+    void deletingWithoutARatingAlsoAnswers204() throws Exception {
+        assertEquals(204, server.delete(COURSE, BEN_TOKEN).status());
+    }
+
+    @Test
+    void deletingDoesNotRequireEnrollment() throws Exception {
+        assertEquals(204, server.delete(COURSE, CARLA_TOKEN).status());
+    }
+
+    @Test
+    void theAuthorDeletingOnTheirOwnCourseAnswers204() throws Exception {
+        assertEquals(204, server.delete(COURSE, ANA_TOKEN).status());
+    }
+
+    @Test
+    void deletingOnAnUnknownCourseAnswers404InTheIdField() throws Exception {
+        Reply reply = server.delete(UNKNOWN_COURSE, BEN_TOKEN);
+
+        assertEquals(404, reply.status());
+        assertEquals(COURSE_NOT_FOUND, reply.body());
+    }
+
+    @Test
+    void deletingWithAnIdThatIsNotAUuidAnswers404() throws Exception {
+        Reply reply = server.delete("no-es-un-uuid", BEN_TOKEN);
+
+        assertEquals(404, reply.status());
+        assertEquals(COURSE_NOT_FOUND, reply.body());
+    }
+
+    @Test
+    void deletingMyRatingDoesNotTouchTheRatingOfAnotherUser() throws Exception {
+        server.put(COURSE, BEN_TOKEN, "{\"stars\": 4.5}");
+
+        server.delete(COURSE, CARLA_TOKEN);
+
+        assertEquals("{\"stars\":4.5}", server.get(COURSE, BEN_TOKEN).body());
+    }
+
+    @Test
+    void afterDeletingTheSummaryNoLongerCountsTheNote() throws Exception {
+        server.put(COURSE, BEN_TOKEN, "{\"stars\": 4.5}");
+        server.delete(COURSE, BEN_TOKEN);
+
+        Reply reply = server.put(COURSE, BEN_TOKEN, "{\"stars\": 2}");
+
+        assertEquals("{\"stars\":2.0,\"rating\":{\"average\":2.0,\"count\":1}}", reply.body());
+    }
+
+    @Test
+    void deletingWithoutSessionAnswers401AndKeepsTheNote() throws Exception {
+        server.put(COURSE, BEN_TOKEN, "{\"stars\": 4.5}");
+
+        Reply reply = server.delete(COURSE, null);
+
+        assertEquals(401, reply.status());
+        assertEquals(UNAUTHENTICATED, reply.body());
+        assertEquals("{\"stars\":4.5}", server.get(COURSE, BEN_TOKEN).body());
+    }
+
+    @Test
+    void deletingWithATokenThatDoesNotExistAnswers401() throws Exception {
+        assertEquals(401, server.delete(COURSE, new SessionToken("token-inventado")).status());
+    }
+
+    @Test
+    void deletingChecksTheSessionBeforeTheId() throws Exception {
+        assertEquals(401, server.delete(UNKNOWN_COURSE, null).status());
+        assertEquals(401, server.delete("no-es-un-uuid", null).status());
     }
 
     // ---- Sesión: 401 antes que cualquier otra cosa ----
