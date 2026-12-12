@@ -20,6 +20,10 @@ import es.ulpgc.pamn.dominio.ui.screens.detail.ScreenCourseDetail
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsViewModel
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.MyReview
+import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetHost
+import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetViewModel
 
 // La ficha de un curso, dentro del grafo Main y sin barra (como el camino). Va en su propio fichero
 // para que MainNavGraph.kt, que también edita el compañero, solo tenga una línea más
@@ -58,17 +62,39 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 ),
             )
         }
+        // La hoja «Valora el curso» tiene su propio ViewModel (no el de las opiniones), con `key` por curso.
+        val reviewViewModel: CourseReviewSheetViewModel = viewModel(
+            key = "review-${route.courseId}",
+            factory = CourseReviewSheetViewModel.factory(
+                courseId = route.courseId,
+                gateway = AppContainer.courseOpinionGateway,
+                sessions = AppContainer.sessionStore,
+            ),
+        )
         // remember: las lambdas no se crean de nuevo en cada recomposición.
-        val opinionsActions = remember(opinionsViewModel) {
+        val opinionsActions = remember(opinionsViewModel, reviewViewModel) {
             opinionsViewModel?.let { viewModel ->
                 CourseOpinionsActions(
                     onSortChange = viewModel::onSortChange,
                     onLoadMore = viewModel::onLoadMore,
                     onRetry = viewModel::onRetry,
-                    // Paso 9: aquí se abrirá la hoja «Valora el curso» (con `stars` preseleccionada; null = editar).
-                    onReview = {},
+                    // `stars` es la estrella tocada en la tarjeta; null es «Editar» (se abre con lo guardado).
+                    // Mi nota y mi opinión se leen al tocar, no al crear la lambda, para no usar un valor viejo.
+                    onReview = { stars ->
+                        val mine = viewModel.state.mine as? MyReview.Loaded
+                        reviewViewModel.open(rating = mine?.rating, opinion = mine?.opinion, preselected = stars)
+                    },
                 )
             } ?: CourseOpinionsActions.Empty
+        }
+        // Tras publicar (nota guardada) se recarga la pestaña; la lambda usa el ViewModel, no la Activity.
+        val reviewActions = remember(opinionsViewModel, reviewViewModel) {
+            CourseReviewSheetActions(
+                onStars = reviewViewModel::onStars,
+                onText = reviewViewModel::onText,
+                onPublish = { reviewViewModel.onPublish { opinionsViewModel?.refresh() } },
+                onCancel = reviewViewModel::close,
+            )
         }
         ScreenCourseDetail(
             state = detailState,
@@ -86,6 +112,11 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
             onSelectTab = { selectedTab = it },
             opinions = opinionsViewModel?.state ?: CourseOpinionsState(),
             opinionsActions = opinionsActions,
+        )
+        CourseReviewSheetHost(
+            courseTitle = (detailState as? CourseDetailState.Ready)?.course?.title.orEmpty(),
+            state = reviewViewModel.state,
+            actions = reviewActions,
         )
     }
 }

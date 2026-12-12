@@ -524,4 +524,35 @@
     <!-- Separador entre la nota y «Publicado en…»; las comillas conservan los espacios -->
     <string name="detail_header_rating_published">"  ·  %1$s"</string>
     <string name="detail_header_rating_description">%1$s, %2$s. Ver opiniones</string>
+    <!-- Hoja «Valora el curso» -->
+    <string name="review_sheet_title">Valora el curso</string>
+    <string name="review_sheet_pick_hint">Elige una nota</string>
+    <string name="review_sheet_opinion_label">Tu opinión</string>
+    <string name="review_sheet_opinion_optional">(opcional)</string>
+    <string name="review_sheet_cancel">Cancelar</string>
+    <string name="review_sheet_publish">Publicar</string>
+    <string name="review_sheet_publishing">Publicando…</string>
+    <string name="review_label_very_bad">Muy malo</string>
+    <string name="review_label_bad">Malo</string>
+    <string name="review_label_okay">Normal</string>
+    <string name="review_label_good">Bueno</string>
+    <string name="review_label_excellent">Excelente</string>
+    <plurals name="review_star_description">
+        <item quantity="one">%1$d estrella</item>
+        <item quantity="other">%1$d estrellas</item>
+    </plurals>
+    <!-- Contador visible: «69 / 500» -->
+    <string name="review_counter">%1$d / %2$d</string>
+    <plurals name="review_counter_description">
+        <item quantity="one">Has escrito %1$d carácter de %2$d</item>
+        <item quantity="other">Has escrito %1$d caracteres de %2$d</item>
+    </plurals>
+    <string name="review_text_error_empty">La opinión no puede estar vacía</string>
+    <string name="review_text_error_too_long">No puede superar los %1$d caracteres</string>
+    <string name="review_text_error_forbidden">Contiene caracteres no permitidos</string>
+    <string name="review_failure_rating_rejected">No se ha podido guardar tu nota.</string>
+    <string name="review_failure_opinion_rejected">No se ha aceptado tu opinión. Revisa el texto.</string>
+    <string name="review_failure_own_course">No puedes valorar tu propio curso.</string>
+    <string name="review_partial_saved">Tu nota se ha guardado, pero tu opinión no.</string>
+    <string name="review_partial_with_reason">Tu nota se ha guardado, pero tu opinión no. %1$s</string>
 </resources>

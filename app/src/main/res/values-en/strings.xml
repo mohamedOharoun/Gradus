@@ -515,4 +515,35 @@
     <!-- Separator between the rating and «Published in…»; the quotes keep the spaces -->
     <string name="detail_header_rating_published">"  ·  %1$s"</string>
     <string name="detail_header_rating_description">%1$s, %2$s. See reviews</string>
+    <!-- «Rate this course» sheet -->
+    <string name="review_sheet_title">Rate this course</string>
+    <string name="review_sheet_pick_hint">Pick a rating</string>
+    <string name="review_sheet_opinion_label">Your review</string>
+    <string name="review_sheet_opinion_optional">(optional)</string>
+    <string name="review_sheet_cancel">Cancel</string>
+    <string name="review_sheet_publish">Publish</string>
+    <string name="review_sheet_publishing">Publishing…</string>
+    <string name="review_label_very_bad">Very bad</string>
+    <string name="review_label_bad">Bad</string>
+    <string name="review_label_okay">Okay</string>
+    <string name="review_label_good">Good</string>
+    <string name="review_label_excellent">Excellent</string>
+    <plurals name="review_star_description">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
+    <!-- Visible counter: «69 / 500» -->
+    <string name="review_counter">%1$d / %2$d</string>
+    <plurals name="review_counter_description">
+        <item quantity="one">You have written %1$d character of %2$d</item>
+        <item quantity="other">You have written %1$d characters of %2$d</item>
+    </plurals>
+    <string name="review_text_error_empty">The review can\'t be empty</string>
+    <string name="review_text_error_too_long">It can\'t be longer than %1$d characters</string>
+    <string name="review_text_error_forbidden">It contains characters that aren\'t allowed</string>
+    <string name="review_failure_rating_rejected">Your rating couldn\'t be saved.</string>
+    <string name="review_failure_opinion_rejected">Your review wasn\'t accepted. Check the text.</string>
+    <string name="review_failure_own_course">You can\'t rate your own course.</string>
+    <string name="review_partial_saved">Your rating was saved, but your review wasn\'t.</string>
+    <string name="review_partial_with_reason">Your rating was saved, but your review wasn\'t. %1$s</string>
 </resources>

@@ -324,10 +324,40 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
       valoraciones, sin opiniones con texto, cargando, sin red, curso inexistente, «cargar más» en vuelo y
       fallido, tarjeta `Rate`, `Mine` con 3,5 y opinión, sin tarjeta (autor/no inscrito), y la ficha con la
       pestaña «Sobre el curso».
-- [ ] **9. Hoja «Valora el curso»** (`app`). Sonnet · esfuerzo alto. 📎 `hoja-para-valorar.png`.
+- [x] **9. Hoja «Valora el curso»** (`app`). Sonnet · esfuerzo alto. 📎 `hoja-para-valorar.png`.
   - `ModalBottomSheet`: estrellas pulsables de 48 dp con etiqueta, campo con contador y recorte (D8),
     Cancelar / Publicar, estado enviando, errores (campo, 403, sin red, parcial).
   - Al tocar una estrella de la tarjeta, la hoja se abre con esa nota preseleccionada.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Dueño del estado:** `CourseReviewSheetViewModel` propio en `detail/review/` (no en
+      `CourseOpinionsViewModel`), con `factory(courseId, gateway, sessions)` que crea `SubmitCourseReview`; `key`
+      por `courseId`. Estado en su fichero: `Closed` | `Open(draft: ReviewDraft, sending: Boolean, failure:
+      ReviewFailure?, partial: Boolean)`. El título del curso no va en el estado: lo pasa la pantalla.
+    - **Abrir:** `open(rating: StarRating?, opinion: OwnOpinion?, preselected: Int?)` crea **siempre** un
+      borrador nuevo con `ReviewDraft.start` (no se arrastra el de otra apertura). El destino lo llama desde
+      `onReview(stars)` con lo que haya en `MyReview.Loaded` (o nulos). Con un envío en vuelo, `open` no hace nada.
+    - **Publicar:** `onPublish(onPublished: () -> Unit)`. Sin `plan()` o con `sending`, no hace nada (sin doble
+      envío). Sin sesión → `Closed`. El envío corre en `viewModelScope`. Desenlaces:
+      `Published` → `Closed` + `onPublished()`; `PartiallyPublished(f)` → sigue abierta con
+      `draft.withSavedRating()`, `failure = f`, `partial = true` + `onPublished()`; `Failed(SESSION_EXPIRED)` →
+      `sessions.clearIfCurrent(session)` y `Closed`, sin error ni `onPublished`; otro `Failed(f)` → abierta con
+      `failure = f`. `onPublished` (= `CourseOpinionsViewModel::refresh` en el destino) se llama **una vez** por
+      envío. Editar estrellas o texto borra `failure`.
+    - **Cerrar:** `close()`; mientras `sending`, la hoja **no se cierra** por ningún camino (gesto, atrás,
+      Cancelar o toque fuera): `close()` no hace nada y la hoja lo impide en la interfaz.
+    - **Interfaz** (captura): título «Valora el curso», subtítulo con el título del curso, cinco estrellas de 48 dp
+      (`contentDescription` «N estrellas», la elegida anunciada como seleccionada), etiqueta de `RatingLabel`
+      debajo, campo «Tu opinión (opcional)» con contador `textLength / 500` y su error (`textError` o
+      `OPINION_REJECTED`) bajo el campo, Cancelar / Publicar (Publicar activo con `canPublish && !sending`, con
+      indicador al enviar). Los demás fallos y el parcial («Tu nota se ha guardado, pero tu opinión no») en un
+      texto encima de los botones. `imePadding`; patrón de hoja de `CourseReportSheet.kt`.
+    - **Textos** con `UiText` y test de JVM: etiquetas de `RatingLabel`, contador, cada `ReviewFailure` (reusando
+      sin red / servidor ya existentes), parcial y `textError`.
+    - **Tests de JVM del ViewModel** (falsa con `CompletableDeferred`): cada regla de arriba, incluidos: reabrir
+      descarta el borrador anterior; `open` y `close` ignorados con envío en vuelo; doble `onPublish`; parcial y
+      reintento que solo envía la opinión; `onPublished` una vez (y ninguna en `Failed` y 401).
+    - **Previews** claro/oscuro: vacía, como la captura (4 estrellas y texto), enviando, error de campo,
+      parcial, sin red y propio curso.
 - [ ] **10. Cierre.** Sonnet · esfuerzo bajo.
   - Prueba completa en el emulador contra el backend (inscrito, no inscrito, autor, sin opiniones, sin red);
     batería completa de tests; Relevo y «Pendiente» al día.
@@ -536,49 +566,105 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     `average == null`, y pestañas y barra compacta con `colorScheme.background` (el color de la lista). Se quedan
     `onSurfaceVariant` en las estrellas de la tarjeta y los 48 dp de la línea de la nota. 33 tests nuevos;
     `:app:testDebugUnitTest` 764 en verde.
+- **Paso 9 — revisado (2026-12-12).** Implementado en tres bloques seguidos (textos → ViewModel →
+  interfaz y cableado). Ficheros nuevos en `detail/review/`:
+  `CourseReviewSheetState` (`Closed` | `Open`), `CourseReviewSheetViewModel` (con `factory`), `ReviewSheetTexts`,
+  `ReviewStarPicker`, `ReviewOpinionField`, `CourseReviewSheet` (ventana modal y `CourseReviewSheetContent`),
+  `CourseReviewSheetActions` (con `Empty`) y `CourseReviewSheetPreviews`. Tocados: `CourseDetailDestination`
+  (ViewModel con `key = "review-<courseId>"`, `onReview` abre la hoja, `onPublish` llama a
+  `CourseOpinionsViewModel.refresh`) y `strings.xml` (es y en).
+  - Tests: JVM 74 nuevos (`ReviewSheetTextsTest` 25, `CourseReviewSheetViewModelTest` 49, con
+    `PendingWritesGateway` y `CompletableDeferred`); `:app:testDebugUnitTest` 838 en verde, sin avisos. Instrumentados
+    21 en el emulador (`CourseReviewSheetTest` 17 y `CourseReviewSheetHostTest` 4): gesto, atrás, toque fuera y Cancelar
+    no cierran mientras se envía (cada uno con su control sin envío), `Publicar` por indicador, estrella elegida como
+    seleccionada, 48 dp, etiqueta y contador, campo sin `ContentDescription`, contador como nodo propio, y la hoja se
+    quita tras `Closed` aunque siguiera con `sending = true`.
+  - Decisiones que no se ven en el código:
+    - Mientras se envía tampoco se editan estrellas ni texto (`onStars`/`onText` no hacen nada).
+    - Editar borra `failure` **y** `partial`. Tras un parcial, un reintento que falla conserva `partial` (la nota sigue
+      guardada) y cambia `failure`; el aviso dice la frase + el nuevo motivo.
+    - `PartiallyPublished(SESSION_EXPIRED)` (nota guardada y 401 en la opinión) se trata como el 401 normal: se borra la
+      sesión, `Closed`, sin error y **sin** `onPublished` (la app va a Login). Las reglas del paso no lo pedían.
+    - `onPublished` se llama una vez por envío: un parcial y su reintento correcto dan dos `refresh()` en total.
+    - Sin estrella elegida, bajo las estrellas va la pista «Elige una nota»; con nota, la etiqueta de `RatingLabel`
+      (Muy malo, Malo, Normal, Bueno, Excelente).
+    - Textos de sin red, servidor y curso inexistente reutilizados (`error_unreachable`, `error_server_failure`,
+      `opinions_not_found`). Aviso parcial con `OPINION_REJECTED`: solo la frase; el motivo, bajo el campo.
+    - Cierre bloqueado: `confirmValueChange` rechaza solo `Hidden` (leyendo `sending` con `rememberUpdatedState`),
+      `shouldDismissOnBackPress = !sending`, Cancelar desactivado. No hizo falta `BackHandler`: el test de atrás pasa sin
+      él. La mutación (leer `open.sending` sin `rememberUpdatedState`) también pasa los tests: el test comprueba el
+      comportamiento, no distingue esa variante.
+  - **Cierres de los hallazgos de la revisión (2026-12-12, antes del paso 10):**
+    - Animación al publicar/401: nuevo `CourseReviewSheetHost` recuerda el último `Open` y dibuja la hoja con
+      `visible = false` mientras baja; `onHidden` lo olvida. `CourseReviewSheet` gana `visible` y `onHidden`, y
+      `confirmValueChange` permite `Hidden` si `!visible` (el cierre lo hace la app, no el usuario). El destino usa el
+      anfitrión.
+    - TalkBack en el campo: se quitó el `contentDescription` del campo y, además, el error y el contador salieron de
+      `supportingText` a una fila hermana: el test mostró que la descripción del contador se fusionaba hacia el nodo
+      del campo (`ContentDescription = «Has escrito 9 caracteres…»`), que habría tapado el texto escrito. Sigue sin
+      comprobarse con TalkBack real (ver «Pendiente»).
+    - Estrella vacía: `onSurfaceVariant` (como la de la tarjeta) en vez de `outline`.
+    - Título: `titleLarge` en negrita (sans, como la captura) en vez de `headlineSmall`; el tema no se toca.
+    - Test de «toque fuera» con control: añadido.
+  - Patrones: State (`Closed`/`Open`), Factory Method, state hoisting, objeto de acciones, funciones puras para los
+    textos y delegación `by` en la doble de test.
+  - Sin probar contra el backend: no estaba levantado y habría escrito datos en la base local. Queda para el paso 10.
+  - **Revisión:** aprobado. `onPublish` sin doble envío, `onPublished` una vez (ninguna en `Failed` ni 401), parcial
+    con `withSavedRating`, 401 con `clearIfCurrent`, y `open`/`close`/edición ignorados en vuelo: cada regla con su
+    test. Se aceptan las tres decisiones del implementador (parcial con 401 = 401; el reintento fallido conserva
+    `partial`; sin edición en vuelo). El revisor renderizó «como la captura» (claro) y «parcial» (oscuro): fieles a la
+    captura. Todo lo siguiente se cerró después (ver «Cierres de los hallazgos»), salvo la prueba con TalkBack real: (1) `ReviewOpinionField.kt:141` pone `contentDescription` en el
+    campo y TalkBack podría leer «Tu opinión (opcional)» en vez del texto escrito: comprobarlo con TalkBack; (2) no
+    hay test instrumentado de «toque fuera» con envío en vuelo (lo cubren `confirmValueChange` y la guarda de
+    `onDismissRequest`); (3) la estrella vacía usa `outline`, más pálida que en la captura; (4) el título sale con la
+    serif de `headlineSmall` del tema (la captura es sans): es del tema, no se toca aquí; (5) la hoja desaparece sin
+    animación al publicar (conocido).
 
 ## Pendiente
 
 - Backend: decidir si `PUT ratings/me` y `PUT opinions/me` deben exigir inscripción (D1). Si se hace, la app
   tendría que mapear el nuevo 403 y esperar a que la inscripción esté sincronizada.
+- TalkBack real sin comprobar en la hoja «Valora el curso» (campo de opinión: ¿lee el texto escrito?; estrellas y
+  contador). La semántica sí está comprobada con tests; falta oírlo en un dispositivo.
+- Tests instrumentados rotos desde el paso 8: `CourseInEnglishTest`, `ScreenCourseDetailTest` y
+  `UnenrollCourseDialogTest` no compilan porque `ScreenCourseDetail` pidió `selectedTab`, `onSelectTab`, `opinions` y
+  `opinionsActions`. `./gradlew :app:connectedDebugAndroidTest` falla al compilar hasta arreglarlos (no tocados en el
+  paso 9; para ejecutar `CourseReviewSheetTest` se parchearon temporalmente y se restauraron).
 
 ## Relevo
 
-- **Estado:** pasos 1 a 8 revisados y aprobados el 2026-12-12. `./gradlew :app:testDebugUnitTest` (764 tests) y
-  `./gradlew :sharedLogic:testAndroidHostTest` (1749) en verde. El paso 8 se aprobó sin emulador: esa prueba está en
-  el paso 10 («Heredado del paso 8»). La ficha es una sola `LazyColumn` con pestañas; la tarjeta («¿Qué te está
-  pareciendo el curso?» o «Tu valoración») avisa con `CourseOpinionsActions.onReview(stars: Int?)`, que hoy en
-  `CourseDetailDestination` es `onReview = {}` con el comentario «Paso 9». Decisiones en «Progreso · Paso 8».
-- **Toca:** paso 9, hoja «Valora el curso». Sonnet · esfuerzo alto. Captura: `assets/mockups/hoja-para-valorar.png`.
-  - `ModalBottomSheet` con estrellas pulsables de 48 dp y su etiqueta, campo de texto con contador y recorte (D8),
-    Cancelar / Publicar, estado «enviando» y errores (campo, 403, sin red, publicación parcial).
-  - Lógica ya hecha en `sharedLogic` (paso 5): `ReviewDraft` (plan del borrador) y `SubmitCourseReview` →
-    `ReviewSubmission` (`Published`, `PartiallyPublished`, fallos por llamada). La hoja no decide nada de eso: lo
-    pinta. El estado de la hoja (abierta, borrador, enviando, error) va en un ViewModel o un holder propio, no en
-    `CourseOpinionsViewModel`; proponer cuál antes de implementar.
-  - Cableado en `CourseDetailDestination`: `onReview` abre la hoja; tras publicar se llama a
-    `CourseOpinionsViewModel.refresh()`.
-- **Riesgos:**
-  - **Preselección desde `onReview`:** `onReview(n)` abre la hoja con `n` estrellas ya marcadas; `onReview(null)`
-    («Editar») la abre con mi nota y mi texto actuales (`MyReview.Loaded`). Si la hoja ya estaba abierta o se
-    vuelve a abrir, la preselección nueva manda; no arrastrar el borrador de otra apertura sin decidirlo.
-  - **`refresh()` tras `Published` y `PartiallyPublished`:** en los dos casos (la nota sí se guardó). En
-    `PartiallyPublished` la hoja sigue mostrando el error de la opinión, pero la lista y «Tu valoración» se
-    recargan. Una sola llamada por envío.
-  - **Cerrar con un envío en vuelo:** decidir y probar qué pasa al cerrar la hoja (gesto, atrás o Cancelar)
-    mientras se publica: o no se deja cerrar, o el envío sigue y el resultado (y el `refresh()`) llega igualmente
-    sin pintar sobre una hoja cerrada. Que el envío no dependa del scope de la hoja si debe terminar.
-  - **401:** al caducar la sesión durante el envío, la hoja se cierra y `GradusNavHost` lleva a Login, como en el
-    resto de la app; no mostrar el 401 como error de la hoja ni reintentar con el token caducado.
-  - Textos en `strings.xml` (es/en) con plurales (contador); previews claro/oscuro de cada estado de la hoja;
-    tests de JVM para toda función pura nueva (etiquetas de estrellas, contador, mapeo de errores a textos).
-  - No cambiar el tema ni Gradle.
-- **Qué mirar en la revisión del paso 9:** comparación con la captura; preselección (estrella y «Editar»);
-  `refresh()` una vez tras `Published`/`PartiallyPublished`; cierre con envío en vuelo; 401; estado «enviando» sin
-  doble envío; contador y recorte (D8); errores de campo, 403, sin red y parcial; 48 dp y `contentDescription`;
-  previews claro y oscuro; tests.
-- **Acuerdos de proceso:** cada implementador propone primero (ficheros, forma, tests) y espera el OK; la
-  casilla la marca el revisor; los commits los hacen los estudiantes; no se añaden dependencias sin preguntar;
-  la base de desarrollo no se toca sin permiso. En los tests de `app` se aceptan comas en los nombres (en
-  `sharedLogic`, no). El cambio de `AGENTS.md` (textos en `strings.xml`) no es de este trabajo: dejarlo fuera
-  de los commits de los pasos.
+- **Estado:** pasos 1 a 9 revisados y aprobados el 2026-12-12. `./gradlew :app:testDebugUnitTest` (838 tests) y
+  `./gradlew :sharedLogic:testAndroidHostTest` (1749) en verde. La hoja «Valora el curso» está en
+  `detail/review/` con su propio `CourseReviewSheetViewModel`; el destino abre la hoja desde `onReview` y llama a
+  `CourseOpinionsViewModel.refresh()` tras publicar. Nada se ha probado aún contra el backend real.
+- **Toca:** paso 10, cierre. Sonnet · esfuerzo bajo. No es código nuevo: probar, arreglar lo mínimo y dejar el
+  documento al día.
+  - **Arreglar primero** los tres tests instrumentados rotos desde el paso 8 (`CourseInEnglishTest`,
+    `ScreenCourseDetailTest`, `UnenrollCourseDialogTest`: les faltan `selectedTab`, `onSelectTab`, `opinions` y
+    `opinionsActions`). Proponer el cambio antes de aplicarlo.
+  - **Batería completa:** `./gradlew :sharedLogic:testAndroidHostTest`, `./gradlew :app:testDebugUnitTest` y
+    `./gradlew :app:connectedDebugAndroidTest` (con emulador), sin avisos nuevos.
+  - **Prueba en el emulador contra el backend** (pedir permiso antes de escribir en la base local): inscrito, no
+    inscrito, autor (sin tarjeta), curso sin opiniones, sin red. En la hoja: estrella preseleccionada y «Editar»
+    con lo guardado; publicar (lista y «Tu valoración» se recargan una vez); borrar el texto elimina la opinión;
+    contador y recorte a 500; sin red con la hoja abierta y reintento; parcial; con el envío frenado, ni gesto, ni
+    atrás, ni toque fuera, ni Cancelar la cierran; 401 real (la hoja se cierra y se va a Login); giro con la hoja
+    abierta.
+  - **Heredado del paso 8** (ver la casilla 10): sin sesión; «cargar más» y su fallo; barra compacta; cambio de
+    orden; cambiar de pestaña sin recargar; giro (pestaña); «(18)» lleva a «Opiniones»; sin valoraciones sin
+    título; 401 en la pestaña; TalkBack (cabecera, tarjeta, `OpinionItem`, `RatingSummaryHeader`); «4,5» en
+    español; colores de pestañas en claro y oscuro.
+  - **Heredado del paso 9** (no bloqueante): solo queda oír con TalkBack real el campo de opinión, las estrellas
+    de la hoja («N estrellas», «seleccionado») y el contador. Ojo: el campo ya no tiene `contentDescription` ni
+    etiqueta propia, así que **vacío** podría anunciarse solo como «cuadro de edición», sin «Tu opinión»; si pasa,
+    proponer cómo darle nombre sin volver a tapar el texto escrito. El resto de hallazgos (animación, color de la estrella
+    vacía, título, test de «toque fuera») está cerrado.
+- **Riesgos:** el emulador puede quedar `offline` tras `adb emu kill` (comprobar `adb devices` antes de empezar);
+  no dejar datos de prueba en la base sin avisar; si un fallo exige más que un arreglo mínimo, anotarlo en
+  «Pendiente» y preguntar.
+- **Qué mirar en la revisión del paso 10:** la batería entera en verde (incluidos los instrumentados); cada punto
+  heredado marcado como probado o con su defecto anotado; «Pendiente» y «Progreso» al día.
+- **Acuerdos de proceso:** cada implementador propone primero y espera el OK; la casilla la marca el revisor; los
+  commits los hacen los estudiantes; no se añaden dependencias sin preguntar; la base de desarrollo no se toca sin
+  permiso. En los tests de `app` se aceptan comas en los nombres (en `sharedLogic`, no). El cambio de `AGENTS.md`
+  (textos en `strings.xml`) no es de este trabajo: dejarlo fuera de los commits de los pasos.
