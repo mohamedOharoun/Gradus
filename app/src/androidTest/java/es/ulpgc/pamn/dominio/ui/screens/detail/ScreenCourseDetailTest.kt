@@ -22,6 +22,8 @@ import es.ulpgc.pamn.dominio.course.Course
 import es.ulpgc.pamn.dominio.course.Module
 import es.ulpgc.pamn.dominio.course.Publication
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseProblem
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import org.junit.Assert.assertEquals
@@ -54,7 +56,17 @@ class ScreenCourseDetailTest {
     private val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
     private fun show(state: CourseDetailState, actions: CourseDetailActions = CourseDetailActions()) =
-        composeRule.setContentInSpanish { GradusTheme { ScreenCourseDetail(state, actions) } }
+        composeRule.setContentInSpanish {
+            GradusTheme {
+                ScreenCourseDetail(
+                    state, actions,
+                    selectedTab = DetailTab.ABOUT,
+                    onSelectTab = {},
+                    opinions = CourseOpinionsState(),
+                    opinionsActions = CourseOpinionsActions.Empty,
+                )
+            }
+        }
 
     // ── Vista no inscrito (enrolled = false) ──
 

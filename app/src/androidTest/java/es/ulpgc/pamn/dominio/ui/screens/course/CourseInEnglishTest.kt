@@ -12,7 +12,10 @@ import es.ulpgc.pamn.dominio.course.ModuleState
 import es.ulpgc.pamn.dominio.course.Publication
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailState
+import es.ulpgc.pamn.dominio.ui.screens.detail.DetailTab
 import es.ulpgc.pamn.dominio.ui.screens.detail.ScreenCourseDetail
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.testing.setContentInEnglish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import org.junit.Rule
@@ -44,6 +47,10 @@ class CourseInEnglishTest {
                 ScreenCourseDetail(
                     CourseDetailState.Ready(course, mastered = setOf("repr"), enrolled = true),
                     CourseDetailActions(),
+                    selectedTab = DetailTab.ABOUT,
+                    onSelectTab = {},
+                    opinions = CourseOpinionsState(),
+                    opinionsActions = CourseOpinionsActions.Empty,
                 )
             }
         }
@@ -70,6 +77,10 @@ class CourseInEnglishTest {
                 ScreenCourseDetail(
                     CourseDetailState.Ready(course, enrolled = false),
                     CourseDetailActions(),
+                    selectedTab = DetailTab.ABOUT,
+                    onSelectTab = {},
+                    opinions = CourseOpinionsState(),
+                    opinionsActions = CourseOpinionsActions.Empty,
                 )
             }
         }

@@ -68,6 +68,9 @@ fun ReviewOpinionField(
                 .fillMaxWidth()
                 .heightIn(min = 124.dp),
             enabled = enabled,
+            // Da nombre al campo VACÍO («Tu opinión»): el placeholder se fusiona con el campo y TalkBack lo lee;
+            // en cuanto hay texto desaparece y no tapa lo escrito (a diferencia de un `contentDescription`).
+            placeholder = { Text(label) },
             isError = errorText != null,
             shape = RoundedCornerShape(16.dp),
             minLines = 4,

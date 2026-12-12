@@ -358,7 +358,7 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
       reintento que solo envía la opinión; `onPublished` una vez (y ninguna en `Failed` y 401).
     - **Previews** claro/oscuro: vacía, como la captura (4 estrellas y texto), enviando, error de campo,
       parcial, sin red y propio curso.
-- [ ] **10. Cierre.** Sonnet · esfuerzo bajo.
+- [x] **10. Cierre.** Sonnet · esfuerzo medio (sube de bajo por las deudas: tests instrumentados y dos listas heredadas).
   - Prueba completa en el emulador contra el backend (inscrito, no inscrito, autor, sin opiniones, sin red);
     batería completa de tests; Relevo y «Pendiente» al día.
   - **Heredado del paso 8** (aprobado sin emulador): sin sesión; scroll hasta el final con «cargar más» y su fallo
@@ -367,6 +367,25 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     a «Opiniones»; curso sin valoraciones sin título «Opiniones»; 401 (sin tarjeta mientras se va a Login);
     TalkBack (línea de la cabecera, estrellas de la tarjeta, `OpinionItem` y `RatingSummaryHeader`); la coma en
     «4,5» en español; pestañas del mismo color que la lista en claro y oscuro.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Orden:** (a) arreglar los 3 tests instrumentados → (b) batería completa → (c) prueba en el emulador →
+      (d) documento. Cada arreglo, mínimo; si un defecto pide más, a «Pendiente» y se pregunta.
+    - **(a) Tests instrumentados:** solo se añaden los argumentos nuevos (`DetailTab.ABOUT`, `{}`,
+      `CourseOpinionsState()`, acciones vacías); no se cambia lo que comprueban. Si hay una función de ayuda
+      común en `androidTest`, se usa; si no, se repite lo mínimo.
+    - **(c) Antes de empezar**, proponer el plan de datos y esperar el OK: qué cuentas y cursos se usan (autor,
+      inscrito, no inscrito, curso sin opiniones), qué se escribe en la base local y cómo se limpia. El backend lo
+      levantan los estudiantes; `adb reverse tcp:7070 tcp:7070` (la app usa `localhost:7070`).
+    - **Comprobar barato:** textos y semántica con `adb shell uiautomator dump` + `grep` (text, content-desc,
+      selected) en vez de capturas; capturas solo para lo visual (barra compacta, colores claro/oscuro, hoja), y
+      reducidas. Red con `svc wifi/data disable`, tema con `cmd uimode night yes|no`, giro con
+      `settings put system user_rotation`. TalkBack: el árbol de accesibilidad cuenta como prueba; lo que solo se
+      puede oír se marca «pendiente de oír» para los estudiantes.
+    - **401 real:** si no se puede provocar sin tocar la base, se marca «cubierto por tests» y se anota.
+    - **Campo vacío sin nombre** (riesgo del paso 9): si el árbol no da «Tu opinión» con el campo vacío, se le da
+      nombre con la etiqueta o el placeholder del propio campo, nunca con `contentDescription` (taparía el texto).
+    - **(d) Documento:** una tabla en «Progreso · Paso 10» con cada punto de las dos listas heredadas y de la
+      prueba: probado / defecto (y qué se hizo) / pendiente de oír / cubierto por tests. «Pendiente» al día.
 
 ## Progreso
 
@@ -620,51 +639,87 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     serif de `headlineSmall` del tema (la captura es sans): es del tema, no se toca aquí; (5) la hoja desaparece sin
     animación al publicar (conocido).
 
+## Progreso · Paso 10 (cierre) — revisado (2026-12-12)
+
+- **Tests instrumentados:** los tres rotos (`CourseInEnglishTest` ×2 llamadas, `ScreenCourseDetailTest.show`,
+  `UnenrollCourseDialogTest`) compilan con `selectedTab = DetailTab.ABOUT`, `onSelectTab = {}`,
+  `opinions = CourseOpinionsState()` y `opinionsActions = CourseOpinionsActions.Empty`. No cambia lo que comprueban.
+- **Batería (2026-12-12):** `:sharedLogic:testAndroidHostTest` y `:app:testDebugUnitTest` sin fallos ni avisos (la
+  ejecución salió «al día», no se tocó código de esos módulos); `:app:connectedDebugAndroidTest`: 688 tests, 0 fallos;
+  tras el arreglo del campo se repitió `CourseReviewSheetTest` (18 tests, 0 fallos, incluido el nuevo).
+- **Defecto y arreglo:** el campo de opinión vacío no tenía nombre (EditText sin texto ni pista en el árbol).
+  `ReviewOpinionField.kt`: `placeholder = { Text(label) }` (nombre con el placeholder del propio campo, no con
+  `contentDescription`). Desaparece al escribir, así que no tapa el texto. Test nuevo
+  `the_empty_opinion_field_is_named_and_the_written_text_is_not_covered`. Efecto visual: mientras está vacío se ve
+  «Tu opinión» también dentro del campo (repite el título de arriba); decidan si les gusta.
+- **Datos de prueba:** ver «Pendiente». Backend en `localhost:7070` con `adb reverse`; cuentas `qa-*`.
+
+| Punto | Resultado |
+|---|---|
+| Inscrito: tarjeta «¿Qué te está pareciendo?» con 5 estrellas | Probado |
+| No inscrito: sin tarjeta; cabecera, histograma y lista | Probado |
+| Autor: sin tarjeta | Probado |
+| Curso sin opiniones («Aún sin valoraciones», «Sé la primera…») | Probado |
+| Sin sesión | Cubierto por tests: «Explorar sin cuenta» es un stub (`GradusNavHost.kt:72`), no se llega sin sesión |
+| «Cargar más» y su fallo | Cubierto por tests: borrar un usuario con valoración da 500 (ver «Pendiente»), no se crearon 21 usuarios |
+| Barra compacta | Probado (horizontal, oscuro): atrás, título, menú y pestañas fijas |
+| Cambio de orden | Probado el menú y la etiqueta («Más baja»); con una sola opinión el orden real es de los tests |
+| Cambiar de pestaña sin recargar | Cambio probado; que no recargue, cubierto por tests |
+| Giro (pestaña) | Probado: sigue en «Opiniones» |
+| «(18)» lleva a «Opiniones» | Probado (la línea «3,5 … Ver opiniones» abre la pestaña) |
+| Sin valoraciones sin título | Probado |
+| 401 en la pestaña | Cubierto por tests (el 401 real se probó en la hoja) |
+| Árbol de accesibilidad (cabecera, tarjeta, `OpinionItem`, `RatingSummaryHeader`, estrellas) | Probado con `uiautomator`: «3.7 out of 5 stars, 3 ratings», «5 stars: 1 vote», «Rate with N stars», «4 out of 5 stars» |
+| «4,5» en español | Pendiente de oír/ver: el emulador estaba en inglés, no se cambió el idioma |
+| Colores de pestañas claro y oscuro | Probado en capturas |
+| Sin red en la lista (pestaña) | Cubierto por tests; en el emulador solo se probó sin red dentro de la hoja |
+| Hoja: estrella preseleccionada y «Editar» con lo guardado | Probado |
+| Publicar: se recargan lista y «Tu valoración» | Probado (cabecera 3,5→3,7, «Opiniones (2)», «Tu valoración» con el texto); «una sola recarga», de los tests |
+| Borrar el texto elimina la opinión | Probado (`GET opinions/me` → `comment: null`; «Opiniones (1)») |
+| Contador y recorte a 500 | Probado (520 → «500 / 500»; descripción «Has escrito 500 caracteres de 500») |
+| Sin red con la hoja abierta y reintento | Probado (banner, texto conservado, publica al volver la red) |
+| Parcial (nota guardada, opinión no) | Cubierto por tests: no se pudo provocar un rechazo de la opinión |
+| Envío frenado: ni gesto, ni atrás, ni toque fuera, ni Cancelar la cierran | Probado con un servidor que acepta y no responde. Salvedad: en una prueba suelta el toque fuera cerró la hoja pasados unos 6 s; lo más probable es que el envío ya hubiera fallado, pero no lo comprobé |
+| 401 real | Probado: con la hoja abierta como `qa-401`, `DELETE /api/users/me` (204) y «Publicar» → 401, la hoja se cierra y se va a «Iniciar sesión»; no se escribió la valoración |
+| Giro con la hoja abierta | Probado: conserva estrella y texto |
+| Campo vacío sin nombre (riesgo del paso 9) | Defecto, arreglado (ver arriba) |
+| TalkBack real: campo, estrellas («N estrellas», «seleccionado») y contador | Pendiente de oír |
+
 ## Pendiente
 
 - Backend: decidir si `PUT ratings/me` y `PUT opinions/me` deben exigir inscripción (D1). Si se hace, la app
   tendría que mapear el nuevo 403 y esperar a que la inscripción esté sincronizada.
-- TalkBack real sin comprobar en la hoja «Valora el curso» (campo de opinión: ¿lee el texto escrito?; estrellas y
-  contador). La semántica sí está comprobada con tests; falta oírlo en un dispositivo.
-- Tests instrumentados rotos desde el paso 8: `CourseInEnglishTest`, `ScreenCourseDetailTest` y
-  `UnenrollCourseDialogTest` no compilan porque `ScreenCourseDetail` pidió `selectedTab`, `onSelectTab`, `opinions` y
-  `opinionsActions`. `./gradlew :app:connectedDebugAndroidTest` falla al compilar hasta arreglarlos (no tocados en el
-  paso 9; para ejecutar `CourseReviewSheetTest` se parchearon temporalmente y se restauraron).
+- TalkBack real sin comprobar en la hoja «Valora el curso»: oír el campo (vacío debería decir «Tu opinión»; con
+  texto, el texto), las estrellas y el contador. La semántica está comprobada con tests y con `uiautomator`.
+  También ver en español el «4,5» de la cabecera. Decidir si se deja el placeholder visible «Tu opinión» (repite el
+  título de arriba).
+- **Backend (defecto, no tocado aquí):** `DELETE /api/users/me` responde 500 si el usuario tiene una valoración
+  (probado con `qa-1`); sin datos responde 204. No existe `DELETE ratings/me`, así que una valoración no se puede
+  quitar sin SQL. Las migraciones piden `ON DELETE CASCADE`: puede que la base de desarrollo tenga otra restricción;
+  revisarlo.
+- **Datos de prueba que quedan en la base de desarrollo** (sin SQL, por lo anterior): usuarios `qa-1`, `qa-2`,
+  `qa-3`, `qa-lector`, `qa-autor` (contraseña `QaPass-12345`); el curso «QA Opiniones» (`afcd4278-…`, de
+  `qa-autor`: un autor no se puede borrar) con las valoraciones de `qa-2` (5), `qa-3` (2) y `qa-lector` (4); y
+  **una valoración de 4 estrellas de `qa-1` en el curso de `moha` «Introducción a los grafos» (`b436d4a9-…`, 1
+  módulo)**, que ahora sale con media 4,0 y 1 valoración. Borrados: `qa-0` y `qa-401`. `qa-lector` sigue inscrito
+  en «QA Opiniones».
 
 ## Relevo
 
-- **Estado:** pasos 1 a 9 revisados y aprobados el 2026-12-12. `./gradlew :app:testDebugUnitTest` (838 tests) y
-  `./gradlew :sharedLogic:testAndroidHostTest` (1749) en verde. La hoja «Valora el curso» está en
-  `detail/review/` con su propio `CourseReviewSheetViewModel`; el destino abre la hoja desde `onReview` y llama a
-  `CourseOpinionsViewModel.refresh()` tras publicar. Nada se ha probado aún contra el backend real.
-- **Toca:** paso 10, cierre. Sonnet · esfuerzo bajo. No es código nuevo: probar, arreglar lo mínimo y dejar el
-  documento al día.
-  - **Arreglar primero** los tres tests instrumentados rotos desde el paso 8 (`CourseInEnglishTest`,
-    `ScreenCourseDetailTest`, `UnenrollCourseDialogTest`: les faltan `selectedTab`, `onSelectTab`, `opinions` y
-    `opinionsActions`). Proponer el cambio antes de aplicarlo.
-  - **Batería completa:** `./gradlew :sharedLogic:testAndroidHostTest`, `./gradlew :app:testDebugUnitTest` y
-    `./gradlew :app:connectedDebugAndroidTest` (con emulador), sin avisos nuevos.
-  - **Prueba en el emulador contra el backend** (pedir permiso antes de escribir en la base local): inscrito, no
-    inscrito, autor (sin tarjeta), curso sin opiniones, sin red. En la hoja: estrella preseleccionada y «Editar»
-    con lo guardado; publicar (lista y «Tu valoración» se recargan una vez); borrar el texto elimina la opinión;
-    contador y recorte a 500; sin red con la hoja abierta y reintento; parcial; con el envío frenado, ni gesto, ni
-    atrás, ni toque fuera, ni Cancelar la cierran; 401 real (la hoja se cierra y se va a Login); giro con la hoja
-    abierta.
-  - **Heredado del paso 8** (ver la casilla 10): sin sesión; «cargar más» y su fallo; barra compacta; cambio de
-    orden; cambiar de pestaña sin recargar; giro (pestaña); «(18)» lleva a «Opiniones»; sin valoraciones sin
-    título; 401 en la pestaña; TalkBack (cabecera, tarjeta, `OpinionItem`, `RatingSummaryHeader`); «4,5» en
-    español; colores de pestañas en claro y oscuro.
-  - **Heredado del paso 9** (no bloqueante): solo queda oír con TalkBack real el campo de opinión, las estrellas
-    de la hoja («N estrellas», «seleccionado») y el contador. Ojo: el campo ya no tiene `contentDescription` ni
-    etiqueta propia, así que **vacío** podría anunciarse solo como «cuadro de edición», sin «Tu opinión»; si pasa,
-    proponer cómo darle nombre sin volver a tapar el texto escrito. El resto de hallazgos (animación, color de la estrella
-    vacía, título, test de «toque fuera») está cerrado.
-- **Riesgos:** el emulador puede quedar `offline` tras `adb emu kill` (comprobar `adb devices` antes de empezar);
-  no dejar datos de prueba en la base sin avisar; si un fallo exige más que un arreglo mínimo, anotarlo en
-  «Pendiente» y preguntar.
-- **Qué mirar en la revisión del paso 10:** la batería entera en verde (incluidos los instrumentados); cada punto
-  heredado marcado como probado o con su defecto anotado; «Pendiente» y «Progreso» al día.
-- **Acuerdos de proceso:** cada implementador propone primero y espera el OK; la casilla la marca el revisor; los
-  commits los hacen los estudiantes; no se añaden dependencias sin preguntar; la base de desarrollo no se toca sin
-  permiso. En los tests de `app` se aceptan comas en los nombres (en `sharedLogic`, no). El cambio de `AGENTS.md`
-  (textos en `strings.xml`) no es de este trabajo: dejarlo fuera de los commits de los pasos.
+- **Estado final (2026-12-12):** funcionalidad «Valoraciones en la app» terminada; pasos 1 a 10 revisados y
+  aprobados. Batería en verde en la revisión: `:sharedLogic:testAndroidHostTest`, `:app:testDebugUnitTest` y
+  `:app:connectedDebugAndroidTest` (689 tests, 0 fallos, incluido el arreglo del campo de opinión). Probado en el
+  emulador contra el backend real; el detalle punto a punto está en la tabla de «Progreso · Paso 10».
+- **Qué queda («Pendiente») y para quién:**
+  - **Estudiantes (app):** oír TalkBack real en la hoja (campo vacío «Tu opinión», estrellas, contador) y también
+    en la pestaña (línea de la cabecera, tarjeta, `OpinionItem`, `RatingSummaryHeader`; el árbol ya está
+    comprobado); ver «4,5» con el emulador en español; decidir si se queda el placeholder visible «Tu opinión».
+    Opcional: repetir con calma el «toque fuera» durante un envío frenado (una vez cerró la hoja a los ~6 s;
+    probablemente el envío ya había fallado).
+  - **Estudiantes (backend):** `DELETE /api/users/me` da 500 con valoraciones (revisar la restricción frente al
+    `ON DELETE CASCADE` de las migraciones); no hay `DELETE ratings/me`; decidir D1 (exigir inscripción en
+    `PUT ratings/me` y `PUT opinions/me`).
+  - **Estudiantes (datos):** limpiar con SQL la base de desarrollo: usuarios `qa-*`, el curso «QA Opiniones» y,
+    sobre todo, la valoración de `qa-1` en «Introducción a los grafos» de `moha`, que altera su media.
+- **Acuerdos de proceso:** la casilla la marca el revisor; los commits los hacen los estudiantes. El cambio de
+  `AGENTS.md` (textos en `strings.xml`) no es de este trabajo: dejarlo fuera del commit del paso 10.

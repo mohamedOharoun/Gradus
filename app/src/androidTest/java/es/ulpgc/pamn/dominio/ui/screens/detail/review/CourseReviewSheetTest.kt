@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.geometry.Offset
@@ -210,6 +211,22 @@ class CourseReviewSheetTest {
         composeRule.onNode(hasSetTextAction()).assertTextContains("Muy claro")
         composeRule.onNode(hasSetTextAction())
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
+    // Vacío, el campo tiene nombre (el placeholder «Tu opinión» se fusiona con él); con texto, el placeholder
+    // desaparece y el campo solo expone lo escrito.
+    @Test
+    fun the_empty_opinion_field_is_named_and_the_written_text_is_not_covered() {
+        open = CourseReviewSheetState.Open(ReviewDraft.start(null, null, preselected = 4))
+        show()
+
+        composeRule.onNode(hasSetTextAction().and(hasText("Tu opinión"))).assertExists()
+
+        composeRule.runOnIdle { open = open.copy(draft = open.draft.withText("Muy claro")) }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasSetTextAction().and(hasText("Tu opinión"))).assertDoesNotExist()
+        composeRule.onNode(hasSetTextAction()).assertTextContains("Muy claro")
     }
 
     // El contador no se fusiona con el campo: se lee aparte, con su propia descripción.
