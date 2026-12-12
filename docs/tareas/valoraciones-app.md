@@ -414,11 +414,11 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     documento.
   - Tests JUnit: inscrito → guarda; no inscrito → 403 `NOT_ENROLLED` (nota y opinión); autor no inscrito → su 403
     propio; `DELETE` sin inscripción → sigue funcionando; orden frente a 400 y 404 fijado.
-- [ ] **13. App: el nuevo 403 `NOT_ENROLLED`** (`sharedLogic` + `app`). Sonnet · esfuerzo medio.
+- [x] **13. App: el nuevo 403 `NOT_ENROLLED`** (`sharedLogic` + `app`). Sonnet · esfuerzo medio.
   - `ApiErrorCode.NOT_ENROLLED` (test espejo). En `rate` y `saveOpinion`: 403 con código `NOT_ENROLLED` →
     desenlace nuevo `NotEnrolled`; cualquier otro 403 (también ilegible) sigue siendo `OwnCourse`.
   - `ReviewFailure.NOT_ENROLLED` y su traducción en `SubmitCourseReview` (por llamada, como las demás).
-  - Hoja: con `Failed(NOT_ENROLLED)` (o parcial con ese motivo) pide `ProgressSync.requestSync()` una vez y
+  - Hoja: con `Failed(NOT_ENROLLED)` (o parcial con ese motivo) pide `ProgressSyncRequester.requestSync()` una vez y
     muestra «Tu inscripción aún se está sincronizando. Inténtalo en un momento.»; la hoja sigue abierta y se puede
     reintentar. Inyectado en la factoría, sin `AppContainer` dentro del ViewModel.
   - Tests: TDD en `sharedLogic` (sin comas) y JVM en `app` para cada regla; prueba en el emulador: inscribirse sin
@@ -769,9 +769,42 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   Para probarlo a mano: reiniciar el servidor, iniciar sesión con `qa-autor` y `PUT .../ratings/me` con
   `{"stars":0}` sobre un curso de moha → 403 `NOT_ENROLLED`.
 
+## Progreso · Paso 13 — revisado (2026-12-12)
+
+- **Cambio:** la app traduce el 403 `NOT_ENROLLED`. `ApiErrorCode.NOT_ENROLLED` (al final, antes de `UNKNOWN`);
+  `RateOutcome.NotEnrolled` y `SaveOpinionOutcome.NotEnrolled`; `ReviewFailure.NOT_ENROLLED` y su traducción por
+  llamada. En el adaptador, un 403 lee su cuerpo como texto y `isNotEnrolled(body)` (en `CourseOpinionDtoMappers`)
+  busca el código exacto en cualquier campo; cualquier otro 403, con cuerpo vacío o ilegible, sigue siendo
+  `OwnCourse`. Solo se atrapa `IllegalArgumentException` (la de la decodificación): un corte de red al leer el cuerpo
+  llega a `callServer` y da `Unreachable`. `DELETE` no cambia (un 403 ahí sigue siendo `ServerFailure`).
+- **Hoja:** `CourseReviewSheetViewModel` recibe `ProgressSyncRequester` por la factoría (`CourseDetailDestination`
+  pasa `AppContainer.progressSync`) y llama a `requestSync()` una vez por envío que acaba en `NOT_ENROLLED`
+  (`Failed` o `PartiallyPublished`); no al abrir ni al editar. Texto `review_failure_not_enrolled` (es/en) y una preview
+  más (claro y oscuro). El banner reutiliza `reviewBannerText` sin cambios.
+- **Tests:** `sharedLogic` (`RegisterProblemTest`, `SubmitCourseReviewFailuresTest` con el parcial, y los tres
+  `HttpCourseOpinionGateway*OutcomeTest`: código en otro campo, tras otro error, código parecido en minúsculas,
+  cuerpo vacío e ilegible, cuerpo que se corta al leer → `Unreachable`, `DELETE`); `app`
+  (`CourseReviewSheetViewModelTest` 59 tests: una sync por envío fallido, parcial, reintento, ninguna al abrir/editar
+  ni con otros fallos; `ReviewSheetTextsTest`). Ambos bloques de Gradle en verde. El test de `sharedLogic` se escribió
+  antes (no compilaba sin los tipos nuevos); no se ejecutó una pasada en rojo aparte.
+- **Curl:** `qa-13` sin inscribir, `PUT ratings/me` con `{"stars":0}` → 403 `NOT_ENROLLED` (campo `id`).
+- **Emulador** (`uiautomator dump`, sin capturas; la app estaba en inglés, así que se leyó el texto en inglés):
+  - *a) Determinista:* qa-13 se inscribió en la app con red y sincronizó; se borró la inscripción en el servidor con
+    `DELETE /api/progress/enrollments/{id}` (204); al valorar salió «Your enrollment is still syncing. Try again in a
+    moment.», la hoja siguió abierta y logcat mostró un `ProgressSyncWorker` encolado. **Al reintentar vuelve a fallar**
+    con el mismo aviso y se pide otra sincronización (una por envío): la inscripción ya no está pendiente en el
+    móvil y `requestSync` no la sube. **Es el comportamiento esperado, no un defecto.**
+  - *b) Carrera:* modo avión, inscripción en «QA Opiniones», estrellas elegidas, modo avión fuera y Publicar justo
+    después: salió el aviso, el worker terminó con SUCCESS al cabo de ~1,3 s y el reintento publicó la nota (el
+    servidor devolvió `{"stars":4.0}`). Nota: el modo avión del emulador no corta `adb reverse`, así que la petición
+    de valorar sí llega al servidor; solo se retrasa la sincronización (restricción de red de WorkManager).
+- **Datos de prueba:** `qa-13` creada, usada y borrada por la API (`DELETE /api/users/me`, 204); su nota se fue con
+  ella (la media de «QA Opiniones» vuelve a `null`, `count` 0). No queda nada en el servidor. En el emulador queda su
+  sesión local (ya inválida) y sus inscripciones locales (no comprobado cómo reacciona la app al abrirla ahora).
+
 ## Pendiente
 
-- D1 en el backend: decidido hacerlo (2026-12-12), pasos 12 y 13.
+- D1 en el backend: hecho (pasos 12 y 13, revisados el 2026-12-12).
 - TalkBack real sin comprobar en la hoja «Valora el curso»: oír el campo (vacío debería decir «Tu opinión»; con
   texto, el texto), las estrellas y el contador. La semántica está comprobada con tests y con `uiautomator`.
   También ver en español el «4,5» de la cabecera. El placeholder visible «Tu opinión» se queda: es el nombre accesible
@@ -788,25 +821,17 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado (2026-12-12):** pasos 1 a 12 revisados y aprobados. El 12 hizo que el backend responda 403 `NOT_ENROLLED`
-  (campo `id`) en `PUT ratings/me` y `PUT opinions/me` a quien no está inscrito (el autor recibe antes su 403
-  propio). Siguiente: **paso 13**.
-- **Paso 13 — App: el nuevo 403 `NOT_ENROLLED`** (`sharedLogic` + `app`). Sonnet · esfuerzo medio. Ver la casilla 13.
-  - En `rate` y `saveOpinion`: 403 con código `NOT_ENROLLED` → desenlace nuevo `NotEnrolled`.
-  - `ReviewFailure.NOT_ENROLLED` y su traducción en `SubmitCourseReview` (por llamada).
-  - La hoja, con ese fallo (o parcial con ese motivo), pide `ProgressSync.requestSync()` **una vez** y muestra
-    «Tu inscripción aún se está sincronizando. Inténtalo en un momento.»; sigue abierta y se puede reintentar.
-  - **Riesgos:**
-    - **No romper la regla del paso 4:** cualquier otro 403 (otro código o cuerpo ilegible) sigue siendo
-      `OwnCourse`. Solo el código exacto `NOT_ENROLLED` da `NotEnrolled`; fijarlo con tests.
-    - **`ApiErrorCode.NOT_ENROLLED`:** en la misma posición que en `ErrorCode.java` (al final, después de
-      `CANNOT_OPINE_OWN_COURSE`), con su test espejo.
-    - **Inyección de `ProgressSync`:** por la factoría del ViewModel de la hoja, sin `AppContainer` dentro del
-      ViewModel; en los tests, una falsa que cuente las llamadas (exactamente una por fallo).
-  - Tests: TDD en `sharedLogic` (sin comas) y JVM en `app`; prueba en el emulador (inscribirse sin red, volver la red
-    y valorar al momento, o lo más cercano reproducible).
-- **Sigue pendiente para los estudiantes:** TalkBack real y «4,5» en español (ver «Pendiente»); datos que quedan:
-  `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta»; el curl en vivo del paso 12 (reiniciar el
-  servidor antes).
-- **Acuerdos de proceso:** la casilla la marca el revisor; los commits los hacen los estudiantes. El cambio de
-  `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.
+- **Estado final (2026-12-12): funcionalidad cerrada.** Pasos 1 a 13 revisados y aprobados. El 13 traduce el 403
+  `NOT_ENROLLED` en la app: aviso «Tu inscripción aún se está sincronizando…», una petición de sincronización por
+  envío y la hoja abierta para reintentar. No queda ningún paso para un agente.
+- **Comportamiento conocido (no es defecto):** si la inscripción no existe en el servidor y tampoco está pendiente en
+  el móvil (borrada a mano en el servidor), cada reintento vuelve a dar el mismo aviso y pide otra sincronización.
+- **Queda en «Pendiente», para los estudiantes:**
+  - TalkBack real en la hoja «Valora el curso» y ver en español el «4,5» de la cabecera.
+  - Leer en el emulador, con la app en español, el aviso de `NOT_ENROLLED` (solo se vio en inglés).
+  - El curl en vivo del paso 12 (reiniciar antes el servidor).
+  - Datos que quedan en la base: `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta»; en el emulador,
+    la sesión local inválida de `qa-13` (cerrar sesión o borrar datos de la app).
+  - Decidir si hace falta `DELETE ratings/me` (hoy no existe).
+- **Acuerdos de proceso:** los commits los hacen los estudiantes. El cambio de `AGENTS.md` no es de este trabajo:
+  dejarlo fuera del commit.

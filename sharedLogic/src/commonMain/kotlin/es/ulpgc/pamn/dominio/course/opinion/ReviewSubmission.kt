@@ -21,8 +21,11 @@ enum class ReviewFailure {
     // 400 con comment/INVALID_OPINION en PUT opinions/me: se marca el campo de texto.
     OPINION_REJECTED,
 
-    // 403: el autor no puede valorar ni opinar sobre su curso.
+    // 403 (cualquiera salvo NOT_ENROLLED): el autor no puede valorar ni opinar sobre su curso.
     OWN_COURSE,
+
+    // 403 NOT_ENROLLED: la inscripción aún no ha llegado al servidor; se puede reintentar en un momento.
+    NOT_ENROLLED,
 
     COURSE_NOT_FOUND,
 

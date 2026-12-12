@@ -544,6 +544,7 @@
     <string name="review_failure_rating_rejected">Your rating couldn\'t be saved.</string>
     <string name="review_failure_opinion_rejected">Your review wasn\'t accepted. Check the text.</string>
     <string name="review_failure_own_course">You can\'t rate your own course.</string>
+    <string name="review_failure_not_enrolled">Your enrollment is still syncing. Try again in a moment.</string>
     <string name="review_partial_saved">Your rating was saved, but your review wasn\'t.</string>
     <string name="review_partial_with_reason">Your rating was saved, but your review wasn\'t. %1$s</string>
 </resources>

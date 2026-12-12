@@ -83,6 +83,11 @@ class SubmitCourseReviewFailuresTest {
     }
 
     @Test
+    fun `rate not enrolled is not enrolled`() = runTest {
+        assertEquals(failed(ReviewFailure.NOT_ENROLLED), failureOfRate(RateOutcome.NotEnrolled))
+    }
+
+    @Test
     fun `rate not found is course not found`() = runTest {
         assertEquals(failed(ReviewFailure.COURSE_NOT_FOUND), failureOfRate(RateOutcome.NotFound))
     }
@@ -154,6 +159,29 @@ class SubmitCourseReviewFailuresTest {
     @Test
     fun `save own course is own course`() = runTest {
         assertEquals(failed(ReviewFailure.OWN_COURSE), failureOfSave(SaveOpinionOutcome.OwnCourse))
+    }
+
+    @Test
+    fun `save not enrolled is not enrolled`() = runTest {
+        assertEquals(failed(ReviewFailure.NOT_ENROLLED), failureOfSave(SaveOpinionOutcome.NotEnrolled))
+    }
+
+    // Con nota y texto, si la nota se guardó y la opinión da NOT_ENROLLED (la inscripción se perdió entre las dos
+    // llamadas), es un parcial con ese motivo.
+    @Test
+    fun `save not enrolled after the rating is a partial with that reason`() = runTest {
+        val submit = SubmitCourseReview(
+            FakeCourseOpinionGateway(
+                rateAnswer = { _, _ -> RateOutcome.Rated },
+                saveOpinionAnswer = { _, _ -> SaveOpinionOutcome.NotEnrolled },
+            ),
+        )
+        val plan = ReviewPlan(rating(4.0), OpinionAction.Save(opinionText("Bien")))
+
+        assertEquals(
+            ReviewSubmission.PartiallyPublished(ReviewFailure.NOT_ENROLLED),
+            submit(testSession, "c1", plan),
+        )
     }
 
     @Test

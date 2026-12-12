@@ -94,6 +94,44 @@ class HttpCourseOpinionGatewayRateOutcomeTest {
     }
 
     @Test
+    fun `403 with an empty body is still own course`() = runTest {
+        assertEquals(RateOutcome.OwnCourse, rateAnswering(HttpStatusCode.Forbidden, ""))
+    }
+
+    // Solo el código exacto NOT_ENROLLED da NotEnrolled, en cualquier campo.
+    @Test
+    fun `403 with NOT_ENROLLED is not enrolled`() = runTest {
+        assertEquals(RateOutcome.NotEnrolled, rateAnswering(HttpStatusCode.Forbidden, errorsJson("id", "NOT_ENROLLED")))
+    }
+
+    @Test
+    fun `403 with NOT_ENROLLED in another field is not enrolled`() = runTest {
+        assertEquals(
+            RateOutcome.NotEnrolled,
+            rateAnswering(HttpStatusCode.Forbidden, errorsJson("stars", "NOT_ENROLLED")),
+        )
+    }
+
+    @Test
+    fun `403 with NOT_ENROLLED after another error is not enrolled`() = runTest {
+        val body = """{"errors": [{"field": "id", "code": "SOMETHING_NEW"}, {"field": "id", "code": "NOT_ENROLLED"}]}"""
+        assertEquals(RateOutcome.NotEnrolled, rateAnswering(HttpStatusCode.Forbidden, body))
+    }
+
+    // El código se compara exacto: ni en minúsculas ni con otro nombre parecido.
+    @Test
+    fun `403 with a code that only resembles NOT_ENROLLED is own course`() = runTest {
+        assertEquals(RateOutcome.OwnCourse, rateAnswering(HttpStatusCode.Forbidden, errorsJson("id", "not_enrolled")))
+    }
+
+    // Un corte de red a mitad del cuerpo del 403 no es OwnCourse: es Unreachable (llega a callServer).
+    @Test
+    fun `403 whose body fails to read is unreachable`() = runTest {
+        val gateway = opinionGatewayAnswering { forbiddenWithBrokenBody() }
+        assertEquals(RateOutcome.Unreachable, gateway.rate(testSession, WRITE_COURSE_ID, stars(4.0)))
+    }
+
+    @Test
     fun `404 is not found`() = runTest {
         assertEquals(RateOutcome.NotFound, rateAnswering(HttpStatusCode.NotFound, errorsJson("id", "COURSE_NOT_FOUND")))
     }

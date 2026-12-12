@@ -553,6 +553,7 @@
     <string name="review_failure_rating_rejected">No se ha podido guardar tu nota.</string>
     <string name="review_failure_opinion_rejected">No se ha aceptado tu opinión. Revisa el texto.</string>
     <string name="review_failure_own_course">No puedes valorar tu propio curso.</string>
+    <string name="review_failure_not_enrolled">Tu inscripción aún se está sincronizando. Inténtalo en un momento.</string>
     <string name="review_partial_saved">Tu nota se ha guardado, pero tu opinión no.</string>
     <string name="review_partial_with_reason">Tu nota se ha guardado, pero tu opinión no. %1$s</string>
 </resources>

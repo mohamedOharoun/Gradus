@@ -12,6 +12,7 @@ internal fun RateOutcome.failure(): ReviewFailure? = when (this) {
     RateOutcome.Rated -> null
     is RateOutcome.Rejected -> errors.rejectedBy(rateErrors)
     RateOutcome.OwnCourse -> ReviewFailure.OWN_COURSE
+    RateOutcome.NotEnrolled -> ReviewFailure.NOT_ENROLLED
     RateOutcome.NotFound -> ReviewFailure.COURSE_NOT_FOUND
     RateOutcome.SessionExpired -> ReviewFailure.SESSION_EXPIRED
     RateOutcome.Unreachable -> ReviewFailure.UNREACHABLE
@@ -22,6 +23,7 @@ internal fun SaveOpinionOutcome.failure(): ReviewFailure? = when (this) {
     SaveOpinionOutcome.Saved -> null
     is SaveOpinionOutcome.Rejected -> errors.rejectedBy(saveOpinionErrors)
     SaveOpinionOutcome.OwnCourse -> ReviewFailure.OWN_COURSE
+    SaveOpinionOutcome.NotEnrolled -> ReviewFailure.NOT_ENROLLED
     SaveOpinionOutcome.NotFound -> ReviewFailure.COURSE_NOT_FOUND
     SaveOpinionOutcome.SessionExpired -> ReviewFailure.SESSION_EXPIRED
     SaveOpinionOutcome.Unreachable -> ReviewFailure.UNREACHABLE

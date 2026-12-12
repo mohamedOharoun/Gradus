@@ -9,6 +9,7 @@ import es.ulpgc.pamn.dominio.course.opinion.ReviewDraft
 import es.ulpgc.pamn.dominio.course.opinion.ReviewFailure
 import es.ulpgc.pamn.dominio.course.opinion.SaveOpinionOutcome
 import es.ulpgc.pamn.dominio.course.opinion.SubmitCourseReview
+import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.COURSE_ID
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CountingSessionStore
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.MainDispatcherRule
@@ -41,7 +42,11 @@ class CourseReviewSheetViewModelTest {
         val gateway: PendingWritesGateway,
         val sessions: CountingSessionStore,
         val viewModel: CourseReviewSheetViewModel,
+        private val sync: SyncCounter,
     ) {
+        // Cuántas veces ha pedido la hoja sincronizar el progreso (ProgressSyncRequester.requestSync).
+        val syncRequests get() = sync.requests
+
         // Cuántas veces se ha llamado a `onPublished` (en el destino: CourseOpinionsViewModel::refresh).
         var published = 0
             private set
@@ -55,7 +60,18 @@ class CourseReviewSheetViewModelTest {
     private suspend fun harness(session: Session? = testSession()): Harness {
         val gateway = PendingWritesGateway()
         val sessions = CountingSessionStore(sessionStoreWith(session))
-        return Harness(gateway, sessions, CourseReviewSheetViewModel(COURSE_ID, SubmitCourseReview(gateway), sessions))
+        val sync = SyncCounter()
+        val viewModel = CourseReviewSheetViewModel(COURSE_ID, SubmitCourseReview(gateway), sessions, sync)
+        return Harness(gateway, sessions, viewModel, sync)
+    }
+
+    private class SyncCounter : ProgressSyncRequester {
+        var requests = 0
+            private set
+
+        override fun requestSync() {
+            requests++
+        }
     }
 
     // Abre con 4 estrellas preseleccionadas, publica y deja el envío en vuelo (esperando la nota).
@@ -530,6 +546,136 @@ class CourseReviewSheetViewModelTest {
         val h = harness()
         failRating(h, RateOutcome.OwnCourse)
         assertEquals(ReviewFailure.OWN_COURSE, h.open.failure)
+    }
+
+    // --- Inscripción aún sin sincronizar (403 NOT_ENROLLED) ---
+
+    @Test
+    fun `not enrolled is shown as a failure and the sheet stays open with the draft`() = runTest {
+        val h = harness()
+        h.viewModel.open(rating = null, opinion = null, preselected = 4)
+        val draft = h.open.draft
+
+        h.publish()
+        runCurrent()
+        h.gateway.rates.single().answer.complete(RateOutcome.NotEnrolled)
+        runCurrent()
+
+        assertEquals(Open(draft, sending = false, failure = ReviewFailure.NOT_ENROLLED, partial = false), h.state)
+        assertEquals(0, h.published)
+    }
+
+    @Test
+    fun `not enrolled asks for one sync`() = runTest {
+        val h = harness()
+
+        failRating(h, RateOutcome.NotEnrolled)
+
+        assertEquals(1, h.syncRequests)
+    }
+
+    @Test
+    fun `a not enrolled opinion asks for one sync`() = runTest {
+        val h = harness()
+        h.viewModel.open(rating = stars(4), opinion = null, preselected = null)
+        h.viewModel.onText("texto")
+        h.publish()
+        runCurrent()
+
+        h.gateway.saves.single().answer.complete(SaveOpinionOutcome.NotEnrolled)
+        runCurrent()
+
+        assertEquals(ReviewFailure.NOT_ENROLLED, h.open.failure)
+        assertEquals(1, h.syncRequests)
+    }
+
+    // Un parcial con ese motivo también pide la sincronización, una sola vez.
+    @Test
+    fun `a partial publication with not enrolled asks for one sync`() = runTest {
+        val h = harness()
+
+        partiallyPublish(h, SaveOpinionOutcome.NotEnrolled)
+
+        assertEquals(ReviewFailure.NOT_ENROLLED, h.open.failure)
+        assertTrue(h.open.partial)
+        assertEquals(1, h.syncRequests)
+    }
+
+    // Una petición por envío fallido: reintentar y fallar otra vez la pide de nuevo.
+    @Test
+    fun `each failed submission with not enrolled asks for a sync`() = runTest {
+        val h = harness()
+        failRating(h, RateOutcome.NotEnrolled)
+
+        h.publish()
+        runCurrent()
+        h.gateway.rates.last().answer.complete(RateOutcome.NotEnrolled)
+        runCurrent()
+
+        assertEquals(2, h.gateway.rates.size)
+        assertEquals(2, h.syncRequests)
+    }
+
+    @Test
+    fun `after not enrolled the user can publish again`() = runTest {
+        val h = harness()
+        failRating(h, RateOutcome.NotEnrolled)
+
+        h.publish()
+        runCurrent()
+        h.gateway.rates.last().answer.complete(RateOutcome.Rated)
+        runCurrent()
+
+        assertEquals(Closed, h.state)
+        assertEquals(1, h.published)
+        assertEquals(1, h.syncRequests)
+    }
+
+    @Test
+    fun `no sync is asked when opening or editing`() = runTest {
+        val h = harness()
+
+        h.viewModel.open(rating = null, opinion = null, preselected = 4)
+        h.viewModel.onStars(5)
+        h.viewModel.onText("texto")
+        h.viewModel.close()
+
+        assertEquals(0, h.syncRequests)
+    }
+
+    @Test
+    fun `no sync is asked while the not enrolled answer is pending`() = runTest {
+        val h = harness()
+
+        sendRatingOnly(h)
+
+        assertEquals(0, h.syncRequests)
+    }
+
+    @Test
+    fun `other failures do not ask for a sync`() = runTest {
+        listOf(
+            RateOutcome.OwnCourse,
+            RateOutcome.NotFound,
+            RateOutcome.ServerFailure,
+            RateOutcome.Unreachable,
+            RateOutcome.SessionExpired,
+        ).forEach { answer ->
+            val h = harness()
+            failRating(h, answer)
+            assertEquals("con $answer", 0, h.syncRequests)
+        }
+    }
+
+    @Test
+    fun `a published review does not ask for a sync`() = runTest {
+        val h = harness()
+        sendRatingOnly(h)
+
+        h.gateway.rates.single().answer.complete(RateOutcome.Rated)
+        runCurrent()
+
+        assertEquals(0, h.syncRequests)
     }
 
     @Test

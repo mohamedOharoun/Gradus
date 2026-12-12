@@ -96,6 +96,47 @@ class HttpCourseOpinionGatewaySaveOutcomeTest {
     }
 
     @Test
+    fun `403 with an empty body is still own course`() = runTest {
+        assertEquals(SaveOpinionOutcome.OwnCourse, saveAnswering(HttpStatusCode.Forbidden, ""))
+    }
+
+    @Test
+    fun `403 with NOT_ENROLLED is not enrolled`() = runTest {
+        assertEquals(
+            SaveOpinionOutcome.NotEnrolled,
+            saveAnswering(HttpStatusCode.Forbidden, errorsJson("id", "NOT_ENROLLED")),
+        )
+    }
+
+    @Test
+    fun `403 with NOT_ENROLLED in another field is not enrolled`() = runTest {
+        assertEquals(
+            SaveOpinionOutcome.NotEnrolled,
+            saveAnswering(HttpStatusCode.Forbidden, errorsJson("comment", "NOT_ENROLLED")),
+        )
+    }
+
+    @Test
+    fun `403 with NOT_ENROLLED after another error is not enrolled`() = runTest {
+        val body = """{"errors": [{"field": "id", "code": "SOMETHING_NEW"}, {"field": "id", "code": "NOT_ENROLLED"}]}"""
+        assertEquals(SaveOpinionOutcome.NotEnrolled, saveAnswering(HttpStatusCode.Forbidden, body))
+    }
+
+    @Test
+    fun `403 with a code that only resembles NOT_ENROLLED is own course`() = runTest {
+        assertEquals(
+            SaveOpinionOutcome.OwnCourse,
+            saveAnswering(HttpStatusCode.Forbidden, errorsJson("id", "not_enrolled")),
+        )
+    }
+
+    @Test
+    fun `403 whose body fails to read is unreachable`() = runTest {
+        val gateway = opinionGatewayAnswering { forbiddenWithBrokenBody() }
+        assertEquals(SaveOpinionOutcome.Unreachable, gateway.saveOpinion(testSession, WRITE_COURSE_ID, text))
+    }
+
+    @Test
     fun `404 is not found`() = runTest {
         assertEquals(
             SaveOpinionOutcome.NotFound,

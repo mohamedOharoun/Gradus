@@ -17,6 +17,7 @@ import es.ulpgc.pamn.dominio.course.opinion.ReviewFailure
 import es.ulpgc.pamn.dominio.course.opinion.ReviewSubmission
 import es.ulpgc.pamn.dominio.course.opinion.StarRating
 import es.ulpgc.pamn.dominio.course.opinion.SubmitCourseReview
+import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
 import kotlinx.coroutines.launch
 
 // El estado de la hoja «Valora el curso»: abierta o cerrada, el borrador, si se está enviando y el último fallo.
@@ -29,12 +30,19 @@ class CourseReviewSheetViewModel(
     private val courseId: String,
     private val submit: SubmitCourseReview,
     private val sessions: SessionStore,
+    private val progressSync: ProgressSyncRequester,
 ) : ViewModel() {
 
     companion object {
         // Factory Method, como el de CourseOpinionsViewModel: el caso de uso se crea aquí, con el gateway.
-        fun factory(courseId: String, gateway: CourseOpinionGateway, sessions: SessionStore) = viewModelFactory {
-            initializer { CourseReviewSheetViewModel(courseId, SubmitCourseReview(gateway), sessions) }
+        // `progressSync` entra por aquí (no se busca en AppContainer dentro del ViewModel).
+        fun factory(
+            courseId: String,
+            gateway: CourseOpinionGateway,
+            sessions: SessionStore,
+            progressSync: ProgressSyncRequester,
+        ) = viewModelFactory {
+            initializer { CourseReviewSheetViewModel(courseId, SubmitCourseReview(gateway), sessions, progressSync) }
         }
     }
 
@@ -71,7 +79,10 @@ class CourseReviewSheetViewModel(
                 state = CourseReviewSheetState.Closed
                 return@launch
             }
-            when (val result = submit(session, courseId, plan)) {
+            val result = submit(session, courseId, plan)
+            // Una petición de sincronización por envío que acaba en NOT_ENROLLED (también en un parcial).
+            if (result.failureOrNull() == ReviewFailure.NOT_ENROLLED) progressSync.requestSync()
+            when (result) {
                 ReviewSubmission.Published -> {
                     state = CourseReviewSheetState.Closed
                     onPublished()
@@ -96,6 +107,12 @@ class CourseReviewSheetViewModel(
                     }
             }
         }
+    }
+
+    private fun ReviewSubmission.failureOrNull(): ReviewFailure? = when (this) {
+        ReviewSubmission.Published -> null
+        is ReviewSubmission.PartiallyPublished -> failure
+        is ReviewSubmission.Failed -> failure
     }
 
     // 401: se borra la sesión (GradusNavHost lleva a Login) y la hoja se cierra sin enseñar error.

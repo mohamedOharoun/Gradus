@@ -82,8 +82,11 @@ sealed interface RateOutcome {
     // 400: el servidor rechaza algún campo (por ejemplo `stars` con INVALID_RATING).
     data class Rejected(val errors: List<ServerFieldError>) : RateOutcome
 
-    // Cualquier 403: el autor no puede valorar su propio curso.
+    // Cualquier 403 que no sea NOT_ENROLLED: el autor no puede valorar su propio curso.
     data object OwnCourse : RateOutcome
+
+    // 403 con el código NOT_ENROLLED: el servidor aún no conoce la inscripción (puede ser cuestión de retraso).
+    data object NotEnrolled : RateOutcome
 
     data object NotFound : RateOutcome
 
@@ -101,8 +104,11 @@ sealed interface SaveOpinionOutcome {
     // 400: el servidor rechaza algún campo (por ejemplo `comment` con INVALID_OPINION).
     data class Rejected(val errors: List<ServerFieldError>) : SaveOpinionOutcome
 
-    // Cualquier 403: el autor no puede opinar sobre su propio curso.
+    // Cualquier 403 que no sea NOT_ENROLLED: el autor no puede opinar sobre su propio curso.
     data object OwnCourse : SaveOpinionOutcome
+
+    // 403 con el código NOT_ENROLLED: el servidor aún no conoce la inscripción.
+    data object NotEnrolled : SaveOpinionOutcome
 
     data object NotFound : SaveOpinionOutcome
 

@@ -89,6 +89,24 @@ class ReviewSheetTextsTest {
     }
 
     @Test
+    fun not_enrolled_has_its_own_text() {
+        assertEquals(UiText.of(R.string.review_failure_not_enrolled), ReviewFailure.NOT_ENROLLED.text())
+    }
+
+    // Sin parcial va el texto solo; con parcial, la frase de la nota guardada con el motivo detrás.
+    @Test
+    fun banner_shows_not_enrolled_alone_or_after_the_partial_sentence() {
+        assertEquals(
+            ReviewFailure.NOT_ENROLLED.text(),
+            reviewBannerText(ReviewFailure.NOT_ENROLLED, partial = false),
+        )
+        assertEquals(
+            UiText.of(R.string.review_partial_with_reason, ReviewFailure.NOT_ENROLLED.text()),
+            reviewBannerText(ReviewFailure.NOT_ENROLLED, partial = true),
+        )
+    }
+
+    @Test
     fun existing_texts_are_reused_for_missing_course_no_network_and_server() {
         assertEquals(UiText.of(R.string.opinions_not_found), ReviewFailure.COURSE_NOT_FOUND.text())
         assertEquals(UiText.of(R.string.error_unreachable), ReviewFailure.UNREACHABLE.text())

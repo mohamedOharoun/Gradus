@@ -88,7 +88,8 @@ internal class HttpCourseOpinionGateway(
             when {
                 response.status.isSuccess() -> RateOutcome.Rated
                 response.status == HttpStatusCode.BadRequest -> RateOutcome.Rejected(response.fieldErrors())
-                response.status == HttpStatusCode.Forbidden -> RateOutcome.OwnCourse
+                response.status == HttpStatusCode.Forbidden ->
+                    if (response.isNotEnrolled()) RateOutcome.NotEnrolled else RateOutcome.OwnCourse
                 response.status == HttpStatusCode.NotFound -> RateOutcome.NotFound
                 response.status == HttpStatusCode.Unauthorized -> RateOutcome.SessionExpired
                 else -> RateOutcome.ServerFailure
@@ -101,7 +102,8 @@ internal class HttpCourseOpinionGateway(
             when {
                 response.status.isSuccess() -> SaveOpinionOutcome.Saved
                 response.status == HttpStatusCode.BadRequest -> SaveOpinionOutcome.Rejected(response.fieldErrors())
-                response.status == HttpStatusCode.Forbidden -> SaveOpinionOutcome.OwnCourse
+                response.status == HttpStatusCode.Forbidden ->
+                    if (response.isNotEnrolled()) SaveOpinionOutcome.NotEnrolled else SaveOpinionOutcome.OwnCourse
                 response.status == HttpStatusCode.NotFound -> SaveOpinionOutcome.NotFound
                 response.status == HttpStatusCode.Unauthorized -> SaveOpinionOutcome.SessionExpired
                 else -> SaveOpinionOutcome.ServerFailure
@@ -141,6 +143,10 @@ internal class HttpCourseOpinionGateway(
     // Los errores por campo de un 400. Si el cuerpo no se entiende lanza, y callServer lo deja en ServerFailure.
     private suspend fun HttpResponse.fieldErrors(): List<ServerFieldError> =
         body<ErrorResponseDto>().toServerFieldErrors()
+
+    // El 403 es NOT_ENROLLED solo si el cuerpo lo dice; cualquier otro 403 (o un cuerpo ilegible) es el del autor.
+    // Un fallo al leer el cuerpo (corte de red) no se atrapa: sube a callServer y da Unreachable.
+    private suspend fun HttpResponse.isNotEnrolled(): Boolean = isNotEnrolled(bodyAsText())
 
     // /api/courses/{id}/…; encodeSlash: un «/» dentro del id se manda como %2F, así que no puede cambiar la ruta pedida.
     private fun URLBuilder.appendCoursePath(courseId: String, vararg tail: String) {

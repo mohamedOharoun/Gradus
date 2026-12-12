@@ -93,3 +93,11 @@ private fun CourseReviewSheetOwnCoursePreview() {
         CourseReviewSheetState.Open(draftWith(stars = 5), failure = ReviewFailure.OWN_COURSE),
     )
 }
+
+@LightDarkPreviews
+@Composable
+private fun CourseReviewSheetNotEnrolledPreview() {
+    SheetPreview(
+        CourseReviewSheetState.Open(draftWith(stars = 4), failure = ReviewFailure.NOT_ENROLLED),
+    )
+}

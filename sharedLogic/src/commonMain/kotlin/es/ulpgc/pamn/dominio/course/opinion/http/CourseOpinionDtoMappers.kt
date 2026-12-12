@@ -1,5 +1,8 @@
 package es.ulpgc.pamn.dominio.course.opinion.http
 
+import es.ulpgc.pamn.dominio.account.ApiErrorCode
+import es.ulpgc.pamn.dominio.account.http.ErrorResponseDto
+import es.ulpgc.pamn.dominio.account.http.toServerFieldErrors
 import es.ulpgc.pamn.dominio.course.http.courseJson
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinion
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinions
@@ -113,4 +116,16 @@ internal fun decodeMyOpinion(body: String): MyOpinionOutcome = try {
     }
 } catch (_: IllegalArgumentException) {
     MyOpinionOutcome.ServerFailure
+}
+
+// ── 403 de PUT /ratings/me y PUT /opinions/me ──
+
+// ¿El cuerpo de un 403 trae el código NOT_ENROLLED (en cualquier campo)? Un cuerpo vacío o ilegible es `false`: ese
+// 403 es el del autor. SerializationException hereda de IllegalArgumentException; un fallo de lectura (IOException)
+// no se atrapa aquí: se lee antes, en el adaptador, y llega a callServer como Unreachable.
+internal fun isNotEnrolled(body: String): Boolean = try {
+    courseJson.decodeFromString<ErrorResponseDto>(body).toServerFieldErrors()
+        .any { it.apiCode == ApiErrorCode.NOT_ENROLLED }
+} catch (_: IllegalArgumentException) {
+    false
 }

@@ -33,6 +33,8 @@ enum class ApiErrorCode {
     CANNOT_RATE_OWN_COURSE,
     INVALID_OPINION,
     CANNOT_OPINE_OWN_COURSE,
+    // Inscripción exigida para valorar y opinar (docs/tareas/valoraciones-app.md, pasos 12 y 13).
+    NOT_ENROLLED,
     UNKNOWN;
 
     companion object {

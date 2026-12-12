@@ -69,6 +69,15 @@ class HttpCourseOpinionGatewayDeleteOutcomeTest {
         )
     }
 
+    // El DELETE no exige inscripción: un 403 NOT_ENROLLED aquí tampoco tiene desenlace propio.
+    @Test
+    fun `403 with NOT_ENROLLED is a server failure`() = runTest {
+        assertEquals(
+            DeleteOpinionOutcome.ServerFailure,
+            deleteAnswering(HttpStatusCode.Forbidden, errorsJson("id", "NOT_ENROLLED")),
+        )
+    }
+
     @Test
     fun `5xx is a server failure`() = runTest {
         assertEquals(DeleteOpinionOutcome.ServerFailure, deleteAnswering(HttpStatusCode.InternalServerError))

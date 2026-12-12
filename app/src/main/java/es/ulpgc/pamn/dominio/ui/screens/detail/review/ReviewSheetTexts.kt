@@ -61,6 +61,7 @@ fun ReviewFailure.text(): UiText = when (this) {
     ReviewFailure.RATING_REJECTED -> UiText.of(R.string.review_failure_rating_rejected)
     ReviewFailure.OPINION_REJECTED -> UiText.of(R.string.review_failure_opinion_rejected)
     ReviewFailure.OWN_COURSE -> UiText.of(R.string.review_failure_own_course)
+    ReviewFailure.NOT_ENROLLED -> UiText.of(R.string.review_failure_not_enrolled)
     ReviewFailure.COURSE_NOT_FOUND -> UiText.of(R.string.opinions_not_found)
     ReviewFailure.UNREACHABLE -> UiText.of(R.string.error_unreachable)
     ReviewFailure.SERVER_FAILURE, ReviewFailure.SESSION_EXPIRED -> UiText.of(R.string.error_server_failure)

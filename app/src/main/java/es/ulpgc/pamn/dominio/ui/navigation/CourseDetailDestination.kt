@@ -69,6 +69,7 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 courseId = route.courseId,
                 gateway = AppContainer.courseOpinionGateway,
                 sessions = AppContainer.sessionStore,
+                progressSync = AppContainer.progressSync,
             ),
         )
         // remember: las lambdas no se crean de nuevo en cada recomposición.
