@@ -269,10 +269,61 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     - **Pruebas:** la falsa responde al instante; para respuestas tardías (orden viejo que llega después del
       nuevo, dos «cargar más» seguidos) usar en el test un `CourseOpinionGateway` propio con
       `CompletableDeferred`. `StandardTestDispatcher` con `setMain`/`resetMain`, como `SearchViewModelTest`.
-- [ ] **8. Pestañas y contenido** (`app/ui/screens/detail/`). Sonnet · esfuerzo medio.
+- [x] **8. Pestañas y contenido** (`app/ui/screens/detail/`). Sonnet · esfuerzo medio.
   📎 `Opiniones-inscrito.png` (y `course-already-inscripted.png` como referencia de «Sobre el curso»).
   - Pestañas «Sobre el curso» / «Opiniones (N)»; tarjeta de valorar o «Tu valoración» (D5); desplegable de
     orden (D6); estados de D7; previews claro/oscuro de cada estado.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Estructura:** `ReadyContent` cambia su `Column` + `verticalScroll` por **una sola `LazyColumn`**: ítem
+      cabecera (`CourseDetailHeader`), ítem pestañas (`PrimaryTabRow`), y después el contenido de la pestaña.
+      «Sobre el curso» = un ítem con `CourseDetailBody` sin cambios. La barra inferior («Ir al curso») sigue en
+      las dos pestañas. Ancho máximo 560 dp como hoy.
+    - **Pestaña elegida:** `enum DetailTab { ABOUT, OPINIONS }`, guardada con `rememberSaveable` en
+      `CourseDetailDestination` y pasada a la pantalla (`selectedTab` + `onSelectTab`): la pantalla no guarda
+      estado y las previews eligen pestaña.
+    - **Etiqueta de la pestaña (D4):** «Opiniones (N)» con `Ready.total`; en cualquier otro estado, «Opiniones».
+    - **ViewModel:** se crea en el destino solo con la ficha en `Ready` (`authorId =
+      course.publication?.author?.id`), con `key` por `courseId`. Se carga al crearse (aunque se esté en «Sobre el
+      curso»), para que la pestaña tenga su número. `AppContainer.courseOpinionGateway` (`by lazy`,
+      `CourseOpinionGateways.http(BASE_URL)`).
+    - **Acciones:** `CourseOpinionsActions(onSortChange, onLoadMore, onRetry, onReview: (stars: Int?) -> Unit)`.
+      `onReview(n)` al tocar la estrella n; `onReview(null)` con «Editar». En este paso `onReview` no hace nada
+      (comentario «paso 9»).
+    - **Contenido de la pestaña (ítems de la misma `LazyColumn`):** `Loading` → indicador; `Problem` → mensaje
+      según `FailureReason` (textos existentes de `FieldErrorMessages.kt`) + «Reintentar»; `NotFound` → mensaje
+      sin botón. `Ready` → resumen (`RatingSummaryHeader` + `RatingHistogram` en fila, como la captura) ·
+      tarjeta · cabecera de la lista con el desplegable de orden (oculto si `total == 0`) · filas `OpinionItem`
+      con `key = authorId` · pie.
+    - **Sin datos (D7):** `summary.count == 0` → cabecera «Sin valoraciones todavía» y un texto que invita a
+      valorar, sin lista; `count > 0` y `total == 0` → «Nadie ha escrito una opinión todavía».
+    - **Pie:** con `hasMore` y sin fallo, un indicador que llama a `onLoadMore()` al aparecer (`LaunchedEffect`
+      con clave en el número de filas). `loadingMore` → indicador; `loadMoreFailed` → texto + botón «Reintentar»
+      que llama a `onLoadMore()` (sin disparo automático).
+    - **Tarjeta (D5), decidida por una función pura `reviewCard(eligibility, mine): ReviewCard`** (`None`,
+      `Loading`, `Rate`, `Mine(rating, opinion)`) en `detail/opinions/`, con test de JVM: `!canReview` o
+      `NotApplicable` → `None`; `Loading` → `Loading`; `Failed` o `Loaded(null, _)` → `Rate`;
+      `Loaded(rating, opinion)` → `Mine`. `Rate`: «¿Qué te está pareciendo el curso?», cinco estrellas tocables
+      de 48 dp (cada una con su `contentDescription`, «Valorar con N estrellas») y «Toca una estrella para
+      valorarlo». `Mine`: «Tu valoración», `StarRow` con `StarFill.row(rating.halves)` (las medias se ven
+      medias), el texto si hay, y «Editar».
+    - **Textos** nuevos con `UiText` y test de JVM (etiqueta de la pestaña, vacíos, pie, tarjeta, desplegable con
+      los tres órdenes).
+    - **Ajustes tras ver las capturas (2026-12-12, sustituyen a lo anterior donde choquen):**
+      `SecondaryTabRow` (subrayado a todo el ancho), como `stickyHeader`; en ese mismo `stickyHeader`, una barra
+      compacta (flecha, título, ⋮) visible solo con la cabecera fuera de pantalla (`derivedStateOf` sobre
+      `firstVisibleItemIndex > 0`, con `statusBarsPadding`), reutilizando `BackButton` y `CourseOptionsMenu` de
+      `CourseDetailHeader.kt` (pasan de `private` a `internal`, sin otro cambio). `ScreenCourseDetail` recibe
+      pestaña, `CourseOpinionsState` y acciones **sin valores por defecto** (las previews existentes se
+      actualizan). Se hace en sub-pasos 8a (lógica y textos) → 8b (interfaz) → 8c (cableado) → 8d, seguidos y con
+      una sola revisión al final.
+    - **8d · línea «★ 4,5 (18)» de la cabecera** (captura «Sobre el curso»): `VisibleAverage` + `summary.count`
+      (D4) desde el estado de opiniones; oculta si no está `Ready` o `count == 0`. Tocarla llama a
+      `onSelectTab(OPINIONS)` (sin lambda nueva); un solo elemento accesible de 48 dp con descripción
+      («4,5 de 5 estrellas, 18 valoraciones. Ver opiniones»).
+    - **Previews** en un fichero propio (`detail/opinions/…Previews.kt`), claro y oscuro: con valoraciones, sin
+      valoraciones, sin opiniones con texto, cargando, sin red, curso inexistente, «cargar más» en vuelo y
+      fallido, tarjeta `Rate`, `Mine` con 3,5 y opinión, sin tarjeta (autor/no inscrito), y la ficha con la
+      pestaña «Sobre el curso».
 - [ ] **9. Hoja «Valora el curso»** (`app`). Sonnet · esfuerzo alto. 📎 `hoja-para-valorar.png`.
   - `ModalBottomSheet`: estrellas pulsables de 48 dp con etiqueta, campo con contador y recorte (D8),
     Cancelar / Publicar, estado enviando, errores (campo, 403, sin red, parcial).
@@ -280,6 +331,12 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 - [ ] **10. Cierre.** Sonnet · esfuerzo bajo.
   - Prueba completa en el emulador contra el backend (inscrito, no inscrito, autor, sin opiniones, sin red);
     batería completa de tests; Relevo y «Pendiente» al día.
+  - **Heredado del paso 8** (aprobado sin emulador): sin sesión; scroll hasta el final con «cargar más» y su fallo
+    (cortar la red); barra compacta sin saltos al aparecer, con flecha y «Darse de baja»; cambio de orden (vuelve
+    arriba); cambiar de pestaña sin repetir la carga; giro de pantalla (se mantiene la pestaña); tocar «(18)» lleva
+    a «Opiniones»; curso sin valoraciones sin título «Opiniones»; 401 (sin tarjeta mientras se va a Login);
+    TalkBack (línea de la cabecera, estrellas de la tarjeta, `OpinionItem` y `RatingSummaryHeader`); la coma en
+    «4,5» en español; pestañas del mismo color que la lista en claro y oscuro.
 
 ## Progreso
 
@@ -438,6 +495,47 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     `CompletableDeferred`), `GatedRatingGateway` (`myRating` retenido), `FakeEnrollmentStore` (Flow que mueve el
     test) y `CountingSessionStore`. Patrones: State (`sealed interface`), Factory Method, puertos inyectados y
     funciones puras para las traducciones.
+- **Paso 8 — revisado (2026-12-12).** Hecho en cuatro sub-pasos seguidos (8a lógica y textos, 8b interfaz,
+  8c cableado, 8d línea «★ 4,5 (18)» de la cabecera). La casilla del paso 8 sigue sin marcar. Ficheros:
+  - `detail/`: `DetailTab`, `DetailTabRow` (`DetailStickyHeader` + barra compacta), `HeaderRatingLine` (`HeaderRating`,
+    `headerRatingOf`); `ScreenCourseDetail` pasa a una sola `LazyColumn` y `CourseDetailHeader` recibe `rating` y
+    `onOpenOpinions` (sin valores por defecto); `CourseOptionsMenu` pasa a `internal`.
+  - `detail/opinions/`: `ReviewCard` (`reviewCard`), `CourseOpinionsTexts`, `CourseOpinionsActions` (con `Empty`),
+    `OpinionsTabItems` (`LazyListScope.opinionsTabItems`), `ReviewCards` (`RateCourseCard`, `MyReviewCard`,
+    `ReviewCardLoading`), `OpinionSortMenu`, `RatingVotes`, `CourseOpinionsPreviews`.
+  - Cableado: `AppContainer.courseOpinionGateway`; `CourseDetailDestination` con `rememberSaveable` de la pestaña y el
+    ViewModel de opiniones con `key = "opinions-<courseId>"`, solo con la ficha en `Ready`.
+  - Tests nuevos de JVM (33): `ReviewCardTest` (8), `CourseOpinionsTextsTest` (15), `RatingVotesTest` (3),
+    `HeaderRatingTest` (7). `:app:compileDebugKotlin` sin avisos y `:app:testDebugUnitTest` en verde (ejecutado con
+    `--rerun-tasks`, sin caché).
+  - Correcciones tras la primera revisión: el separador «  ·  » de la cabecera ahora es un string
+    (`detail_header_rating_published`, con su test); el pie pide la página siguiente con clave `(rows.size, page)`
+    para no quedarse girando si una página llega sin filas nuevas; sin valoraciones ni opiniones (`count == 0` y
+    `total == 0`) no se pinta el título «Opiniones», solo el texto que invita a valorar; test de `headerRatingOf`
+    con `average == null`.
+  - Decisiones que no se ven en el código:
+    - `SecondaryTabRow` (no `PrimaryTabRow`): el subrayado ocupa toda la pestaña, como las capturas. Pestañas y barra
+      compacta en un `stickyHeader`; la barra sale con `derivedStateOf { firstVisibleItemIndex > 0 }`.
+    - Color de la tarjeta: `surfaceContainer` (lavanda en claro, tono elevado en oscuro). Estrellas de la tarjeta:
+      `onSurfaceVariant` (con `outline` casi no se ven en claro; las de solo lectura siguen con `outline`).
+    - `RateCourseCard`, `MyReviewCard` y `OpinionSortMenu` están en `detail/opinions/` (no en `ui/components/`): usan
+      textos de esa carpeta y así los componentes no dependen de las pantallas.
+    - `BackButton` ya era público; solo `CourseOptionsMenu` cambió de visibilidad.
+    - La lista se pinta si `total > 0` aunque `summary.count == 0` (una opinión puede no llevar nota); el texto que
+      invita a valorar sale solo con `total == 0` y `count == 0`, y entonces no hay título de lista.
+    - Línea de la cabecera: `★ media (count)` con zona táctil de 48 dp; inscrito, comparte línea con «Publicado en…».
+    - Tab row a todo el ancho (como la captura); el contenido, a 560 dp y 20 dp de margen.
+  - Patrones: State (`ReviewCard`), función pura (`reviewCard`, `headerRatingOf`), state hoisting, extensión de
+    `LazyListScope` como builder de ítems, Factory Method (la del ViewModel) y `UiText`.
+  - **Revisión:** aprobado sin prueba en el emulador por decisión de los estudiantes; esa prueba pasa al paso 10
+    («Heredado del paso 8»). El revisor renderizó las previews en claro y oscuro (pestaña, tarjetas, barra fija,
+    sin valoraciones, «cargar más» fallido) y, dentro de ellas, los componentes del paso 6: su revisión visual queda
+    hecha (TalkBack, en el paso 10). Cambios tras la revisión: separador «  ·  » en `strings.xml`
+    (`detail_header_rating_published`), clave del pie `(rows.size, page)` (una página sin filas nuevas no deja el
+    indicador parado), sin título de lista con `total == 0` y `count == 0`, test de `headerRatingOf` con
+    `average == null`, y pestañas y barra compacta con `colorScheme.background` (el color de la lista). Se quedan
+    `onSurfaceVariant` en las estrellas de la tarjeta y los 48 dp de la línea de la nota. 33 tests nuevos;
+    `:app:testDebugUnitTest` 764 en verde.
 
 ## Pendiente
 
@@ -446,56 +544,39 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado:** pasos 1 a 7 revisados y aprobados el 2026-12-12. `./gradlew :app:testDebugUnitTest` (731 tests) y
-  `./gradlew :sharedLogic:testAndroidHostTest` (1749) en verde. El paso 7 dejó en `app/ui/screens/detail/opinions/`
-  `CourseOpinionsViewModel` (con `factory(...)`), `CourseOpinionsState` y `CourseOpinionsMapping`, y en `sharedLogic`
-  `newOpinions` (`course/opinion/NewOpinions.kt`). Las decisiones están en «Progreso · Paso 7».
-- **Toca:** paso 8, pestañas, contenido de la pestaña y cableado. Sonnet · esfuerzo medio. Capturas:
-  `assets/mockups/Opiniones-inscrito.png` (pestaña «Opiniones») y `assets/mockups/course-already-inscripted.png`
-  (pestaña «Sobre el curso», que es la ficha actual).
-  - Pestañas «Sobre el curso» / «Opiniones (N)» en la ficha; la pestaña solo existe con la ficha en `Ready`.
-  - Contenido de la pestaña a partir de `CourseOpinionsState`: cabecera con `RatingSummaryHeader` y
-    `RatingHistogram`, desplegable de orden (D6, `onSortChange`), tarjeta «¿Qué te está pareciendo el curso?» o
-    «Tu valoración» (D5) según `eligibility` y `mine`, lista con `OpinionItem` y «cargar más» al llegar al final
-    (`onLoadMore`, con su indicador y su fallo), y los estados de D7 (`Loading`, `Problem` con «Reintentar»,
-    `NotFound` sin reintento, sin valoraciones, sin opiniones con texto).
-  - Cableado: `CourseOpinionGateways.http(BASE_URL)` en `AppContainer` (todavía no existe) y el ViewModel creado
-    con `CourseOpinionsViewModel.factory(courseId, authorId, gateway, AppContainer.enrollmentStore,
-    AppContainer.sessionStore)` junto a `CourseDetailDestination`. El reloj se deja por defecto (`Clock.System`).
-  - La hoja «Valora el curso» es del paso 9: en el paso 8 tocar la tarjeta o una estrella solo avisa con una
-    lambda (`onReview(stars)` o similar), sin abrir nada.
-  - Textos nuevos en `values/strings.xml` y `values-en/strings.xml` con `UiText`/`stringResource`/
-    `pluralStringResource` (AGENTS.md §6); previews claro y oscuro de cada estado.
-- **Revisión visual del paso 6 pendiente:** las previews de los componentes (`StarRowPreview`,
-  `RatingHistogramPreview`, `RatingSummaryHeaderPreview`, `RatingSummaryWithHistogramPreview`,
-  `OpinionItemCasesPreview`, `OpinionItemShortAgesPreview`, `OpinionItemLongAgesPreview`, `InitialsAvatarPreview` y
-  `ProfileRowPreview`) se revisan junto con las del paso 8; lo que salga se corrige en el paso 8.
+- **Estado:** pasos 1 a 8 revisados y aprobados el 2026-12-12. `./gradlew :app:testDebugUnitTest` (764 tests) y
+  `./gradlew :sharedLogic:testAndroidHostTest` (1749) en verde. El paso 8 se aprobó sin emulador: esa prueba está en
+  el paso 10 («Heredado del paso 8»). La ficha es una sola `LazyColumn` con pestañas; la tarjeta («¿Qué te está
+  pareciendo el curso?» o «Tu valoración») avisa con `CourseOpinionsActions.onReview(stars: Int?)`, que hoy en
+  `CourseDetailDestination` es `onReview = {}` con el comentario «Paso 9». Decisiones en «Progreso · Paso 8».
+- **Toca:** paso 9, hoja «Valora el curso». Sonnet · esfuerzo alto. Captura: `assets/mockups/hoja-para-valorar.png`.
+  - `ModalBottomSheet` con estrellas pulsables de 48 dp y su etiqueta, campo de texto con contador y recorte (D8),
+    Cancelar / Publicar, estado «enviando» y errores (campo, 403, sin red, publicación parcial).
+  - Lógica ya hecha en `sharedLogic` (paso 5): `ReviewDraft` (plan del borrador) y `SubmitCourseReview` →
+    `ReviewSubmission` (`Published`, `PartiallyPublished`, fallos por llamada). La hoja no decide nada de eso: lo
+    pinta. El estado de la hoja (abierta, borrador, enviando, error) va en un ViewModel o un holder propio, no en
+    `CourseOpinionsViewModel`; proponer cuál antes de implementar.
+  - Cableado en `CourseDetailDestination`: `onReview` abre la hoja; tras publicar se llama a
+    `CourseOpinionsViewModel.refresh()`.
 - **Riesgos:**
-  - **Contadores (D4):** la pestaña «Opiniones (N)» usa `Ready.total`; «N valoraciones» bajo la media usa
-    `summary.count`. Con la pestaña en `Loading` o `Problem` no hay `total`: decidir qué muestra («Opiniones» sin
-    número) en la propuesta.
-  - **Clave de la lista:** `opinion.authorId` como `key` de la `LazyColumn` (las filas repetidas ya se quitan en
-    `newOpinions`). «Cargar más» se dispara desde el final de la lista y puede llegar varias veces: el ViewModel ya
-    lo filtra, la interfaz no necesita guardas propias.
-  - **Pestaña dentro de la ficha:** la ficha ya tiene su propio scroll; una `LazyColumn` dentro de un contenedor con
-    scroll vertical rompe en ejecución. Proponer la estructura (una sola lista con secciones, o pestañas que
-    cambian el contenido de la misma `LazyColumn`) antes de implementarla.
-  - **Ciclo de vida del ViewModel:** se crea al tener la ficha en `Ready` (necesita `authorId`); con una `key`
-    estable por `courseId` para que cambiar de pestaña no lo recree ni repita la carga.
-  - **`refresh()` tras un 401:** el ViewModel olvida la sesión y no vuelve a pedir `mine`; `eligibility` sigue en
-    `CAN_REVIEW` y `mine` en `NotApplicable`. La tarjeta debe tolerar esa combinación (sin tarjeta o tarjeta sin
-    datos) mientras `GradusNavHost` lleva a Login.
-  - **`MyReview.Failed`:** no tiene reintento propio; el paso 8 decide qué muestra la tarjeta (por ejemplo, la
-    tarjeta de valorar vacía) sin inventar un reintento en el ViewModel.
-  - No cambiar el tema ni Gradle; el cableado en `AppContainer` sí es de este paso.
-- **Qué mirar en la revisión del paso 8:** comparación con las dos capturas; previews claro/oscuro de cada estado
-  (con valoraciones, sin valoraciones, sin opiniones con texto, cargando, sin red, curso inexistente, «cargar más»
-  en vuelo y fallido, tarjeta de valorar, «Tu valoración», autor y no inscrito sin tarjeta) y de los componentes del
-  paso 6; D4 en la pestaña y en la cabecera; *state hoisting* (las pantallas avisan con lambdas, sin navegar ni
-  abrir la hoja); `modifier` en cada composable; colores y tipografía desde el tema; textos en `strings.xml` (es y
-  en) con plurales; `contentDescription` y zonas táctiles de 48 dp; cableado en `AppContainer` sin `Clock.System`
-  fuera de la factoría; prueba en el emulador (inscrito, no inscrito, autor, sin sesión, cambio de orden y scroll
-  hasta el final).
+  - **Preselección desde `onReview`:** `onReview(n)` abre la hoja con `n` estrellas ya marcadas; `onReview(null)`
+    («Editar») la abre con mi nota y mi texto actuales (`MyReview.Loaded`). Si la hoja ya estaba abierta o se
+    vuelve a abrir, la preselección nueva manda; no arrastrar el borrador de otra apertura sin decidirlo.
+  - **`refresh()` tras `Published` y `PartiallyPublished`:** en los dos casos (la nota sí se guardó). En
+    `PartiallyPublished` la hoja sigue mostrando el error de la opinión, pero la lista y «Tu valoración» se
+    recargan. Una sola llamada por envío.
+  - **Cerrar con un envío en vuelo:** decidir y probar qué pasa al cerrar la hoja (gesto, atrás o Cancelar)
+    mientras se publica: o no se deja cerrar, o el envío sigue y el resultado (y el `refresh()`) llega igualmente
+    sin pintar sobre una hoja cerrada. Que el envío no dependa del scope de la hoja si debe terminar.
+  - **401:** al caducar la sesión durante el envío, la hoja se cierra y `GradusNavHost` lleva a Login, como en el
+    resto de la app; no mostrar el 401 como error de la hoja ni reintentar con el token caducado.
+  - Textos en `strings.xml` (es/en) con plurales (contador); previews claro/oscuro de cada estado de la hoja;
+    tests de JVM para toda función pura nueva (etiquetas de estrellas, contador, mapeo de errores a textos).
+  - No cambiar el tema ni Gradle.
+- **Qué mirar en la revisión del paso 9:** comparación con la captura; preselección (estrella y «Editar»);
+  `refresh()` una vez tras `Published`/`PartiallyPublished`; cierre con envío en vuelo; 401; estado «enviando» sin
+  doble envío; contador y recorte (D8); errores de campo, 403, sin red y parcial; 48 dp y `contentDescription`;
+  previews claro y oscuro; tests.
 - **Acuerdos de proceso:** cada implementador propone primero (ficheros, forma, tests) y espera el OK; la
   casilla la marca el revisor; los commits los hacen los estudiantes; no se añaden dependencias sin preguntar;
   la base de desarrollo no se toca sin permiso. En los tests de `app` se aceptan comas en los nombres (en

@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -27,24 +30,52 @@ import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.ui.components.PrimaryButton
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseLoadingContent
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseProblemContent
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.OpinionsContent
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.opinionsTabItems
 import es.ulpgc.pamn.dominio.ui.text.asString
 
-// La ficha de un curso (docs/tareas/ficha-curso-ui.md): de qué va, inscripción, progreso y baja.
-// Sin estado: pinta CourseDetailState y avisa con CourseDetailActions. Las previews están en
-// ScreenCourseDetailPreviews.kt.
+// La ficha de un curso (docs/tareas/ficha-curso-ui.md): de qué va, inscripción, progreso y baja, y las
+// pestañas «Sobre el curso» / «Opiniones» (docs/tareas/valoraciones-app.md).
+// Sin estado: pinta CourseDetailState y CourseOpinionsState y avisa con las acciones. La pestaña elegida la
+// guarda el destino (`selectedTab` + `onSelectTab`). Sin valores por defecto: una lambda olvidada compilaría
+// y no haría nada. Las previews están en ScreenCourseDetailPreviews.kt.
 @Composable
-fun ScreenCourseDetail(state: CourseDetailState, actions: CourseDetailActions, modifier: Modifier = Modifier) {
+fun ScreenCourseDetail(
+    state: CourseDetailState,
+    actions: CourseDetailActions,
+    selectedTab: DetailTab,
+    onSelectTab: (DetailTab) -> Unit,
+    opinions: CourseOpinionsState,
+    opinionsActions: CourseOpinionsActions,
+    modifier: Modifier = Modifier,
+) {
     when (state) {
         // Descargando y problemas: las mismas pantallas que el camino (descargan el mismo curso).
         CourseDetailState.Loading -> CourseLoadingContent(onBack = actions.onBack, modifier = modifier)
         is CourseDetailState.Problem ->
             CourseProblemContent(state.problem, onRetry = actions.onRetry, onBack = actions.onBack, modifier = modifier)
-        is CourseDetailState.Ready -> ReadyContent(state, actions, modifier)
+        is CourseDetailState.Ready ->
+            ReadyContent(state, actions, selectedTab, onSelectTab, opinions, opinionsActions, modifier)
     }
 }
 
+// Una sola LazyColumn: cabecera, pestañas fijas (stickyHeader) y el contenido de la pestaña elegida. Una
+// LazyColumn dentro de un contenedor con scroll vertical rompe en ejecución, por eso no hay dos.
 @Composable
-private fun ReadyContent(state: CourseDetailState.Ready, actions: CourseDetailActions, modifier: Modifier) {
+private fun ReadyContent(
+    state: CourseDetailState.Ready,
+    actions: CourseDetailActions,
+    selectedTab: DetailTab,
+    onSelectTab: (DetailTab) -> Unit,
+    opinions: CourseOpinionsState,
+    opinionsActions: CourseOpinionsActions,
+    modifier: Modifier,
+) {
+    val listState = rememberLazyListState()
+    // derivedStateOf: solo recompone cuando el booleano cambia, no en cada fotograma del scroll.
+    val showCompactBar by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -53,28 +84,50 @@ private fun ReadyContent(state: CourseDetailState.Ready, actions: CourseDetailAc
         contentWindowInsets = WindowInsets(0),
         bottomBar = { DetailBottomBar(state, actions) },
     ) { innerPadding ->
-        Column(
+        LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .verticalScroll(rememberScrollState()),
+                .consumeWindowInsets(innerPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CourseDetailHeader(
-                state = state,
-                onBack = actions.onBack,
-                onOpenUnenrollDialog = actions.onOpenUnenrollDialog,
-            )
-            // En horizontal o en tablet no se estira: como mucho 560 dp, centrado.
-            CourseDetailBody(
-                state = state,
-                modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
-            )
+            item(key = "header", contentType = "header") {
+                CourseDetailHeader(
+                    state = state,
+                    rating = headerRatingOf(opinions.content),
+                    onBack = actions.onBack,
+                    onOpenUnenrollDialog = actions.onOpenUnenrollDialog,
+                    // Tocar «★ 4,5 (18)» cambia de pestaña: no hace falta una lambda nueva en las acciones.
+                    onOpenOpinions = { onSelectTab(DetailTab.OPINIONS) },
+                )
+            }
+            stickyHeader(key = "tabs", contentType = "tabs") {
+                DetailStickyHeader(
+                    title = state.course.title,
+                    showCompactBar = showCompactBar,
+                    showMenu = state.enrolled,
+                    selected = selectedTab,
+                    opinionsTotal = (opinions.content as? OpinionsContent.Ready)?.total,
+                    onSelect = onSelectTab,
+                    onBack = actions.onBack,
+                    onOpenUnenrollDialog = actions.onOpenUnenrollDialog,
+                )
+            }
+            when (selectedTab) {
+                // En horizontal o en tablet no se estira: como mucho 560 dp, centrado.
+                DetailTab.ABOUT -> item(key = "about", contentType = "about") {
+                    CourseDetailBody(
+                        state = state,
+                        modifier = Modifier
+                            .widthIn(max = 560.dp)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                    )
+                }
+                DetailTab.OPINIONS -> opinionsTabItems(opinions, opinionsActions)
+            }
         }
     }
 

@@ -9,6 +9,8 @@ import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.course.CachingCourseGateway
 import es.ulpgc.pamn.dominio.course.CourseGateways
 import es.ulpgc.pamn.dominio.course.OfflineCourseGateway
+import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
+import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateways
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressGateways
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
@@ -74,6 +76,9 @@ object AppContainer {
         val copies = RoomCourseCopyStore(progressDatabase.courseCopyDao())
         CachingCourseGateway(OfflineCourseGateway(CourseGateways.http(BASE_URL), copies))
     }
+
+    // Valoraciones y opiniones de un curso (leer y escribir), por HTTP.
+    val courseOpinionGateway: CourseOpinionGateway by lazy { CourseOpinionGateways.http(BASE_URL) }
 
     private var appContext: Context? = null
 

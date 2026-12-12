@@ -497,4 +497,31 @@
         <item quantity="one">hace %1$d año</item>
         <item quantity="other">hace %1$d años</item>
     </plurals>
+
+    <!-- Pestañas «Sobre el curso» / «Opiniones» de la ficha y contenido de la pestaña -->
+    <string name="detail_tab_about">Sobre el curso</string>
+    <string name="detail_tab_opinions">Opiniones</string>
+    <string name="detail_tab_opinions_count">Opiniones (%1$d)</string>
+    <string name="opinions_section_title">Opiniones</string>
+    <string name="opinions_sort_recent">Más recientes</string>
+    <string name="opinions_sort_highest">Mejor valoradas</string>
+    <string name="opinions_sort_lowest">Peor valoradas</string>
+    <string name="opinions_sort_description">Ordenar opiniones: %1$s</string>
+    <string name="opinions_empty_no_ratings_invite">Sé el primero en valorar este curso</string>
+    <string name="opinions_empty_no_text">Nadie ha escrito una opinión todavía</string>
+    <string name="opinions_not_found">Este curso ya no existe</string>
+    <string name="opinions_load_more_failed">No se pudieron cargar más opiniones</string>
+    <string name="rate_card_title">¿Qué te está pareciendo el curso?</string>
+    <string name="rate_card_hint">Toca una estrella para valorarlo</string>
+    <plurals name="rate_star_description">
+        <item quantity="one">Valorar con %1$d estrella</item>
+        <item quantity="other">Valorar con %1$d estrellas</item>
+    </plurals>
+    <string name="my_review_title">Tu valoración</string>
+    <string name="my_review_edit">Editar</string>
+    <!-- Línea «★ 4,5 (18)» de la cabecera de la ficha -->
+    <string name="detail_header_rating_count">(%1$d)</string>
+    <!-- Separador entre la nota y «Publicado en…»; las comillas conservan los espacios -->
+    <string name="detail_header_rating_published">"  ·  %1$s"</string>
+    <string name="detail_header_rating_description">%1$s, %2$s. Ver opiniones</string>
 </resources>

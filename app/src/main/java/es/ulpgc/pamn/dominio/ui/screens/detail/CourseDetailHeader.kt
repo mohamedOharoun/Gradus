@@ -44,6 +44,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.course.Author
+import es.ulpgc.pamn.dominio.course.opinion.VisibleAverage
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.publishedAfterRatingText
 import es.ulpgc.pamn.dominio.course.Publication
 import es.ulpgc.pamn.dominio.data.demoCourse
 import es.ulpgc.pamn.dominio.data.demoMastered
@@ -55,11 +57,14 @@ import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
 // Cabecera tintada de la ficha de un curso (docs/tareas/ficha-curso-ui.md, tareas C3–C4).
 // Sin estado de negocio: recibe CourseDetailState.Ready y avisa hacia fuera con lambdas.
+// `rating` es la línea «★ 4,5 (18)» (null: no se ve) y `onOpenOpinions` lleva a la pestaña «Opiniones».
 @Composable
 fun CourseDetailHeader(
     state: CourseDetailState.Ready,
+    rating: HeaderRating?,
     onBack: () -> Unit,
     onOpenUnenrollDialog: () -> Unit,
+    onOpenOpinions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val course = state.course
@@ -97,13 +102,37 @@ fun CourseDetailHeader(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    if (rating != null) RatingLine(state, rating, onOpenOpinions)
                 }
                 if (state.enrolled) {
-                    EnrolledProgress(state)
+                    // Con la línea de la nota, «Publicado en…» va en esa misma línea (como la captura).
+                    EnrolledProgress(state, showPublishedIn = rating == null)
                 } else {
                     UnenrolledStats(state)
                 }
             }
+        }
+    }
+}
+
+// «★ 4,5 (18)» y, si está inscrito, «· Publicado en sep 2026» en la misma línea. Solo la nota se toca.
+@Composable
+private fun RatingLine(state: CourseDetailState.Ready, rating: HeaderRating, onOpenOpinions: () -> Unit) {
+    val publishedIn = state.course.publishedInText()?.takeIf { state.enrolled }
+    val spokenPublished = state.course.spokenPublishedText()?.asString()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        HeaderRatingLine(rating = rating, onClick = onOpenOpinions)
+        if (publishedIn != null) {
+            Text(
+                text = publishedAfterRatingText(publishedIn).asString(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = if (spokenPublished != null) {
+                    Modifier.semantics { contentDescription = spokenPublished }
+                } else {
+                    Modifier
+                },
+            )
         }
     }
 }
@@ -127,7 +156,7 @@ private fun HeaderTopBar(
 }
 
 @Composable
-private fun CourseOptionsMenu(onOpenUnenrollDialog: () -> Unit) {
+internal fun CourseOptionsMenu(onOpenUnenrollDialog: () -> Unit) {
     var menuExpanded by remember { mutableStateOf(false) }
     Box {
         IconButton(
@@ -240,9 +269,9 @@ private fun StatColumn(
 
 // Fecha de publicación y bloque de progreso para el estudiante ya inscrito.
 @Composable
-private fun EnrolledProgress(state: CourseDetailState.Ready) {
+private fun EnrolledProgress(state: CourseDetailState.Ready, showPublishedIn: Boolean) {
     val course = state.course
-    val publishedIn = course.publishedInText()
+    val publishedIn = course.publishedInText()?.takeIf { showPublishedIn }
     val spokenPublished = course.spokenPublishedText()?.asString()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -308,9 +337,36 @@ private fun CourseDetailHeaderUnenrolledPreview() {
     GradusTheme {
         CourseDetailHeader(
             state = CourseDetailState.Ready(previewPublishedCourse, enrolled = false),
+            rating = null,
             onBack = {},
             onOpenUnenrollDialog = {},
+            onOpenOpinions = {},
         )
+    }
+}
+
+// Con la línea «★ 4,5 (18)»: sin inscribir (debajo del autor) e inscrito (junto a «Publicado en…»).
+@LightDarkPreviews
+@Composable
+private fun CourseDetailHeaderWithRatingPreview() {
+    val rating = HeaderRating(VisibleAverage.of(4.5)!!, count = 18)
+    GradusTheme {
+        Column {
+            CourseDetailHeader(
+                state = CourseDetailState.Ready(previewPublishedCourse, enrolled = false),
+                rating = rating,
+                onBack = {},
+                onOpenUnenrollDialog = {},
+                onOpenOpinions = {},
+            )
+            CourseDetailHeader(
+                state = CourseDetailState.Ready(previewPublishedCourse, mastered = demoMastered, enrolled = true),
+                rating = rating,
+                onBack = {},
+                onOpenUnenrollDialog = {},
+                onOpenOpinions = {},
+            )
+        }
     }
 }
 
@@ -324,8 +380,10 @@ private fun CourseDetailHeaderEnrolledPreview() {
                 mastered = demoMastered,
                 enrolled = true,
             ),
+            rating = null,
             onBack = {},
             onOpenUnenrollDialog = {},
+            onOpenOpinions = {},
         )
     }
 }
@@ -336,8 +394,10 @@ private fun CourseDetailHeaderNoPublicationPreview() {
     GradusTheme {
         CourseDetailHeader(
             state = CourseDetailState.Ready(demoCourse, enrolled = false),
+            rating = null,
             onBack = {},
             onOpenUnenrollDialog = {},
+            onOpenOpinions = {},
         )
     }
 }

@@ -1,5 +1,10 @@
 package es.ulpgc.pamn.dominio.ui.navigation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -8,8 +13,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import es.ulpgc.pamn.dominio.data.AppContainer
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailState
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailViewModel
+import es.ulpgc.pamn.dominio.ui.screens.detail.DetailTab
 import es.ulpgc.pamn.dominio.ui.screens.detail.ScreenCourseDetail
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsViewModel
 
 // La ficha de un curso, dentro del grafo Main y sin barra (como el camino). Va en su propio fichero
 // para que MainNavGraph.kt, que también edita el compañero, solo tenga una línea más
@@ -30,8 +40,38 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 unenroll = AppContainer.unenrollFromCourse,
             ),
         )
+        // La pestaña elegida sobrevive a girar la pantalla (rememberSaveable); la pantalla no guarda estado.
+        var selectedTab by rememberSaveable { mutableStateOf(DetailTab.ABOUT) }
+        // El ViewModel de las opiniones necesita el autor, que viene del curso ya descargado: solo se crea con
+        // la ficha en `Ready`. La `key` por curso hace que cambiar de pestaña no lo recree ni repita la carga
+        // (se carga al crearse, aunque se esté en «Sobre el curso», para que la pestaña tenga su número).
+        val detailState = detailViewModel.state
+        val opinionsViewModel = (detailState as? CourseDetailState.Ready)?.let { ready ->
+            viewModel<CourseOpinionsViewModel>(
+                key = "opinions-${route.courseId}",
+                factory = CourseOpinionsViewModel.factory(
+                    courseId = route.courseId,
+                    authorId = ready.course.publication?.author?.id,
+                    gateway = AppContainer.courseOpinionGateway,
+                    enrollment = AppContainer.enrollmentStore,
+                    sessions = AppContainer.sessionStore,
+                ),
+            )
+        }
+        // remember: las lambdas no se crean de nuevo en cada recomposición.
+        val opinionsActions = remember(opinionsViewModel) {
+            opinionsViewModel?.let { viewModel ->
+                CourseOpinionsActions(
+                    onSortChange = viewModel::onSortChange,
+                    onLoadMore = viewModel::onLoadMore,
+                    onRetry = viewModel::onRetry,
+                    // Paso 9: aquí se abrirá la hoja «Valora el curso» (con `stars` preseleccionada; null = editar).
+                    onReview = {},
+                )
+            } ?: CourseOpinionsActions.Empty
+        }
         ScreenCourseDetail(
-            state = detailViewModel.state,
+            state = detailState,
             actions = CourseDetailActions(
                 onEnroll = detailViewModel::onEnroll,
                 // dropUnlessResumed: dos toques rápidos no abren el camino dos veces.
@@ -42,6 +82,10 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 onRetry = detailViewModel::onRetry,
                 onBack = dropUnlessResumed { navController.popBackStack() },
             ),
+            selectedTab = selectedTab,
+            onSelectTab = { selectedTab = it },
+            opinions = opinionsViewModel?.state ?: CourseOpinionsState(),
+            opinionsActions = opinionsActions,
         )
     }
 }

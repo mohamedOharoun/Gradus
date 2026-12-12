@@ -488,4 +488,31 @@
         <item quantity="one">%1$d year ago</item>
         <item quantity="other">%1$d years ago</item>
     </plurals>
+
+    <!-- «About» / «Reviews» tabs of the course detail and the tab content -->
+    <string name="detail_tab_about">About</string>
+    <string name="detail_tab_opinions">Reviews</string>
+    <string name="detail_tab_opinions_count">Reviews (%1$d)</string>
+    <string name="opinions_section_title">Reviews</string>
+    <string name="opinions_sort_recent">Most recent</string>
+    <string name="opinions_sort_highest">Highest rated</string>
+    <string name="opinions_sort_lowest">Lowest rated</string>
+    <string name="opinions_sort_description">Sort reviews: %1$s</string>
+    <string name="opinions_empty_no_ratings_invite">Be the first to rate this course</string>
+    <string name="opinions_empty_no_text">Nobody has written a review yet</string>
+    <string name="opinions_not_found">This course no longer exists</string>
+    <string name="opinions_load_more_failed">Couldn\'t load more reviews</string>
+    <string name="rate_card_title">How are you finding the course?</string>
+    <string name="rate_card_hint">Tap a star to rate it</string>
+    <plurals name="rate_star_description">
+        <item quantity="one">Rate with %1$d star</item>
+        <item quantity="other">Rate with %1$d stars</item>
+    </plurals>
+    <string name="my_review_title">Your rating</string>
+    <string name="my_review_edit">Edit</string>
+    <!-- «★ 4.5 (18)» line in the course detail header -->
+    <string name="detail_header_rating_count">(%1$d)</string>
+    <!-- Separator between the rating and «Published in…»; the quotes keep the spaces -->
+    <string name="detail_header_rating_published">"  ·  %1$s"</string>
+    <string name="detail_header_rating_description">%1$s, %2$s. See reviews</string>
 </resources>
