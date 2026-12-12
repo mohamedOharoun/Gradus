@@ -387,6 +387,41 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     - **(d) Documento:** una tabla en «Progreso · Paso 10» con cada punto de las dos listas heredadas y de la
       prueba: probado / defecto (y qué se hizo) / pendiente de oír / cubierto por tests. «Pendiente» al día.
 
+- [x] **11. Backend: el 500 al borrar un usuario con valoraciones** (`backend/`). Sonnet · esfuerzo medio.
+  Añadido el 2026-12-12 por decisión de los estudiantes (con 12 y 13).
+  - **Diagnóstico primero, solo lectura y con permiso:** el log del servidor al reproducirlo y `\d course_ratings`
+    y `\d course_opinions` con `psql` dentro del contenedor (como `psql_in_container` de `gradus.sh`). Hipótesis:
+    la tabla de la base de desarrollo es anterior a `007_…` y su clave ajena no tiene `ON DELETE CASCADE`
+    (`CREATE TABLE IF NOT EXISTS` no la corrige).
+  - **Si es eso:** migración nueva `009_…sql`, idempotente (`DROP CONSTRAINT IF EXISTS` + `ADD CONSTRAINT … ON DELETE
+    CASCADE`) para las tablas afectadas; no se edita `007` ni `008`. Se aplica con `./gradus.sh db` (con permiso).
+    Si la causa es otra (código), arreglo mínimo con su test JUnit.
+  - **Comprobación:** `DELETE /api/users/me` de `qa-1` → 204 y la media de «Introducción a los grafos» vuelve a
+    «sin valoraciones». Después, limpieza de los `qa-*` que se puedan borrar por la API (con permiso);
+    `qa-autor` y «QA Opiniones» no se pueden borrar por diseño (autor): se pregunta qué hacer, sin SQL por defecto.
+    Quitar la contraseña de las cuentas de «Pendiente».
+  - `mvn test` en verde. «Pendiente» al día.
+- [ ] **12. Backend: exigir inscripción para valorar y opinar (D1)** (`backend/`). Sonnet · esfuerzo medio.
+  - `PUT ratings/me` y `PUT opinions/me` responden **403 `NOT_ENROLLED`** si quien escribe no está inscrito. El
+    autor sigue recibiendo su 403 propio (`CANNOT_RATE_OWN_COURSE` / `CANNOT_OPINE_OWN_COURSE`): la comprobación
+    de inscripción va justo después de la del autor, respetando el orden actual frente a la validación (400).
+    `DELETE opinions/me` y las lecturas no cambian; darse de baja no borra valoraciones ni opiniones ya hechas.
+  - `EnrollmentRepository` gana una consulta de existencia (sin traer todas las inscripciones); JDBC y la falsa.
+  - `ErrorCode.NOT_ENROLLED` al final del enum (después de `CANNOT_OPINE_OWN_COURSE`).
+  - Contrato: `backend/docs/api-cursos.md` («Valoraciones», «Opiniones», tabla de códigos) y la nota de D1 en este
+    documento.
+  - Tests JUnit: inscrito → guarda; no inscrito → 403 `NOT_ENROLLED` (nota y opinión); autor no inscrito → su 403
+    propio; `DELETE` sin inscripción → sigue funcionando; orden frente a 400 y 404 fijado.
+- [ ] **13. App: el nuevo 403 `NOT_ENROLLED`** (`sharedLogic` + `app`). Sonnet · esfuerzo medio.
+  - `ApiErrorCode.NOT_ENROLLED` (test espejo). En `rate` y `saveOpinion`: 403 con código `NOT_ENROLLED` →
+    desenlace nuevo `NotEnrolled`; cualquier otro 403 (también ilegible) sigue siendo `OwnCourse`.
+  - `ReviewFailure.NOT_ENROLLED` y su traducción en `SubmitCourseReview` (por llamada, como las demás).
+  - Hoja: con `Failed(NOT_ENROLLED)` (o parcial con ese motivo) pide `ProgressSync.requestSync()` una vez y
+    muestra «Tu inscripción aún se está sincronizando. Inténtalo en un momento.»; la hoja sigue abierta y se puede
+    reintentar. Inyectado en la factoría, sin `AppContainer` dentro del ViewModel.
+  - Tests: TDD en `sharedLogic` (sin comas) y JVM en `app` para cada regla; prueba en el emulador: inscribirse sin
+    red, volver la red y valorar al momento (o el caso más cercano que se pueda reproducir).
+
 ## Progreso
 
 - **Paso 1 — revisado (2026-12-12).** Seis tipos en `sharedLogic/.../course/opinion/`, con sus tests
@@ -685,41 +720,64 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 | Campo vacío sin nombre (riesgo del paso 9) | Defecto, arreglado (ver arriba) |
 | TalkBack real: campo, estrellas («N estrellas», «seleccionado») y contador | Pendiente de oír |
 
+## Progreso · Paso 11 — revisado (2026-12-12)
+
+- **Causa:** la base de desarrollo tenía `course_ratings` creada por una `005_create_course_ratings.sql` antigua (consta
+  en `schema_migrations`, ya no está en el repositorio) cuya clave ajena a `users` no tenía `ON DELETE CASCADE`.
+  `007` usa `CREATE TABLE IF NOT EXISTS`, así que no la corrigió. Log de PostgreSQL al reproducirlo: `DELETE FROM users`
+  viola `course_ratings_user_id_fkey`. `course_opinions`, `enrollments` y `submissions` ya tenían la cascada: no se tocan.
+- **Arreglo:** `backend/db/init/009_course_ratings_user_cascade.sql` (idempotente): un bloque `DO` busca en
+  `pg_constraint` la clave ajena de `course_ratings` hacia `users` sin cascada y la recrea con `ON DELETE CASCADE`.
+  En una base nueva no hace nada. Aplicada con `./gradus.sh db`. `007` y `008` sin editar.
+- **`\d course_ratings`, claves ajenas, antes:**
+  ```
+  "course_ratings_course_id_fkey" FOREIGN KEY (course_id) REFERENCES courses(id)
+  "course_ratings_user_id_fkey" FOREIGN KEY (user_id) REFERENCES users(id)
+  ```
+  **Después:**
+  ```
+  "course_ratings_course_id_fkey" FOREIGN KEY (course_id) REFERENCES courses(id)
+  "course_ratings_user_id_fkey" FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  ```
+- **Comprobado:** antes, `DELETE /api/users/me` de `qa-1` → 500. Después → 204 y «Introducción a los grafos» vuelve a
+  `rating: {average: null, count: 0}`. Borrados por la API `qa-2`, `qa-3` y `qa-lector` (204). `mvn -q test` en verde.
+  No hay test nuevo: es solo SQL y los tests del backend no usan PostgreSQL real.
+
 ## Pendiente
 
-- Backend: decidir si `PUT ratings/me` y `PUT opinions/me` deben exigir inscripción (D1). Si se hace, la app
-  tendría que mapear el nuevo 403 y esperar a que la inscripción esté sincronizada.
+- D1 en el backend: decidido hacerlo (2026-12-12), pasos 12 y 13.
 - TalkBack real sin comprobar en la hoja «Valora el curso»: oír el campo (vacío debería decir «Tu opinión»; con
   texto, el texto), las estrellas y el contador. La semántica está comprobada con tests y con `uiautomator`.
-  También ver en español el «4,5» de la cabecera. Decidir si se deja el placeholder visible «Tu opinión» (repite el
-  título de arriba).
-- **Backend (defecto, no tocado aquí):** `DELETE /api/users/me` responde 500 si el usuario tiene una valoración
-  (probado con `qa-1`); sin datos responde 204. No existe `DELETE ratings/me`, así que una valoración no se puede
-  quitar sin SQL. Las migraciones piden `ON DELETE CASCADE`: puede que la base de desarrollo tenga otra restricción;
-  revisarlo.
-- **Datos de prueba que quedan en la base de desarrollo** (sin SQL, por lo anterior): usuarios `qa-1`, `qa-2`,
-  `qa-3`, `qa-lector`, `qa-autor` (contraseña `QaPass-12345`); el curso «QA Opiniones» (`afcd4278-…`, de
-  `qa-autor`: un autor no se puede borrar) con las valoraciones de `qa-2` (5), `qa-3` (2) y `qa-lector` (4); y
-  **una valoración de 4 estrellas de `qa-1` en el curso de `moha` «Introducción a los grafos» (`b436d4a9-…`, 1
-  módulo)**, que ahora sale con media 4,0 y 1 valoración. Borrados: `qa-0` y `qa-401`. `qa-lector` sigue inscrito
-  en «QA Opiniones».
+  También ver en español el «4,5» de la cabecera. El placeholder visible «Tu opinión» se queda: es el nombre accesible
+  del campo vacío (decisión de los estudiantes, 2026-12-12).
+- No existe `DELETE ratings/me`: una valoración solo desaparece al borrar la cuenta.
+- **Datos de prueba que quedan en la base de desarrollo:** el usuario `qa-autor` (`qa-autor@qa.test`) y el curso
+  «QA Opiniones» (`afcd4278-…`), que no se pueden borrar por la API porque un autor no se puede borrar (decisión de
+  los estudiantes: se quedan, sin SQL). Borrados: `qa-0`, `qa-401`, `qa-1`, `qa-2`, `qa-3` y `qa-lector`; la media de
+  «Introducción a los grafos» de `moha` vuelve a estar sin valoraciones.
+- **Otra valoración en la base, que no es de las pruebas de este trabajo:** la de la cuenta «Otra Cuenta» (3 estrellas,
+  `half_stars` = 6) en el curso `2c57fa5b-…`, del 2026-11-24 (anterior a este trabajo). Es la única fila de
+  `course_ratings` además de las de arriba ya borradas. Se queda; si los estudiantes la quieren fuera, que decidan
+  ellos cómo (hoy solo borrando la cuenta).
 
 ## Relevo
 
-- **Estado final (2026-12-12):** funcionalidad «Valoraciones en la app» terminada; pasos 1 a 10 revisados y
-  aprobados. Batería en verde en la revisión: `:sharedLogic:testAndroidHostTest`, `:app:testDebugUnitTest` y
-  `:app:connectedDebugAndroidTest` (689 tests, 0 fallos, incluido el arreglo del campo de opinión). Probado en el
-  emulador contra el backend real; el detalle punto a punto está en la tabla de «Progreso · Paso 10».
-- **Qué queda («Pendiente») y para quién:**
-  - **Estudiantes (app):** oír TalkBack real en la hoja (campo vacío «Tu opinión», estrellas, contador) y también
-    en la pestaña (línea de la cabecera, tarjeta, `OpinionItem`, `RatingSummaryHeader`; el árbol ya está
-    comprobado); ver «4,5» con el emulador en español; decidir si se queda el placeholder visible «Tu opinión».
-    Opcional: repetir con calma el «toque fuera» durante un envío frenado (una vez cerró la hoja a los ~6 s;
-    probablemente el envío ya había fallado).
-  - **Estudiantes (backend):** `DELETE /api/users/me` da 500 con valoraciones (revisar la restricción frente al
-    `ON DELETE CASCADE` de las migraciones); no hay `DELETE ratings/me`; decidir D1 (exigir inscripción en
-    `PUT ratings/me` y `PUT opinions/me`).
-  - **Estudiantes (datos):** limpiar con SQL la base de desarrollo: usuarios `qa-*`, el curso «QA Opiniones» y,
-    sobre todo, la valoración de `qa-1` en «Introducción a los grafos» de `moha`, que altera su media.
+- **Estado (2026-12-12):** pasos 1 a 11 revisados y aprobados. El 11 arregló el 500 al borrar un usuario con
+  valoraciones (migración `009`, aplicada en la base de desarrollo). Siguiente: **paso 12**.
+- **Paso 12 — Backend: exigir inscripción para valorar y opinar (D1).** Sonnet · esfuerzo medio. Ver la casilla 12.
+  - `PUT ratings/me` y `PUT opinions/me` → **403 `NOT_ENROLLED`** si quien escribe no está inscrito.
+    `DELETE opinions/me` y las lecturas no cambian.
+  - **Riesgos:**
+    - **Orden de las comprobaciones:** el autor sigue recibiendo su 403 propio (`CANNOT_RATE_OWN_COURSE` /
+      `CANNOT_OPINE_OWN_COURSE`) aunque no esté inscrito, así que la inscripción se comprueba justo después de la del
+      autor. Hay que respetar el orden actual frente al 400 de validación y al 404 del curso, y fijarlo con tests.
+    - **`EnrollmentRepository`:** una consulta de existencia (`EXISTS` / `SELECT 1`), sin traer todas las
+      inscripciones; en la implementación JDBC y en la falsa de los tests.
+    - **Contrato:** `backend/docs/api-cursos.md` («Valoraciones», «Opiniones», tabla de códigos) y la nota de D1 en
+      este documento. `ErrorCode.NOT_ENROLLED` va al final del enum.
+  - Tests JUnit de la casilla 12 (lista mínima). `mvn test` en verde.
+- **Después:** paso 13 (la app traduce el nuevo 403).
+- **Sigue pendiente para los estudiantes:** TalkBack real y «4,5» en español (ver «Pendiente»); datos que quedan:
+  `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta».
 - **Acuerdos de proceso:** la casilla la marca el revisor; los commits los hacen los estudiantes. El cambio de
-  `AGENTS.md` (textos en `strings.xml`) no es de este trabajo: dejarlo fuera del commit del paso 10.
+  `AGENTS.md` no es de este trabajo: dejarlo fuera del commit del paso 11.
