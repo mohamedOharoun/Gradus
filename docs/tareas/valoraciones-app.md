@@ -233,10 +233,42 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
       `Avatar` privado de `ProfileRow.kt`, que pasa a usarlo con los valores por defecto (los suyos), sin
       cambio visible. Extracción autorizada por los estudiantes (2026-12-12).
     - Separadores y lista no son de este paso (paso 8).
-- [ ] **7. ViewModel de la pestaña** (`app`). Sonnet · esfuerzo alto.
+- [x] **7. ViewModel de la pestaña** (`app`). Sonnet · esfuerzo alto.
   - `CourseOpinionsViewModel` y su estado: carga inicial, cambio de orden (vuelve a la página 0), páginas
     sin duplicar peticiones, mi valoración y permisos (D1), reintento, refresco tras publicar.
   - Tests de JVM del ViewModel con el gateway falso.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Constructor:** `courseId`, `authorId: String?` (del `Course` ya cargado: la pestaña solo existe con la
+      ficha en `Ready`), `CourseOpinionGateway`, `EnrollmentStore`, `SessionStore` y `clock: Clock`
+      (`kotlin.time.Clock`, como `RoomProgressStore`). Factoría `factory(...)` como la de `CourseDetailViewModel`.
+      El cableado en `AppContainer` y en la ficha es del paso 8.
+    - **Estado** (`CourseOpinionsState.kt`, inmutable, separado del ViewModel): `sort`, `content`,
+      `eligibility: ReviewEligibility` y `mine`.
+      - `content` = `Loading` · `Problem(reason)` (`FailureReason` para sin red / fallo; `NotFound` aparte, sin
+        reintento) · `Ready(summary, average: VisibleAverage?, bars: List<Float>, rows: List<OpinionRow>, total,
+        hasMore, loadingMore, loadMoreFailed)`. `OpinionRow(opinion, age: RelativeAge)`: la antigüedad se
+        calcula **en el ViewModel** con el reloj inyectado al llegar cada página (los componentes la reciben).
+      - `mine` = `NotApplicable` (no puede valorar) · `Loading` · `Loaded(rating: StarRating?, opinion:
+        OwnOpinion?)` · `Failed`. Es lo que usan la tarjeta (D5) y `ReviewDraft.start` (paso 9).
+    - **Carga de la página 0** (inicial, `onRetry`, `onSortChange`, `refresh`): un solo `Job`; empezar una nueva
+      cancela la anterior **y** cualquier «cargar más» en vuelo. Cambiar de orden pone `content = Loading` y
+      pide la página 0 con el orden nuevo; el mismo orden no hace nada.
+    - **`onLoadMore`:** no hace nada si `content` no es `Ready`, si `!hasMore` o si ya hay una en vuelo. Pide
+      `page + 1` con el orden actual y añade los elementos. Si falla: `loadMoreFailed = true` sin perder la
+      lista; el siguiente `onLoadMore` reintenta. La página siguiente sale del último `OpinionPage.page`
+      recibido, no de contar elementos (pueden venir descartados, paso 3).
+    - **Permisos:** `combine` del Flow `enrolled(courseId)` con la sesión (`SessionStore.current()` leída al
+      empezar) y `authorId` → `ReviewEligibility.of`. Que el Flow termine sin sesión no es un error. Cuando
+      `canReview` pasa a `true`, se piden `myRating` y `myOpinion` (en paralelo, una vez por cambio); cuando
+      pasa a `false`, `mine = NotApplicable`.
+    - **`refresh()`** (lo llamará la hoja del paso 9 tras `Published` o `PartiallyPublished`): recarga la página
+      0 con el orden actual (sin pasar por `Loading`: el contenido viejo se queda hasta que llega el nuevo) y
+      vuelve a pedir `myRating`/`myOpinion`. La hoja y `SubmitCourseReview` no son de este paso.
+    - **401** en `myRating`/`myOpinion`: hacer lo mismo que el resto de ViewModel con `SessionExpired` (mirar
+      cómo lo hace `MyCoursesViewModel`), y `mine = NotApplicable`.
+    - **Pruebas:** la falsa responde al instante; para respuestas tardías (orden viejo que llega después del
+      nuevo, dos «cargar más» seguidos) usar en el test un `CourseOpinionGateway` propio con
+      `CompletableDeferred`. `StandardTestDispatcher` con `setMain`/`resetMain`, como `SearchViewModelTest`.
 - [ ] **8. Pestañas y contenido** (`app/ui/screens/detail/`). Sonnet · esfuerzo medio.
   📎 `Opiniones-inscrito.png` (y `course-already-inscripted.png` como referencia de «Sobre el curso»).
   - Pestañas «Sobre el curso» / «Opiniones (N)»; tarjeta de valorar o «Tu valoración» (D5); desplegable de
@@ -371,6 +403,41 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     `StarRowPreview`, `RatingHistogramPreview`, `RatingSummaryHeaderPreview`, `RatingSummaryWithHistogramPreview`,
     `OpinionItemCasesPreview`, `OpinionItemShortAgesPreview`, `OpinionItemLongAgesPreview`,
     `InitialsAvatarPreview` y `ProfileRowPreview`. Lo que salga se corrige como parte del paso 8.
+- **Paso 7 — revisado (2026-12-12).** `CourseOpinionsViewModel`, `CourseOpinionsState` y
+  `CourseOpinionsMapping` (funciones puras `internal`) en `app/ui/screens/detail/opinions/`, con cinco ficheros de
+  test más `CourseOpinionsTestSupport.kt` (87 tests nuevos en `app`) y `newOpinions` en `sharedLogic` (7 tests).
+  `./gradlew :app:testDebugUnitTest` (731 tests) y `./gradlew :sharedLogic:testAndroidHostTest` (1749) en verde;
+  `:app:compileDebugKotlin` y la compilación de los tests de `app` sin avisos nuevos. Tras la revisión se añadieron
+  los cuatro tests que faltaban (más tres de apoyo) y las dos sugerencias del revisor (ver las dos últimas viñetas de
+  «Filas repetidas» y «401»). Decisiones que no se ven en el código (aprobadas el 2026-12-12):
+  - **Un solo `listJob`** para la página 0 y «cargar más». Empezar la página 0 cancela el anterior;
+    `onLoadMore` no hace nada mientras esté activo, también durante un refresh. `mineJob` aparte.
+  - **Permisos con `map`, no `combine`:** la sesión (`current()` al empezar) y `authorId` no cambian mientras dura el
+    Flow, así que `combine` no añadiría nada. Con `distinctUntilChanged`; mine se pide solo al pasar `canReview`
+    de `false` a `true`.
+  - **`Ready.page`** guarda el último `OpinionPage.page` recibido; la página siguiente sale de ahí.
+  - **Si un refresh falla se conserva el contenido viejo** (también con `NotFound`): son datos algo antiguos pero
+    válidos. Un refresh desde `Problem` o `Loading` sí pasa por `Loading`.
+  - **`mine` se queda `Loaded` durante un refresh;** solo pasa a `Loading` si no había nada cargado. `Failed` no
+    tiene reintento propio: `refresh()` lo vuelve a pedir y el paso 8 decide qué muestra la tarjeta.
+  - **Filas repetidas por autor:** al añadir una página se quitan las que ya estaban (se queda la primera fila) y
+    `total` no se corrige (es el del servidor). **El paso 8 usará `authorId` como clave de la `LazyColumn`.**
+    La regla vive en `sharedLogic` (`newOpinions(shown, incoming)`, `course/opinion/NewOpinions.kt`, Kotlin puro y
+    reutilizable en iOS); `appending` solo la llama. Hecho a petición de los estudiantes tras la revisión.
+  - Al añadir una página, `summary`, `average` y `bars` son los de la página 0 (la cabecera no cambia al hacer
+    scroll); `total`, `hasMore` y `page` son los de la página nueva. La antigüedad de cada fila se calcula con el
+    reloj en el momento en que llega su página.
+  - **401:** una sola `clearIfCurrent` aunque fallen las dos lecturas (`combineMine` da un único `SessionExpired`) y
+    `mine = NotApplicable`; `eligibility` no cambia (`GradusNavHost` lleva a Login). No borra una sesión nueva.
+    Tras un 401 el ViewModel olvida la sesión (`session = null`): un `refresh()` antes de llegar a Login ya no vuelve
+    a pedir `myRating`/`myOpinion` con el token caducado (hay test). Queda para el paso 9 decidir qué hace la hoja
+    con `PartiallyPublished` si la sesión caduca.
+  - Reloj sin valor por defecto en el constructor; `Clock.System` solo en `factory`. Estado y desenlaces sin
+    `catch` de `Exception`.
+  - Tests: `MainDispatcherRule` (`StandardTestDispatcher`), `PendingOpinionsGateway` (respuestas con
+    `CompletableDeferred`), `GatedRatingGateway` (`myRating` retenido), `FakeEnrollmentStore` (Flow que mueve el
+    test) y `CountingSessionStore`. Patrones: State (`sealed interface`), Factory Method, puertos inyectados y
+    funciones puras para las traducciones.
 
 ## Pendiente
 
@@ -379,53 +446,56 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado:** pasos 1 a 6 revisados y aprobados el 2026-12-12. `./gradlew :sharedLogic:testAndroidHostTest`
-  y `./gradlew :app:testDebugUnitTest` en verde (`OpinionTextsTest`, 19 tests). El paso 6 dejó en
-  `app/ui/components/` los componentes de solo lectura (`StarRow`, `RatingHistogram`, `RatingSummaryHeader`,
-  `OpinionItem`, `InitialsAvatar`) y `OpinionTexts`. **Su revisión visual está pendiente** (ver «Progreso ·
-  Paso 6»): las previews se capturan antes o durante la revisión del paso 8.
-- **Toca:** paso 7, `CourseOpinionsViewModel` y su estado en `app/ui/screens/detail/`, junto a
-  `CourseDetailViewModel`. Sonnet · esfuerzo alto. Sin interfaz nueva: solo el ViewModel, el estado y los
-  tests de JVM con `FakeCourseOpinionGateway`. Para el reloj de pruebas, seguir `SearchViewModelTest`
-  (`StandardTestDispatcher` con `setMain`/`resetMain`).
-- **Disponible para el ViewModel:**
-  - `CourseOpinionGateway`: `opinions(courseId, sort, page)` → `OpinionsOutcome` (`Found(CourseOpinions(summary,
-    page))` · `NotFound` · `Unreachable` · …); `myRating`/`myOpinion(session, courseId)`; las escrituras las
-    ejecuta `SubmitCourseReview(gateway)` → `ReviewSubmission` (`Published` · `PartiallyPublished` · `Failed`).
-  - `OpinionPage`: `items`, `page`, `size`, `total` y `hasMore`; `OpinionPage.DEFAULT_SIZE` = 20 (D6).
-  - `ReviewEligibility.of(sessionUserId, enrolled, authorId)` con `canReview` (D1);
-    `EnrollmentStore.enrolled(courseId)`: `Flow<Boolean>` que emite el valor actual y cada cambio. **Sin sesión
-    emite `false` y termina.**
-  - Para el estado que pintarán los componentes: `VisibleAverage.of`, `RatingBars.fractions`, `RelativeAge.between`
-    y `ReviewDraft` (pasos 7 y 9).
-  - Falsa: lambdas por llamada, registro de peticiones (`OpinionsRequest`, público) y escrituras registradas
-    también cuando fallan.
+- **Estado:** pasos 1 a 7 revisados y aprobados el 2026-12-12. `./gradlew :app:testDebugUnitTest` (731 tests) y
+  `./gradlew :sharedLogic:testAndroidHostTest` (1749) en verde. El paso 7 dejó en `app/ui/screens/detail/opinions/`
+  `CourseOpinionsViewModel` (con `factory(...)`), `CourseOpinionsState` y `CourseOpinionsMapping`, y en `sharedLogic`
+  `newOpinions` (`course/opinion/NewOpinions.kt`). Las decisiones están en «Progreso · Paso 7».
+- **Toca:** paso 8, pestañas, contenido de la pestaña y cableado. Sonnet · esfuerzo medio. Capturas:
+  `assets/mockups/Opiniones-inscrito.png` (pestaña «Opiniones») y `assets/mockups/course-already-inscripted.png`
+  (pestaña «Sobre el curso», que es la ficha actual).
+  - Pestañas «Sobre el curso» / «Opiniones (N)» en la ficha; la pestaña solo existe con la ficha en `Ready`.
+  - Contenido de la pestaña a partir de `CourseOpinionsState`: cabecera con `RatingSummaryHeader` y
+    `RatingHistogram`, desplegable de orden (D6, `onSortChange`), tarjeta «¿Qué te está pareciendo el curso?» o
+    «Tu valoración» (D5) según `eligibility` y `mine`, lista con `OpinionItem` y «cargar más» al llegar al final
+    (`onLoadMore`, con su indicador y su fallo), y los estados de D7 (`Loading`, `Problem` con «Reintentar»,
+    `NotFound` sin reintento, sin valoraciones, sin opiniones con texto).
+  - Cableado: `CourseOpinionGateways.http(BASE_URL)` en `AppContainer` (todavía no existe) y el ViewModel creado
+    con `CourseOpinionsViewModel.factory(courseId, authorId, gateway, AppContainer.enrollmentStore,
+    AppContainer.sessionStore)` junto a `CourseDetailDestination`. El reloj se deja por defecto (`Clock.System`).
+  - La hoja «Valora el curso» es del paso 9: en el paso 8 tocar la tarjeta o una estrella solo avisa con una
+    lambda (`onReview(stars)` o similar), sin abrir nada.
+  - Textos nuevos en `values/strings.xml` y `values-en/strings.xml` con `UiText`/`stringResource`/
+    `pluralStringResource` (AGENTS.md §6); previews claro y oscuro de cada estado.
+- **Revisión visual del paso 6 pendiente:** las previews de los componentes (`StarRowPreview`,
+  `RatingHistogramPreview`, `RatingSummaryHeaderPreview`, `RatingSummaryWithHistogramPreview`,
+  `OpinionItemCasesPreview`, `OpinionItemShortAgesPreview`, `OpinionItemLongAgesPreview`, `InitialsAvatarPreview` y
+  `ProfileRowPreview`) se revisan junto con las del paso 8; lo que salga se corrige en el paso 8.
 - **Riesgos:**
-  - **Peticiones duplicadas al paginar:** «llegar al final» se dispara varias veces seguidas. Con una página en
-    vuelo no se pide otra, y con `hasMore == false` no se pide nada. El test cuenta las peticiones en el registro
-    de la falsa.
-  - **Cambio de orden con una página en vuelo:** el cambio cancela la carga anterior (o descarta su respuesta) y
-    vuelve a la página 0. Una respuesta tardía del orden viejo no debe mezclarse con la lista nueva. Probarlo con
-    `StandardTestDispatcher`, haciendo que la respuesta vieja llegue después de la nueva.
-  - **Permisos con el Flow de `EnrollmentStore`:** escucharlo en `viewModelScope` y recalcular
-    `ReviewEligibility` con cada emisión (inscribirse o darse de baja desde la misma pantalla). Que el Flow
-    termine sin sesión no es un error. `myRating`/`myOpinion` solo se piden si hay sesión. Si `canReview` pasa de
-    `false` a `true`, hay que pedirlas sin duplicarlas.
-  - **Cancelación:** no atrapar `Exception` ni `Throwable` (se tragaría la `CancellationException`), igual que en
-    el paso 3.
-  - **Hora:** `RelativeAge` necesita un «ahora». Inyectar un reloj (`Clock`), no llamar a `Clock.System`
-    dentro, para que los tests sean deterministas. Proponer si la antigüedad se calcula en el estado o al pintar.
-  - **Contadores (D4):** el número de la pestaña usa el `total` de la página; la cabecera usa el `count` del
-    resumen. No confundirlos.
-  - **Refresco tras publicar:** con `Published` o `PartiallyPublished` se recargan el resumen, la página 0 (con
-    el orden actual) y mi valoración. `PartiallyPublished` también refresca, porque la nota sí se guardó.
-- **Qué mirar en la revisión del paso 7:** un test por comportamiento (carga inicial con éxito, sin red y
-  `NotFound`; reintento; cambio de orden que vuelve a la página 0 y descarta la respuesta tardía; ninguna
-  petición duplicada al paginar ni más allá de `hasMore`; permisos para sin sesión, autor, no inscrito e
-  inscrito; cambio de permisos al emitir el Flow; mi valoración; refresco tras publicar y tras publicación
-  parcial). Además: estado inmutable, sin `catch (e: Exception)`, reloj inyectado, factoría del ViewModel
-  como la de `CourseDetailViewModel`, ficheros pequeños (estado y ViewModel separados) y ningún cálculo de
-  dominio que debería estar en `sharedLogic`.
+  - **Contadores (D4):** la pestaña «Opiniones (N)» usa `Ready.total`; «N valoraciones» bajo la media usa
+    `summary.count`. Con la pestaña en `Loading` o `Problem` no hay `total`: decidir qué muestra («Opiniones» sin
+    número) en la propuesta.
+  - **Clave de la lista:** `opinion.authorId` como `key` de la `LazyColumn` (las filas repetidas ya se quitan en
+    `newOpinions`). «Cargar más» se dispara desde el final de la lista y puede llegar varias veces: el ViewModel ya
+    lo filtra, la interfaz no necesita guardas propias.
+  - **Pestaña dentro de la ficha:** la ficha ya tiene su propio scroll; una `LazyColumn` dentro de un contenedor con
+    scroll vertical rompe en ejecución. Proponer la estructura (una sola lista con secciones, o pestañas que
+    cambian el contenido de la misma `LazyColumn`) antes de implementarla.
+  - **Ciclo de vida del ViewModel:** se crea al tener la ficha en `Ready` (necesita `authorId`); con una `key`
+    estable por `courseId` para que cambiar de pestaña no lo recree ni repita la carga.
+  - **`refresh()` tras un 401:** el ViewModel olvida la sesión y no vuelve a pedir `mine`; `eligibility` sigue en
+    `CAN_REVIEW` y `mine` en `NotApplicable`. La tarjeta debe tolerar esa combinación (sin tarjeta o tarjeta sin
+    datos) mientras `GradusNavHost` lleva a Login.
+  - **`MyReview.Failed`:** no tiene reintento propio; el paso 8 decide qué muestra la tarjeta (por ejemplo, la
+    tarjeta de valorar vacía) sin inventar un reintento en el ViewModel.
+  - No cambiar el tema ni Gradle; el cableado en `AppContainer` sí es de este paso.
+- **Qué mirar en la revisión del paso 8:** comparación con las dos capturas; previews claro/oscuro de cada estado
+  (con valoraciones, sin valoraciones, sin opiniones con texto, cargando, sin red, curso inexistente, «cargar más»
+  en vuelo y fallido, tarjeta de valorar, «Tu valoración», autor y no inscrito sin tarjeta) y de los componentes del
+  paso 6; D4 en la pestaña y en la cabecera; *state hoisting* (las pantallas avisan con lambdas, sin navegar ni
+  abrir la hoja); `modifier` en cada composable; colores y tipografía desde el tema; textos en `strings.xml` (es y
+  en) con plurales; `contentDescription` y zonas táctiles de 48 dp; cableado en `AppContainer` sin `Clock.System`
+  fuera de la factoría; prueba en el emulador (inscrito, no inscrito, autor, sin sesión, cambio de orden y scroll
+  hasta el final).
 - **Acuerdos de proceso:** cada implementador propone primero (ficheros, forma, tests) y espera el OK; la
   casilla la marca el revisor; los commits los hacen los estudiantes; no se añaden dependencias sin preguntar;
   la base de desarrollo no se toca sin permiso. En los tests de `app` se aceptan comas en los nombres (en
