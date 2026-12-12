@@ -86,22 +86,61 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     emoji cuenta uno; 500 vale y 501 no; U+0000 rechazado; recorte que no parte un emoji en el límite;
     nombres de la API de `OpinionSort`; `distribution` con claves ausentes; `hasMore` en última página,
     página intermedia y página más allá del final.
-- [ ] **2. Lógica de pintado y permisos** (`sharedLogic`). Sonnet · esfuerzo medio.
+- [x] **2. Lógica de pintado y permisos** (`sharedLogic`). Sonnet · esfuerzo medio.
   - Relleno de 5 estrellas (llena, media, vacía) para una nota o media (la media se redondea al 0,5 más
     cercano para pintar); media a un decimal para el número grande (4,333 → 4,3; `null` → sin número).
   - Fracción de cada barra del histograma (0 si `count` es 0).
   - Antigüedad relativa entre dos `Instant`: hoy, días, semanas, meses, años (tipo suma con el número).
   - Etiqueta de la nota entera (1–5 → enum para Muy malo…Excelente).
   - `ReviewEligibility` (D1): sin sesión, no inscrito, autor → no puede; inscrito y no autor → puede.
-  - Tests mínimos: cada caso anterior, incluidos límites (0,25 → media o vacía según la regla, 6 días vs
+  - Tests mínimos: cada caso anterior, incluidos límites (una **media** de 0,25 → 3 décimas → media estrella, 6 días vs
     1 semana, fechas futuras por reloj desajustado → «hoy»).
-- [ ] **3. Puerto y lecturas** (`course/opinion/` + `course/opinion/http/`). Sonnet · esfuerzo alto.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Media visible:** décimas enteras (`tenths: Int`), redondeo «mitad hacia arriba» con una tolerancia
+      pequeña contra la precisión de `Double` (4,35 → 44; 4,25 → 43; 4,95 → 50; 4,333 → 43). `sharedLogic`
+      no formatea: la `app` escribe «4,3» o «4.3» según el idioma.
+    - **Estrellas de la media:** se calculan **desde la media visible**, al 0,5 más cercano, para que número y
+      estrellas cuadren: medias estrellas = `(tenths + 2) / 5` en enteros (4,2 → 4; 4,3 → 4,5; 4,7 → 4,5;
+      4,8 → 5). Con décimas no hay empates. Una `StarRating` se pinta directamente desde `halves`.
+    - **Relleno:** lista de 5 `StarFill` (`FULL`, `HALF`, `EMPTY`) a partir de medias estrellas 0..10.
+    - **Barras:** fracción = votos de la barra / suma de las cinco barras (no `count`, que puede ir un
+      instante desfasado); suma 0 → todas 0. Siempre entre 0 y 1, de la 5 a la 1.
+    - **Antigüedad** (por tiempo transcurrido, en bloques de 24 h; sin zona horaria): < 1 día o en el futuro →
+      `Today`; 1–6 días → `Days(n)`; 7–29 → `Weeks(días / 7)`; 30–364 → `Months(días / 30)` (de 1 a 12);
+      ≥ 365 → `Years(días / 365)`.
+    - **Etiqueta:** `RatingLabel` `VERY_BAD`, `BAD`, `OKAY`, `GOOD`, `EXCELLENT`, desde una `StarRating`
+      redondeando las medias hacia arriba (D2).
+    - **`ReviewEligibility`:** recibe el id del usuario de la sesión (o `null`), `enrolled` y el id del autor
+      (o `null` si el curso no trae `publication`). Resultado en este orden: `NoSession` → `OwnCourse` (aunque
+      esté inscrito) → `NotEnrolled` → `CanReview`. Autor desconocido = no es el autor.
+- [x] **3. Puerto y lecturas** (`course/opinion/` + `course/opinion/http/`). Sonnet · esfuerzo alto.
   - `CourseOpinionGateway` con desenlaces sellados (sin excepciones, como `CourseGateway`).
   - Lecturas: `opinions(courseId, sort, page, size)` → resumen + página; `myRating(courseId)`;
     `myOpinion(courseId)` (con los tres campos a `null` = sin opinión).
   - DTOs, conversores, `HttpCourseOpinionGateway`, `FakeCourseOpinionGateway`, factoría `CourseOpinionGateways`.
   - Tests con MockEngine: ruta y parámetros, cabecera `Authorization` en las de sesión, `average` `null`,
     `stars` `null`, 404, 401, sin red, cuerpo ilegible.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Firmas** (patrón de `CoursePublicationGateway`): `opinions(courseId, sort = RECENT, page = 0)` sin
+      sesión; `myRating(session: Session, courseId)` y `myOpinion(session: Session, courseId)` con
+      `bearerAuth(session.token)`. `size` no es parámetro: siempre `OpinionPage.DEFAULT_SIZE` (20), una sola
+      fuente. El id va con `encodeSlash = true`.
+    - **Desenlaces:** `OpinionsOutcome` = `Found(CourseOpinions(summary, page))` · `NotFound` · `Unreachable` ·
+      `ServerFailure` (un 400 también: la app solo manda parámetros válidos). `MyRatingOutcome` =
+      `Found(StarRating?)` · `NotFound` · `SessionExpired` · `Unreachable` · `ServerFailure`.
+      `MyOpinionOutcome` = `Found(OwnOpinion?)` · los mismos cuatro. `OwnOpinion(text: OpinionText,
+      createdAt, updatedAt)` es un tipo nuevo. Todo con `callServer`, sin excepciones.
+    - **Lector tolerante por elemento:** en el listado, un elemento cuyo `comment` no pasa `OpinionText.parse`
+      (el servidor acepta textos solo de NBSP), cuyo `stars` no es una `StarRating`, cuyas fechas no se
+      leen o que no se puede leer en absoluto (falta `author`, tipo equivocado) se **descarta** sin tumbar la
+      página; `total` sigue siendo el del servidor. Si falla la envoltura (`rating`, `page`, `size`, `total`, JSON
+      ilegible, o el `IllegalArgumentException` de `RatingSummary`/`OpinionPage`) → `ServerFailure`.
+    - **`ratings/me`:** `{"stars": null}` → `Found(null)`; una nota fuera de escala → `ServerFailure`.
+    - **`opinions/me`:** los tres campos a `null` → `Found(null)`; un `comment` que no pasa `parse` → también
+      `Found(null)` (se trata como ausente); campos a medias (texto sin fechas o al revés) o fechas
+      ilegibles → `ServerFailure`.
+    - **Falsa:** `FakeCourseOpinionGateway` con respuestas configurables por lambda y registro de peticiones,
+      como `FakeCourseGateway`. **Factoría:** `CourseOpinionGateways.http(baseUrl)`.
 - [ ] **4. Escrituras y códigos de error** (`sharedLogic`). Sonnet · esfuerzo alto.
   - `rate(courseId, StarRating)`, `saveOpinion(courseId, OpinionText)`, `deleteOpinion(courseId)`.
   - `ApiErrorCode`: `INVALID_RATING`, `CANNOT_RATE_OWN_COURSE`, `INVALID_OPINION`, `CANNOT_OPINE_OWN_COURSE`,
@@ -147,6 +186,42 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   - `RatingSummary` y `OpinionPage` lanzan `IllegalArgumentException` con datos imposibles (negativos,
     `size` fuera de 1..100): el conversor del paso 3 lo traducirá a «respuesta ilegible».
   - Los valores por defecto de las peticiones (`page` 0, `size` 20) se deciden en el paso 3.
+- **Paso 2 — revisado (2026-12-12).** Seis ficheros nuevos en `course/opinion/` (`VisibleAverage`,
+  `StarFill`, `RatingBars`, `RelativeAge`, `RatingLabel`, `ReviewEligibility`) y sus seis tests (95 tests;
+  `./gradlew :sharedLogic:testAndroidHostTest` en verde). Decisiones que no se ven en el código:
+  - `VisibleAverage` tiene `halves` (derivada de `tenths`, `(tenths + 2) / 5`) y `starFill`; las estrellas
+    de la media salen del número visible. Tolerancia `1e-9` sobre las décimas.
+  - `StarFill.row` tiene dos sobrecargas (`Int` en medias estrellas y `StarRating`) y limita a 0..10.
+  - `RatingBars.fractions` devuelve `List<Float>` de la barra 5 a la 1; usa `getValue` porque
+    `RatingSummary` garantiza las claves 1–5.
+  - `RelativeAge.between` usa `inWholeDays` (trunca): 23 h 59 min → `Today`; el futuro también.
+  - `ReviewEligibility` lleva `canReview`; `NO_SESSION` gana a `OWN_COURSE`, y este a `NOT_ENROLLED`.
+  - Los tests del histograma están en `RatingBarsTest`, como en la propuesta aprobada.
+  - `StarFill.STARS` (5) es público y lo reutiliza `RatingBars`; `RatingSummary` guarda su propio conjunto de
+    claves 1–5 privado.
+- **Paso 3 — revisado (2026-12-12).** Puerto, adaptador, falsa y factoría en `course/opinion/` y
+  `course/opinion/http/`; `./gradlew :sharedLogic:testAndroidHostTest` en verde (1567 tests, 124 nuevos).
+  Decisiones que no se ven en el código:
+  - Cada `decodeX` devuelve directamente su desenlace (`Found` o `ServerFailure`), no un nullable: así
+    `Found(null)` y «ilegible» no se confunden. Solo se atrapa `IllegalArgumentException` (la heredan
+    `SerializationException` e `Instant.parse`); atrapar `Exception` se tragaría la cancelación.
+  - Elemento descartado del listado: `comment` que no pasa `parse` (NBSP, largo, U+0000), `stars` fuera de
+    escala, fecha ilegible, y también `author` ausente o de tipo equivocado, `stars` de tipo equivocado o
+    un elemento que no es objeto. `total` es el del servidor aunque se descarte alguno: `hasMore` no cambia.
+  - Los DTO no tienen valores por defecto en los campos que el servidor escribe como `null` (`average`,
+    `stars`, `comment`, fechas): si faltan, la respuesta no es la del contrato → `ServerFailure`
+    (`{}` en `ratings/me` u `opinions/me` también).
+  - `opinions/me`: primero la forma, después el texto. Tres `null` → `Found(null)`; solo una parte presente →
+    `ServerFailure`; con los tres, fecha ilegible → `ServerFailure` y texto que no pasa `parse` → `Found(null)`.
+    Un NBSP sin fechas es `ServerFailure` (el test lo documenta).
+  - `opinions` (ruta pública) con 401 → `ServerFailure`, no `SessionExpired`. `size` sale de
+    `OpinionPage.DEFAULT_SIZE` (no hay constante nueva); `sort`, `page` y `size` se mandan siempre.
+  - `FakeCourseOpinionGateway`: las lambdas de `myRating` y `myOpinion` reciben solo `courseId`, y el registro
+    guarda solo `courseId` (la sesión lleva el token). `OpinionsRequest` es público para los tests de la app.
+    Con `page` negativa la falsa devuelve `ServerFailure` (lo que haría el adaptador ante un 400) en vez de
+    lanzar el `require` de `OpinionPage`: el puerto no lanza excepciones.
+  - Los tests de la petición reutilizan `testSession` y `TEST_TOKEN` de `course/progress/http/` y `json` de
+    `account/http/`.
 
 ## Pendiente
 
@@ -155,22 +230,37 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado:** paso 1 revisado y aprobado el 2026-12-12 (73 tests en `course.opinion`, módulo en verde). Pasos
-  2 a 10 sin empezar.
-- **Toca:** paso 2 (lógica de pintado y permisos en `sharedLogic`). Se apoya en `StarRating.halves` (1..10) y
-  `RatingSummary`; `kotlin.time.Instant` ya se usa sin `@OptIn`.
+- **Estado:** pasos 1, 2 y 3 revisados y aprobados el 2026-12-12 (`./gradlew :sharedLogic:testAndroidHostTest`
+  en verde, 1567 tests). Pasos 4 a 10 sin empezar. Disponible en `sharedLogic`: el puerto
+  `CourseOpinionGateway` con sus tres lecturas (`opinions`, `myRating`, `myOpinion`) y sus desenlaces
+  sellados, el adaptador `internal` `HttpCourseOpinionGateway`, `FakeCourseOpinionGateway` (lambdas y
+  registro) y la factoría `CourseOpinionGateways.http(baseUrl)`; los conversores están en
+  `course/opinion/http/CourseOpinionDtoMappers.kt`.
+- **Toca:** paso 4, escrituras y códigos de error. `rate`, `saveOpinion` y `deleteOpinion` se añaden al mismo
+  puerto, adaptador y falsa (con sesión y `bearerAuth`, como `myRating`); los cuatro códigos nuevos van en
+  `sharedLogic/.../account/ApiErrorCode.kt`. Contrato: «Valoraciones» y «Opiniones» de
+  `backend/docs/api-cursos.md` (los `PUT` y el `DELETE`).
 - **Riesgos:**
-  - En `commonMain` no hay `String.format`, `Locale` ni `java.*`: la media a un decimal («4,3») debe
-    calcularse con aritmética propia, y el separador decimal lo pondrá la capa de `app`.
-  - Redondeos en los empates: 4,25 → ¿4,5 o 4,0? y 4,95 → ¿5,0? Decidir la regla, escribirla y probarla; evitar
-    que `Double` falle por precisión (4,35 se guarda como 4,3499…).
-  - Antigüedad: los límites (6 días vs 1 semana, 29/30 días vs 1 mes, 364/365 días vs 1 año) y las fechas
-    futuras («hoy») necesitan test cada uno; el tipo suma lleva el número para los plurales.
-  - Nombres de test sin comas en `sharedLogic` (iOS).
-- **Qué mirar en la revisión del paso 2:** que cada regla de redondeo y cada límite de fecha tenga su propio
-  test (también los empates); que ninguna cadena visible quede en `sharedLogic` (devuelve enums y tipos suma,
-  no texto); que `ReviewEligibility` cubra sin sesión, no inscrito, autor e inscrito no autor, y el caso de
-  autor que además esté inscrito; sin dependencias nuevas ni cambios en Gradle.
+  - **Orden de `ErrorCode.java`** (`backend/src/main/java/.../domain/validation/ErrorCode.java`): los cuatro
+    códigos (`INVALID_RATING`, `CANNOT_RATE_OWN_COURSE`, `INVALID_OPINION`, `CANNOT_OPINE_OWN_COURSE`) van
+    en `ApiErrorCode` en el mismo orden y con el mismo nombre; compruébalo contra el fichero, no contra el
+    documento. Mira cómo `ApiErrorCode` trata un código desconocido para no romper los que ya hay.
+  - **`DELETE opinions/me` responde 204 sin cuerpo**, haya opinión o no: no se lee el cuerpo y un 200 o un
+    204 son el mismo éxito. El 404 es solo para un curso que no existe.
+  - **Cuerpo JSON enviado:** `{"stars": 4.5}` y `{"comment": "..."}`, con `Content-Type: application/json` y
+    sin campos de más (el servidor responde 400 `MALFORMED_BODY` a un campo desconocido). La nota se manda
+    como número desde `StarRating`; el texto, ya recortado por `OpinionText`.
+  - Respuestas: el `PUT ratings/me` devuelve la nota y la valoración nueva (`average`, `count`, **sin**
+    `distribution`); el `PUT opinions/me`, la misma forma que `GET opinions/me`. Reutilizar los conversores
+    del paso 3 donde encajen y decidir qué se hace si la respuesta de un `PUT` correcto no se lee.
+  - 401 → `SessionExpired`, 403 (autor) → desenlace propio, 400 con campo → error de campo; sin
+    excepciones (todo por `callServer`, solo `IllegalArgumentException` en los conversores).
+  - No añadir dependencias; nombres de test sin comas (iOS); sin `java.*` ni `android.*` en `commonMain`.
+- **Qué mirar en la revisión del paso 4:** método, ruta, `Authorization` y cuerpo JSON exacto de cada
+  escritura, con test; 200 y 204 (sin leer cuerpo) en `deleteOpinion`; cada fila de error (400 con su campo,
+  403, 404, 401, sin red, 5xx, cuerpo ilegible) con su test; los cuatro códigos en el orden de `ErrorCode.java`
+  y un test que lo fije; que la falsa registre las escrituras sin guardar la sesión; sin cambios en Gradle.
 - **Acuerdos de proceso:** cada implementador propone primero (ficheros, forma, tests) y espera el OK; la
   casilla la marca el revisor; los commits los hacen los estudiantes; no se añaden dependencias sin preguntar;
-  la base de desarrollo no se toca sin permiso.
+  la base de desarrollo no se toca sin permiso. El cambio de `AGENTS.md` (textos en `strings.xml`) no es de
+  este trabajo: dejarlo fuera de los commits de los pasos.
