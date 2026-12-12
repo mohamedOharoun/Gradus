@@ -1,0 +1,16 @@
+<!-- Media estrella de puntas rectas, dibujada a mano con las proporciones de la «star_half» de Material
+     Symbols (no es el trazado oficial). Valoraciones: medias de 0,5 en 0,5. Es ic_star_outline más la mitad
+     izquierda del interior rellena (el tercer subtrazado, que `evenOdd` vuelve a llenar). `autoMirrored`:
+     en idiomas de derecha a izquierda la mitad rellena pasa al otro lado. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:autoMirrored="true"
+>
+  <path
+      android:fillColor="@android:color/white"
+      android:fillType="evenOdd"
+      android:pathData="M233,840L298,559L80,370L368,345L480,80L592,345L880,370L662,559L727,840L480,691L233,840ZM280,781L333,553L156,400L389,380L480,165L571,380L804,400L627,553L680,781L480,660L280,781ZM480,165L389,380L156,400L333,553L280,781L480,660L480,165Z"/>
+</vector>

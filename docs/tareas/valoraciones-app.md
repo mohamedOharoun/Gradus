@@ -200,10 +200,39 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
       otro código o la lista vacía → `ServerFailure` (fallo de la app, no del usuario; como `ProfileApplyingOutcome`).
     - **Reintento tras un fallo parcial:** `ReviewDraft.withSavedRating()` toma la nota elegida como inicial, para
       que el siguiente `plan()` solo traiga la opinión y el texto no se pierda.
-- [ ] **6. Componentes** (`app/ui/components/`). Sonnet · esfuerzo medio. 📎 `Opiniones-inscrito.png`.
+- [x] **6. Componentes** (`app/ui/components/`). Sonnet · esfuerzo medio. 📎 `Opiniones-inscrito.png`.
   - Fila de estrellas de solo lectura (medias), histograma 5→1, cabecera del resumen, elemento de opinión
     (iniciales, nombre, estrellas, «hace…», texto).
   - Previews claro y oscuro; `contentDescription` de las estrellas («4,5 de 5 estrellas»).
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Ficheros** en `ui/components/`: `StarRow.kt` (recibe `List<StarFill>`, tamaño de estrella y la
+      descripción ya resuelta), `RatingHistogram.kt` (recibe las cinco fracciones y los cinco recuentos, de la
+      5 a la 1), `RatingSummaryHeader.kt` (recibe `VisibleAverage?` y `count`), `OpinionItem.kt` (recibe
+      `CourseOpinion` y el `RelativeAge` ya calculado), `InitialsAvatar.kt` y `OpinionTexts.kt` (funciones
+      puras que devuelven `UiText`, como `CourseDetailTexts.kt`, con su test de JVM en `app/src/test/`).
+      Ningún componente calcula redondeos, fechas ni fracciones: los reciben.
+    - **Iconos:** no hay librería de iconos; se añaden tres vectores en `res/drawable/` (`ic_star`,
+      `ic_star_half`, `ic_star_outline`, trazados de Material Symbols), como los `ic_*.xml` existentes. No es
+      una dependencia.
+    - **Colores:** estrella llena y media y barra rellena → `colorScheme.tertiary`; estrella vacía →
+      `colorScheme.outline`; fondo de la barra → `colorScheme.outlineVariant` (decidido por los estudiantes el
+      2026-12-12: en oscuro `surfaceVariant` es igual que `surface`); avatar → `secondaryContainer` /
+      `onSecondaryContainer` para todos los autores (el mockup varía el color por persona; no se replica).
+    - **Media con el separador del idioma:** cadena con formato (`%1$.1f`) y `stringResource`, que formatea con el
+      idioma de la configuración; nunca `Locale` fijo ni `String.format` sin idioma. El número es `tenths / 10.0`.
+    - **Textos** (en `values/` y `values-en/`): «N valoraciones» (plural), «Sin valoraciones todavía», «hoy» y
+      «hace N días/semanas/meses/años» (plurales), «%1$.1f de 5 estrellas», «%1$d de 5 estrellas» (descripción
+      hablada de las notas enteras: «5 de 5 estrellas», no «cinco coma cero») y la descripción de cada barra.
+    - **Sin valoraciones** (`VisibleAverage` `null`): sin número grande, cinco estrellas vacías y «Sin
+      valoraciones todavía»; el histograma con las barras a 0.
+    - **Opinión sin nota** (`stars` `null`): sin fila de estrellas, solo «hace…».
+    - **Accesibilidad:** la fila de estrellas es un solo elemento con su descripción; cada barra se lee como una
+      frase (estrellas y votos); el avatar no se lee (`clearAndSetSemantics`); el elemento de opinión agrupa
+      sus partes (`mergeDescendants`). Son de solo lectura: sin zonas táctiles.
+    - **Avatar:** `InitialsAvatar(initials, size, modifier, containerColor, contentColor, textStyle)` sale del
+      `Avatar` privado de `ProfileRow.kt`, que pasa a usarlo con los valores por defecto (los suyos), sin
+      cambio visible. Extracción autorizada por los estudiantes (2026-12-12).
+    - Separadores y lista no son de este paso (paso 8).
 - [ ] **7. ViewModel de la pestaña** (`app`). Sonnet · esfuerzo alto.
   - `CourseOpinionsViewModel` y su estado: carga inicial, cambio de orden (vuelve a la página 0), páginas
     sin duplicar peticiones, mi valoración y permisos (D1), reintento, refresco tras publicar.
@@ -303,6 +332,45 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   - Volver a elegir a mano la entera superior de la nota inicial (4 con 3,5) no es un cambio: no se publica.
   - La traducción de desenlaces va en su propio fichero (`ReviewFailureMapping.kt`, funciones `internal`), no al
     lado de `ReviewFailure` como se propuso, para que cada fichero haga una sola cosa.
+- **Paso 6 — revisado (2026-12-12), con la revisión visual pendiente.** Componentes de solo lectura en `app/ui/components/`:
+  `StarRow`, `RatingHistogram`, `RatingSummaryHeader`, `OpinionItem`, `InitialsAvatar` (extraído de
+  `ProfileRow`, que lo usa) y `OpinionTexts` (funciones puras que devuelven `UiText`, con
+  `OpinionTextsTest`, 19 tests); tres vectores (`ic_star`, `ic_star_half`, `ic_star_outline`) y los textos en
+  `values/` y `values-en/`. `:app:compileDebugKotlin` sin avisos nuevos; `:app:testDebugUnitTest` y
+  `:sharedLogic:testAndroidHostTest` en verde. Decisiones que no se ven en el código:
+  - `InitialsAvatar` admite `containerColor`, `contentColor` y `textStyle` (por defecto, los de `ProfileRow`,
+    cuya preview no cambia); `StarRow.description` admite `null` (decorativa). Aprobado.
+  - La cabecera no lleva el histograma: el paso 8 los junta en una fila (hay una preview privada que lo muestra).
+  - Vectores dibujados a mano, de puntas rectas, **no** los trazados oficiales de Material Symbols Rounded.
+    La estrella interior es la exterior escalada al 81 % (con un anillo mayor, la media estrella se lee mal).
+    `ic_star_half` lleva `autoMirrored`.
+  - El número grande de la cabecera usa `titleLarge.copy(fontSize = 48.sp)`: el tema no tiene un estilo sans
+    de ese tamaño (`display*` y `headline*` son serif).
+  - Decisiones de los estudiantes (2026-12-12), tras la revisión:
+    - D-a. Fondo de la barra del histograma: `outlineVariant` (en oscuro `surfaceVariant` es igual que
+      `surface` y la barra vacía desaparece).
+    - D-b. Estrella vacía: se queda con `outline`. Desviación aceptada: contraste ≈ 1,6:1 en claro (igual que
+      el mockup) y ≈ 2,8:1 en oscuro; la media en número y la descripción hablada ya dan la nota.
+    - D-c. Vectores de puntas rectas dibujados a mano: aceptados tal como están.
+    - D-d. Número grande de la cabecera con `titleLarge.copy(fontSize = 48.sp, lineHeight = 52.sp)`: aceptado
+      (un solo uso; el tema no se toca).
+  - Ajustes de medidas frente al mockup: barra del histograma de 6 dp, números del histograma con
+    `bodyMedium` y filas sin espacio extra, estrellas de la cabecera de 16 dp y avatar de 36 dp.
+  - Descripción hablada de las notas enteras: «5 de 5 estrellas» (cadena `%1$d`) en vez de «5,0»; con media
+    estrella sigue «4,5 de 5 estrellas». Se elige en `OpinionTexts.kt` con `tenths`/`halves`, sin redondear.
+    El número grande visible sigue con un decimal («5,0»).
+  - Los tests de `OpinionTextsTest` resuelven con `Locale.US`: fijan que se pasa un `Double` con un decimal,
+    no la coma; la coma la pone Android y se comprueba en el emulador en el paso 8.
+  - **Pendiente del paso 8:** comprobar con TalkBack que en `OpinionItem` y en `RatingSummaryHeader` se oyen
+    tanto la descripción de las estrellas como los textos agrupados (nombre, «hace…», texto y «N valoraciones»).
+  - Patrones usados (AGENTS.md §6): extracción de componente reutilizable (`InitialsAvatar`); correspondencia
+    enum → recurso con `when` exhaustivo (`StarFill.icon`/`tint`, `RelativeAge.text`); `UiText` como texto que
+    se resuelve más tarde (al pintar o en el test); y state hoisting en todos los componentes.
+  - **Revisión visual pendiente:** el código se revisó contra el mockup, pero las previews no se han visto (los
+    estudiantes no tenían acceso a ellas). Se revisan en claro y oscuro antes o durante la revisión del paso 8:
+    `StarRowPreview`, `RatingHistogramPreview`, `RatingSummaryHeaderPreview`, `RatingSummaryWithHistogramPreview`,
+    `OpinionItemCasesPreview`, `OpinionItemShortAgesPreview`, `OpinionItemLongAgesPreview`,
+    `InitialsAvatarPreview` y `ProfileRowPreview`. Lo que salga se corrige como parte del paso 8.
 
 ## Pendiente
 
@@ -311,48 +379,55 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado:** pasos 1 a 5 revisados y aprobados el 2026-12-12 (`./gradlew :sharedLogic:testAndroidHostTest`
-  en verde, 1742 tests). La lógica de `sharedLogic` para las opiniones está completa; pasos 6 a 10 (interfaz en
-  `app`) sin empezar.
-- **Toca:** paso 6, componentes de solo lectura en `app/ui/components/`. Sonnet · esfuerzo medio.
-  📎 `assets/mockups/Opiniones-inscrito.png`. Fila de estrellas con medias, histograma 5→1, cabecera del resumen
-  (media, estrellas y «N valoraciones» con `rating.count`, D4) y elemento de opinión (iniciales, nombre,
-  estrellas, «hace…», texto). Previews en claro y oscuro con `@LightDarkPreviews`; `contentDescription` de las
-  estrellas («4,5 de 5 estrellas»).
-- **Disponible en `sharedLogic` (`course/opinion/`) para la interfaz:**
-  - `VisibleAverage.of(average)`: `null` si nadie ha valorado; `tenths` (43 = «4,3»), `halves` y `starFill`.
-    `sharedLogic` no formatea: la app escribe «4,3» o «4.3» según el idioma con `tenths / 10.0`.
-  - `StarFill` (`FULL` · `HALF` · `EMPTY`): `StarFill.row(halves)` y `StarFill.row(rating: StarRating)` dan
-    siempre cinco; `StarFill.STARS` = 5.
-  - `RatingBars.fractions(summary)`: `List<Float>` de la barra 5 a la 1, entre 0 y 1; sin votos, todo 0.
-  - `RelativeAge.between(from, to)`: `Today` · `Days(count)` · `Weeks(count)` · `Months(count)` ·
-    `Years(count)`; el `count` es para `pluralStringResource`.
-  - `RatingLabel.from(rating)`: `VERY_BAD` · `BAD` · `OKAY` · `GOOD` · `EXCELLENT` (D2; sobre todo para la hoja
-    del paso 9).
-  - `ReviewDraft` (pasos 7 y 9): `start(initialRating, initialOpinion, preselected)`, `withStars`, `withText`
-    (recorta con `OpinionText.clip`), `textLength` (contador «69 / 500»), `textError`, `canPublish`, `plan()` y
-    `withSavedRating()`. El plan lo ejecuta `SubmitCourseReview(gateway)`, que devuelve `ReviewSubmission`
-    (`Published` · `PartiallyPublished(failure)` · `Failed(failure)`) con un `ReviewFailure` (`enum`:
-    `RATING_REJECTED`, `OPINION_REJECTED`, `OWN_COURSE`, `COURSE_NOT_FOUND`, `SESSION_EXPIRED`, `UNREACHABLE`,
-    `SERVER_FAILURE`).
-  - Fuera de `course/opinion/`: `initialsOf(name)` en `account/`.
+- **Estado:** pasos 1 a 6 revisados y aprobados el 2026-12-12. `./gradlew :sharedLogic:testAndroidHostTest`
+  y `./gradlew :app:testDebugUnitTest` en verde (`OpinionTextsTest`, 19 tests). El paso 6 dejó en
+  `app/ui/components/` los componentes de solo lectura (`StarRow`, `RatingHistogram`, `RatingSummaryHeader`,
+  `OpinionItem`, `InitialsAvatar`) y `OpinionTexts`. **Su revisión visual está pendiente** (ver «Progreso ·
+  Paso 6»): las previews se capturan antes o durante la revisión del paso 8.
+- **Toca:** paso 7, `CourseOpinionsViewModel` y su estado en `app/ui/screens/detail/`, junto a
+  `CourseDetailViewModel`. Sonnet · esfuerzo alto. Sin interfaz nueva: solo el ViewModel, el estado y los
+  tests de JVM con `FakeCourseOpinionGateway`. Para el reloj de pruebas, seguir `SearchViewModelTest`
+  (`StandardTestDispatcher` con `setMain`/`resetMain`).
+- **Disponible para el ViewModel:**
+  - `CourseOpinionGateway`: `opinions(courseId, sort, page)` → `OpinionsOutcome` (`Found(CourseOpinions(summary,
+    page))` · `NotFound` · `Unreachable` · …); `myRating`/`myOpinion(session, courseId)`; las escrituras las
+    ejecuta `SubmitCourseReview(gateway)` → `ReviewSubmission` (`Published` · `PartiallyPublished` · `Failed`).
+  - `OpinionPage`: `items`, `page`, `size`, `total` y `hasMore`; `OpinionPage.DEFAULT_SIZE` = 20 (D6).
+  - `ReviewEligibility.of(sessionUserId, enrolled, authorId)` con `canReview` (D1);
+    `EnrollmentStore.enrolled(courseId)`: `Flow<Boolean>` que emite el valor actual y cada cambio. **Sin sesión
+    emite `false` y termina.**
+  - Para el estado que pintarán los componentes: `VisibleAverage.of`, `RatingBars.fractions`, `RelativeAge.between`
+    y `ReviewDraft` (pasos 7 y 9).
+  - Falsa: lambdas por llamada, registro de peticiones (`OpinionsRequest`, público) y escrituras registradas
+    también cuando fallan.
 - **Riesgos:**
-  - **Textos visibles:** el `AGENTS.md` modificado (sin commit y ajeno a este trabajo) pide `strings.xml` en
-    `values/` y `values-en/` con `UiText`, `stringResource` y `pluralStringResource`. «N valoraciones», «hace 3
-    días» y la descripción de las estrellas llevan plurales y van en los dos idiomas. Confirmar con los
-    estudiantes que esa regla ya rige antes de empezar.
-  - **Sin lógica en la interfaz:** los componentes reciben lo ya calculado (`VisibleAverage`, `List<StarFill>`,
-    fracciones, `RelativeAge`) y `modifier`; no redondean medias ni calculan fechas. Formatear la media con el
-    separador del idioma, no con un `Locale` fijo.
-  - **Colores:** estrellas y barras solo desde `MaterialTheme.colorScheme`. Si la captura usa un color que no está
-    en el tema, preguntar: el tema no se toca sin permiso.
-  - **Accesibilidad:** la fila de estrellas debe leerse como un solo elemento («4,5 de 5 estrellas»), no como cinco
-    iconos sueltos.
-- **Qué mirar en la revisión del paso 6:** que coincida con la captura; previews claro/oscuro con casos límite
-  (sin valoraciones, 0,5, 5, barras a 0, nombre de una sola palabra, texto largo, `Today` y los plurales de 1 y de
-  varios); ningún `Color(0x…)` ni texto fijo en Kotlin; `contentDescription` correcto; ficheros pequeños; ningún
-  cálculo de redondeo o de fechas en `app`.
+  - **Peticiones duplicadas al paginar:** «llegar al final» se dispara varias veces seguidas. Con una página en
+    vuelo no se pide otra, y con `hasMore == false` no se pide nada. El test cuenta las peticiones en el registro
+    de la falsa.
+  - **Cambio de orden con una página en vuelo:** el cambio cancela la carga anterior (o descarta su respuesta) y
+    vuelve a la página 0. Una respuesta tardía del orden viejo no debe mezclarse con la lista nueva. Probarlo con
+    `StandardTestDispatcher`, haciendo que la respuesta vieja llegue después de la nueva.
+  - **Permisos con el Flow de `EnrollmentStore`:** escucharlo en `viewModelScope` y recalcular
+    `ReviewEligibility` con cada emisión (inscribirse o darse de baja desde la misma pantalla). Que el Flow
+    termine sin sesión no es un error. `myRating`/`myOpinion` solo se piden si hay sesión. Si `canReview` pasa de
+    `false` a `true`, hay que pedirlas sin duplicarlas.
+  - **Cancelación:** no atrapar `Exception` ni `Throwable` (se tragaría la `CancellationException`), igual que en
+    el paso 3.
+  - **Hora:** `RelativeAge` necesita un «ahora». Inyectar un reloj (`Clock`), no llamar a `Clock.System`
+    dentro, para que los tests sean deterministas. Proponer si la antigüedad se calcula en el estado o al pintar.
+  - **Contadores (D4):** el número de la pestaña usa el `total` de la página; la cabecera usa el `count` del
+    resumen. No confundirlos.
+  - **Refresco tras publicar:** con `Published` o `PartiallyPublished` se recargan el resumen, la página 0 (con
+    el orden actual) y mi valoración. `PartiallyPublished` también refresca, porque la nota sí se guardó.
+- **Qué mirar en la revisión del paso 7:** un test por comportamiento (carga inicial con éxito, sin red y
+  `NotFound`; reintento; cambio de orden que vuelve a la página 0 y descarta la respuesta tardía; ninguna
+  petición duplicada al paginar ni más allá de `hasMore`; permisos para sin sesión, autor, no inscrito e
+  inscrito; cambio de permisos al emitir el Flow; mi valoración; refresco tras publicar y tras publicación
+  parcial). Además: estado inmutable, sin `catch (e: Exception)`, reloj inyectado, factoría del ViewModel
+  como la de `CourseDetailViewModel`, ficheros pequeños (estado y ViewModel separados) y ningún cálculo de
+  dominio que debería estar en `sharedLogic`.
 - **Acuerdos de proceso:** cada implementador propone primero (ficheros, forma, tests) y espera el OK; la
   casilla la marca el revisor; los commits los hacen los estudiantes; no se añaden dependencias sin preguntar;
-  la base de desarrollo no se toca sin permiso. El cambio de `AGENTS.md` (textos en `strings.xml`) no es de
-  este trabajo: dejarlo fuera de los commits de los pasos.
+  la base de desarrollo no se toca sin permiso. En los tests de `app` se aceptan comas en los nombres (en
+  `sharedLogic`, no). El cambio de `AGENTS.md` (textos en `strings.xml`) no es de este trabajo: dejarlo fuera
+  de los commits de los pasos.

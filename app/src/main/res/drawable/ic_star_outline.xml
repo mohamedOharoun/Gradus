@@ -1,0 +1,14 @@
+<!-- Estrella vacía (contorno) de puntas rectas, dibujada a mano con las proporciones de la «star» de Material
+     Symbols (no es el trazado oficial). Valoraciones: estrella sin rellenar. El contorno exterior es el de
+     ic_star; el interior es el mismo escalado al 81 % y `evenOdd` lo deja hueco. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+>
+  <path
+      android:fillColor="@android:color/white"
+      android:fillType="evenOdd"
+      android:pathData="M233,840L298,559L80,370L368,345L480,80L592,345L880,370L662,559L727,840L480,691L233,840ZM280,781L333,553L156,400L389,380L480,165L571,380L804,400L627,553L680,781L480,660L280,781Z"/>
+</vector>

@@ -462,4 +462,39 @@
     <string name="my_courses_notice_file_too_large">El fichero supera el límite de 2 MiB y no se ha podido subir.</string>
     <string name="my_courses_notice_file_unreadable">No se ha podido leer el fichero elegido. Prueba con otro JSON.</string>
     <string name="my_courses_notice_dismiss">Cerrar aviso</string>
+    <!-- Opiniones y valoraciones de un curso (paso 6): resumen, histograma y elemento de opinión -->
+    <plurals name="opinion_ratings_count">
+        <item quantity="one">%1$d valoración</item>
+        <item quantity="other">%1$d valoraciones</item>
+    </plurals>
+    <string name="opinion_no_ratings">Sin valoraciones todavía</string>
+    <string name="opinion_average_value">%1$.1f</string>
+    <string name="opinion_stars_description">%1$.1f de 5 estrellas</string>
+    <string name="opinion_stars_description_whole">%1$d de 5 estrellas</string>
+    <plurals name="opinion_bar_stars">
+        <item quantity="one">%1$d estrella</item>
+        <item quantity="other">%1$d estrellas</item>
+    </plurals>
+    <plurals name="opinion_bar_votes">
+        <item quantity="one">%1$d voto</item>
+        <item quantity="other">%1$d votos</item>
+    </plurals>
+    <string name="opinion_bar_description">%1$s: %2$s</string>
+    <string name="opinion_age_today">hoy</string>
+    <plurals name="opinion_age_days">
+        <item quantity="one">hace %1$d día</item>
+        <item quantity="other">hace %1$d días</item>
+    </plurals>
+    <plurals name="opinion_age_weeks">
+        <item quantity="one">hace %1$d semana</item>
+        <item quantity="other">hace %1$d semanas</item>
+    </plurals>
+    <plurals name="opinion_age_months">
+        <item quantity="one">hace %1$d mes</item>
+        <item quantity="other">hace %1$d meses</item>
+    </plurals>
+    <plurals name="opinion_age_years">
+        <item quantity="one">hace %1$d año</item>
+        <item quantity="other">hace %1$d años</item>
+    </plurals>
 </resources>
