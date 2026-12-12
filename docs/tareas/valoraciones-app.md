@@ -141,12 +141,31 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
       ilegibles → `ServerFailure`.
     - **Falsa:** `FakeCourseOpinionGateway` con respuestas configurables por lambda y registro de peticiones,
       como `FakeCourseGateway`. **Factoría:** `CourseOpinionGateways.http(baseUrl)`.
-- [ ] **4. Escrituras y códigos de error** (`sharedLogic`). Sonnet · esfuerzo alto.
+- [x] **4. Escrituras y códigos de error** (`sharedLogic`). Sonnet · esfuerzo alto.
   - `rate(courseId, StarRating)`, `saveOpinion(courseId, OpinionText)`, `deleteOpinion(courseId)`.
   - `ApiErrorCode`: `INVALID_RATING`, `CANNOT_RATE_OWN_COURSE`, `INVALID_OPINION`, `CANNOT_OPINE_OWN_COURSE`,
     en el mismo orden que `ErrorCode.java`.
-  - Desenlaces: guardado (con el resumen nuevo en `rate`), 400 con campo, 403 autor, 404, 401, sin red, fallo.
+  - Desenlaces: guardado (sin datos: ver reglas), 400 con campo, 403 autor, 404, 401, sin red, fallo.
   - Tests con MockEngine: cuerpo JSON enviado, 200/204 y cada error de la tabla.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **Firmas:** `rate(session: Session, courseId, stars: StarRating)`, `saveOpinion(session, courseId,
+      text: OpinionText)`, `deleteOpinion(session, courseId)`; `bearerAuth`, id con `encodeSlash = true`.
+    - **Cuerpos:** `{"stars": <StarRating.value>}` y `{"comment": <OpinionText.value>}` con DTO
+      `@Serializable` y `Content-Type: application/json`, sin campos de más; mismo mecanismo de envío que
+      `HttpAccountGateway`. `DELETE` sin cuerpo.
+    - **El éxito no lee el cuerpo:** cualquier 2xx en las tres escrituras es éxito aunque la respuesta
+      no se pueda leer (lo enviado ya está guardado; el ViewModel vuelve a pedir el resumen, paso 7). Así un
+      fallo al leer no hace creer al usuario que no se guardó.
+    - **Desenlaces:** `RateOutcome` = `Rated` · `Rejected(errors: List<ServerFieldError>)` (400) · `OwnCourse`
+      (cualquier 403) · `NotFound` · `SessionExpired` · `Unreachable` · `ServerFailure`. `SaveOpinionOutcome`
+      = `Saved` y los mismos seis. `DeleteOpinionOutcome` = `Deleted` · `NotFound` · `SessionExpired` ·
+      `Unreachable` · `ServerFailure`. Un 400 con cuerpo ilegible → `ServerFailure`. Los 400 se leen con
+      `ErrorResponseDto.toServerFieldErrors()` (ya existe en `account/http/`).
+    - **`ApiErrorCode`:** `INVALID_RATING`, `CANNOT_RATE_OWN_COURSE`, `INVALID_OPINION`,
+      `CANNOT_OPINE_OWN_COURSE` justo después de `NOT_SUBMISSION_OWNER` y antes de `UNKNOWN` (comprobado contra
+      `ErrorCode.java` el 2026-12-12).
+    - **Falsa:** respuestas por lambda (por defecto, éxito) y registro de `(courseId, stars)`,
+      `(courseId, text)` y `courseId`, sin la sesión.
 - [ ] **5. Caso de uso de publicar y borrador de la hoja** (`sharedLogic`). Opus · esfuerzo medio.
   - `ReviewDraft`: valores iniciales (mi nota y mi opinión), estrellas y texto actuales, `canPublish`,
     qué ha cambiado.
@@ -222,6 +241,25 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     lanzar el `require` de `OpinionPage`: el puerto no lanza excepciones.
   - Los tests de la petición reutilizan `testSession` y `TEST_TOKEN` de `course/progress/http/` y `json` de
     `account/http/`.
+- **Paso 4 — revisado (2026-12-12).** `rate`, `saveOpinion` y `deleteOpinion` en el puerto, el
+  adaptador y la falsa; cuatro códigos nuevos en `ApiErrorCode`. `./gradlew :sharedLogic:testAndroidHostTest` en
+  verde (1639 tests, 72 nuevos). Decisiones que no se ven en el código:
+  - **Éxito = cualquier 2xx** (`status.isSuccess()`), también un 204 en los `PUT` y un 200 en el `DELETE`
+    (decisión del 2026-12-12); no se lee el cuerpo, así que un cuerpo ilegible no cambia el resultado.
+  - **403:** en `rate` y `saveOpinion` cualquier 403 es `OwnCourse`, con el cuerpo legible o no. En
+    `deleteOpinion` (que no tiene `OwnCourse`) un 400 o un 403 son `ServerFailure`; los tests lo fijan.
+  - Un 400 se lee con `ErrorResponseDto.toServerFieldErrors()`; si el cuerpo no se entiende lanza y
+    `callServer` lo deja en `ServerFailure`. Un `Rejected` puede llevar cualquier código (también
+    `MALFORMED_BODY` en `body`), no solo `INVALID_RATING` o `INVALID_OPINION`.
+  - En el adaptador, `ownResource` (ruta del curso y `bearerAuth`) la comparten `getOwn`, `putOwn` y el
+    `DELETE`; solo `putOwn` pone `Content-Type` y cuerpo. `getOwn` pasó a usarla (cambio sin efecto).
+  - `ApiErrorCode`: sin fichero de test nuevo; el test espejo de `RegisterProblemTest` lleva ahora los cuatro
+    nombres en su orden, y se han añadido dos casos (`UNKNOWN` sigue el último; `fromName` reconoce los cuatro).
+  - Falsa: lambdas `rateAnswer`, `saveOpinionAnswer` y `deleteOpinionAnswer` (éxito por defecto); registros
+    `rateRequests` (`RatedRequest(courseId, stars)`), `saveOpinionRequests` (`SavedOpinionRequest(courseId,
+    text)`) y `deleteOpinionRequests` (ids), sin la sesión. Una escritura que falla también queda registrada.
+  - Tests de las escrituras en seis ficheros nuevos (petición y desenlaces de cada una) más
+    `OpinionWritesTestSupport.kt` y `FakeCourseOpinionGatewayWritesTest`.
 
 ## Pendiente
 
@@ -230,36 +268,36 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado:** pasos 1, 2 y 3 revisados y aprobados el 2026-12-12 (`./gradlew :sharedLogic:testAndroidHostTest`
-  en verde, 1567 tests). Pasos 4 a 10 sin empezar. Disponible en `sharedLogic`: el puerto
-  `CourseOpinionGateway` con sus tres lecturas (`opinions`, `myRating`, `myOpinion`) y sus desenlaces
-  sellados, el adaptador `internal` `HttpCourseOpinionGateway`, `FakeCourseOpinionGateway` (lambdas y
-  registro) y la factoría `CourseOpinionGateways.http(baseUrl)`; los conversores están en
-  `course/opinion/http/CourseOpinionDtoMappers.kt`.
-- **Toca:** paso 4, escrituras y códigos de error. `rate`, `saveOpinion` y `deleteOpinion` se añaden al mismo
-  puerto, adaptador y falsa (con sesión y `bearerAuth`, como `myRating`); los cuatro códigos nuevos van en
-  `sharedLogic/.../account/ApiErrorCode.kt`. Contrato: «Valoraciones» y «Opiniones» de
-  `backend/docs/api-cursos.md` (los `PUT` y el `DELETE`).
+- **Estado:** pasos 1 a 4 revisados y aprobados el 2026-12-12 (`./gradlew :sharedLogic:testAndroidHostTest`
+  en verde, 1639 tests). Pasos 5 a 10 sin empezar. Disponible en `sharedLogic`: `CourseOpinionGateway` con tres
+  lecturas (`opinions`, `myRating`, `myOpinion`) y tres escrituras (`rate`, `saveOpinion`, `deleteOpinion`, todas
+  con `Session`) y sus desenlaces sellados (`RateOutcome`, `SaveOpinionOutcome`, `DeleteOpinionOutcome`; ver
+  «Progreso», paso 4); `FakeCourseOpinionGateway` con lambdas (éxito por defecto en las escrituras) y registros
+  `rateRequests`, `saveOpinionRequests` y `deleteOpinionRequests`, en orden y sin la sesión; los cuatro códigos
+  nuevos en `ApiErrorCode`.
+- **Toca:** paso 5, caso de uso de publicar y borrador de la hoja (`sharedLogic/.../course/opinion/`). Opus ·
+  esfuerzo medio. `ReviewDraft` (valores iniciales desde `myRating` y `myOpinion`, valores actuales,
+  `canPublish`, qué ha cambiado) y `SubmitCourseReview` sobre el puerto, probado con la falsa.
 - **Riesgos:**
-  - **Orden de `ErrorCode.java`** (`backend/src/main/java/.../domain/validation/ErrorCode.java`): los cuatro
-    códigos (`INVALID_RATING`, `CANNOT_RATE_OWN_COURSE`, `INVALID_OPINION`, `CANNOT_OPINE_OWN_COURSE`) van
-    en `ApiErrorCode` en el mismo orden y con el mismo nombre; compruébalo contra el fichero, no contra el
-    documento. Mira cómo `ApiErrorCode` trata un código desconocido para no romper los que ya hay.
-  - **`DELETE opinions/me` responde 204 sin cuerpo**, haya opinión o no: no se lee el cuerpo y un 200 o un
-    204 son el mismo éxito. El 404 es solo para un curso que no existe.
-  - **Cuerpo JSON enviado:** `{"stars": 4.5}` y `{"comment": "..."}`, con `Content-Type: application/json` y
-    sin campos de más (el servidor responde 400 `MALFORMED_BODY` a un campo desconocido). La nota se manda
-    como número desde `StarRating`; el texto, ya recortado por `OpinionText`.
-  - Respuestas: el `PUT ratings/me` devuelve la nota y la valoración nueva (`average`, `count`, **sin**
-    `distribution`); el `PUT opinions/me`, la misma forma que `GET opinions/me`. Reutilizar los conversores
-    del paso 3 donde encajen y decidir qué se hace si la respuesta de un `PUT` correcto no se lee.
-  - 401 → `SessionExpired`, 403 (autor) → desenlace propio, 400 con campo → error de campo; sin
-    excepciones (todo por `callServer`, solo `IllegalArgumentException` en los conversores).
-  - No añadir dependencias; nombres de test sin comas (iOS); sin `java.*` ni `android.*` en `commonMain`.
-- **Qué mirar en la revisión del paso 4:** método, ruta, `Authorization` y cuerpo JSON exacto de cada
-  escritura, con test; 200 y 204 (sin leer cuerpo) en `deleteOpinion`; cada fila de error (400 con su campo,
-  403, 404, 401, sin red, 5xx, cuerpo ilegible) con su test; los cuatro códigos en el orden de `ErrorCode.java`
-  y un test que lo fije; que la falsa registre las escrituras sin guardar la sesión; sin cambios en Gradle.
+  - **D3 y el fallo a medias:** orden fijo `rate` → (`saveOpinion` | `deleteOpinion` | nada). Si `rate` falla no
+    se hace la segunda llamada; si la nota se guarda y la opinión falla, el resultado tiene que decir las dos
+    cosas (nota guardada, opinión no) con el motivo, para que la hoja avise sin perder el texto. `OwnCourse` y
+    `SessionExpired` en cualquiera de las dos cortan la secuencia. Un `Rejected` puede traer un campo que no es
+    de la hoja (`body` con `MALFORMED_BODY`) o la lista vacía: decidir cómo llega a la hoja.
+  - **Qué cuenta como «cambiado»:** las estrellas son obligatorias; la nota se compara con la inicial y el texto
+    se compara ya recortado (`OpinionText.parse`) con el de `OwnOpinion`, así que añadir espacios en los extremos
+    no es un cambio. Texto vacío con opinión previa → `DELETE`; sin opinión previa → nada. Con D2, una media
+    estrella del servidor se preselecciona como la entera superior: decidir si eso cuenta como cambio (si no lo
+    es, publicar sin tocar nada no debe sustituir 3,5 por 4). «Nada que publicar» no hace ninguna llamada.
+  - **Contador en bruto o recortado:** `OpinionText.clip` cuenta el texto en bruto (con los espacios de los
+    extremos), y `parse` valida el recortado. Fijar qué cuenta el contador de la hoja y qué pasa con un texto de
+    más de 500 en bruto que recortado cabe, para que `canPublish`, el contador y el recorte no se contradigan.
+  - Sin excepciones; Kotlin puro en `commonMain`; nombres de test sin comas; sin dependencias nuevas.
+- **Qué mirar en la revisión del paso 5:** cada rama de D3 con la falsa (nota sola, nota + guardar, nota +
+  borrar, sin cambios = ninguna llamada), el orden de las llamadas en los registros, fallo en la primera (no
+  sale la segunda), fallo en la segunda (resultado parcial con la nota guardada), 403 y 401 en cada llamada,
+  `Rejected` con su campo hacia la hoja, `canPublish` sin estrellas y con texto no válido, la decisión de D2
+  sobre la media estrella y la del contador, cada una con su test.
 - **Acuerdos de proceso:** cada implementador propone primero (ficheros, forma, tests) y espera el OK; la
   casilla la marca el revisor; los commits los hacen los estudiantes; no se añaden dependencias sin preguntar;
   la base de desarrollo no se toca sin permiso. El cambio de `AGENTS.md` (textos en `strings.xml`) no es de

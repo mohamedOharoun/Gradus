@@ -28,6 +28,11 @@ enum class ApiErrorCode {
     EXERCISE_NOT_FOUND,
     SUBMISSION_NOT_FOUND,
     NOT_SUBMISSION_OWNER,
+    // Valoraciones y opiniones (docs/tareas/valoraciones-app.md, paso 4).
+    INVALID_RATING,
+    CANNOT_RATE_OWN_COURSE,
+    INVALID_OPINION,
+    CANNOT_OPINE_OWN_COURSE,
     UNKNOWN;
 
     companion object {

@@ -26,9 +26,24 @@ class RegisterProblemTest {
                 "WRONG_PASSWORD", "AUTHOR_OF_COURSES",
                 // Entregas con foto (docs/tareas/ejercicio-foto.md, decisión P).
                 "INVALID_PHOTO", "PHOTO_TOO_LARGE", "EXERCISE_NOT_FOUND", "SUBMISSION_NOT_FOUND", "NOT_SUBMISSION_OWNER",
+                // Valoraciones y opiniones (docs/tareas/valoraciones-app.md, paso 4).
+                "INVALID_RATING", "CANNOT_RATE_OWN_COURSE", "INVALID_OPINION", "CANNOT_OPINE_OWN_COURSE",
             ),
             ApiErrorCode.entries.filter { it != ApiErrorCode.UNKNOWN }.map { it.name },
         )
+    }
+
+    // UNKNOWN sigue al final: los códigos nuevos van antes, nunca después.
+    @Test
+    fun `unknown stays the last api error code`() {
+        assertEquals(ApiErrorCode.UNKNOWN, ApiErrorCode.entries.last())
+    }
+
+    @Test
+    fun `the rating and opinion codes are read by their names`() {
+        val names = listOf("INVALID_RATING", "CANNOT_RATE_OWN_COURSE", "INVALID_OPINION", "CANNOT_OPINE_OWN_COURSE")
+        assertEquals(names, names.map { ApiErrorCode.fromName(it).name })
+        assertEquals(ApiErrorCode.INVALID_RATING, ServerFieldError("stars", "INVALID_RATING").apiCode)
     }
 
     @Test

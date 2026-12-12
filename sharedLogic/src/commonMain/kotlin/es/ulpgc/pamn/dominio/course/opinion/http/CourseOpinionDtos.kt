@@ -49,3 +49,14 @@ internal data class OwnOpinionResponseDto(
     val createdAt: String?,
     val updatedAt: String?,
 )
+
+// Lo que se envía en las escrituras. Un solo campo cada uno y sin valores por defecto: el servidor
+// responde 400 MALFORMED_BODY a un campo desconocido, así que no puede salir nada de más.
+
+// PUT /ratings/me.
+@Serializable
+internal data class RateRequestDto(val stars: Double)
+
+// PUT /opinions/me.
+@Serializable
+internal data class SaveOpinionRequestDto(val comment: String)
