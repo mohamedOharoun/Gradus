@@ -166,13 +166,40 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
       `ErrorCode.java` el 2026-12-12).
     - **Falsa:** respuestas por lambda (por defecto, éxito) y registro de `(courseId, stars)`,
       `(courseId, text)` y `courseId`, sin la sesión.
-- [ ] **5. Caso de uso de publicar y borrador de la hoja** (`sharedLogic`). Opus · esfuerzo medio.
+- [x] **5. Caso de uso de publicar y borrador de la hoja** (`sharedLogic`). Opus · esfuerzo medio.
   - `ReviewDraft`: valores iniciales (mi nota y mi opinión), estrellas y texto actuales, `canPublish`,
     qué ha cambiado.
   - `SubmitCourseReview` (D3): secuencia de llamadas, nada si no hay cambios, fallo parcial (nota guardada,
     opinión no), errores de campo para la hoja.
   - Tests con el gateway falso: cada rama de D3, orden de las llamadas, fallo en la primera (no se hace la
     segunda), fallo en la segunda (parcial), 403 y 401.
+  - **Reglas fijadas por el orquestador (2026-12-12):**
+    - **`ReviewDraft`** (valor inmutable): `initialRating: StarRating?`, `initialOpinion: OwnOpinion?`,
+      `selected: Int?` (estrellas enteras 1..5) y `text: String` (en bruto, como está en el campo).
+      Factoría `start(initialRating, initialOpinion, preselected: Int? = null)`: `selected` = `preselected` o,
+      si no hay, la entera superior de la nota inicial (D2); `text` = el de la opinión inicial o vacío.
+      `withStars(n)` y `withText(raw)` devuelven otro borrador; `withText` pasa siempre por `OpinionText.clip`.
+    - **Contador:** `textLength` = *code points* del texto en bruto (`Validation.lengthOf`). Como `withText`
+      recorta a 500 en bruto y `parse` valida el texto recortado (más corto o igual), nunca hay `TOO_LONG`
+      desde la hoja: contador, recorte y `canPublish` no se contradicen.
+    - **Qué ha cambiado:** la nota cambia si `selected` ≠ entera superior de `initialRating` (así, con 3,5 en el
+      servidor, publicar sin tocar las estrellas **no** sustituye 3,5 por 4; elegir 4 a mano tampoco: se
+      acepta). El texto se compara ya recortado: válido y distinto de `initialOpinion.text` → guardar; vacío
+      (o solo espacios) con opinión previa → borrar; vacío sin opinión previa → nada.
+    - **`textError`:** el `OpinionTextError` del texto recortado salvo `EMPTY` (vacío es «sin opinión»), o `null`.
+    - **`canPublish`** = hay estrellas, no hay `textError` y algo ha cambiado. **`plan()`** devuelve
+      `ReviewPlan(rate: StarRating?, opinion: OpinionAction)` con `OpinionAction` = `Keep` · `Save(OpinionText)`
+      · `Delete`, o `null` si no se puede publicar (patrón Command: la hoja decide, el caso de uso ejecuta).
+    - **`SubmitCourseReview(gateway)`**: `suspend operator fun invoke(session, courseId, plan): ReviewSubmission`.
+      Orden fijo: `rate` (si el plan la trae) → `saveOpinion` o `deleteOpinion` (si la trae). Si la primera
+      llamada falla, no se hace la segunda. Sin `try/catch` (la cancelación se propaga).
+    - **`ReviewSubmission`** = `Published` · `PartiallyPublished(failure)` (nota guardada, opinión no; solo si el
+      plan traía las dos) · `Failed(failure)` (no se guardó nada). **`ReviewFailure`** = `RatingRejected`
+      (400 con `stars`/`INVALID_RATING`) · `OpinionRejected` (400 con `comment`/`INVALID_OPINION`) · `OwnCourse`
+      · `CourseNotFound` · `SessionExpired` · `Unreachable` · `ServerFailure`. Un `Rejected` con otro campo,
+      otro código o la lista vacía → `ServerFailure` (fallo de la app, no del usuario; como `ProfileApplyingOutcome`).
+    - **Reintento tras un fallo parcial:** `ReviewDraft.withSavedRating()` toma la nota elegida como inicial, para
+      que el siguiente `plan()` solo traiga la opinión y el texto no se pierda.
 - [ ] **6. Componentes** (`app/ui/components/`). Sonnet · esfuerzo medio. 📎 `Opiniones-inscrito.png`.
   - Fila de estrellas de solo lectura (medias), histograma 5→1, cabecera del resumen, elemento de opinión
     (iniciales, nombre, estrellas, «hace…», texto).
@@ -260,6 +287,22 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     text)`) y `deleteOpinionRequests` (ids), sin la sesión. Una escritura que falla también queda registrada.
   - Tests de las escrituras en seis ficheros nuevos (petición y desenlaces de cada una) más
     `OpinionWritesTestSupport.kt` y `FakeCourseOpinionGatewayWritesTest`.
+- **Paso 5 — revisado (2026-12-12).** `ReviewDraft`, `ReviewPlan`/`OpinionAction`,
+  `SubmitCourseReview`, `ReviewSubmission`/`ReviewFailure` y `ReviewFailureMapping` en `course/opinion/`, con
+  cuatro ficheros de test (99 tests) y `ReviewDraftTestSupport.kt`. `./gradlew :sharedLogic:testAndroidHostTest`
+  en verde y sin avisos nuevos. Decisiones que no se ven en el código:
+  - Una tabla de `Rejected` **por llamada** (decisión del 2026-12-12): `rate` solo reconoce `stars`/`INVALID_RATING`
+    y `saveOpinion` solo `comment`/`INVALID_OPINION`; los cruces dan `SERVER_FAILURE`. Si hay varios errores,
+    gana el primero reconocido.
+  - `withStars` y `preselected` fuera de 1..5 se ignoran sin lanzar: `withStars` con un número fuera de 1..5 y
+    `withSavedRating` sin estrellas elegidas devuelven el mismo objeto.
+  - `ReviewFailure` es un `enum` (estilo de `OpinionTextError`): los nombres reales son `RATING_REJECTED`,
+    `OPINION_REJECTED`, `OWN_COURSE`, `COURSE_NOT_FOUND`, `SESSION_EXPIRED`, `UNREACHABLE` y `SERVER_FAILURE`.
+  - `ReviewDraft` tiene equals, hashCode y toString a mano sobre sus cuatro campos (el estado del ViewModel
+    del paso 7 lo contendrá y se comparará con `assertEquals`).
+  - Volver a elegir a mano la entera superior de la nota inicial (4 con 3,5) no es un cambio: no se publica.
+  - La traducción de desenlaces va en su propio fichero (`ReviewFailureMapping.kt`, funciones `internal`), no al
+    lado de `ReviewFailure` como se propuso, para que cada fichero haga una sola cosa.
 
 ## Pendiente
 
@@ -268,36 +311,47 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado:** pasos 1 a 4 revisados y aprobados el 2026-12-12 (`./gradlew :sharedLogic:testAndroidHostTest`
-  en verde, 1639 tests). Pasos 5 a 10 sin empezar. Disponible en `sharedLogic`: `CourseOpinionGateway` con tres
-  lecturas (`opinions`, `myRating`, `myOpinion`) y tres escrituras (`rate`, `saveOpinion`, `deleteOpinion`, todas
-  con `Session`) y sus desenlaces sellados (`RateOutcome`, `SaveOpinionOutcome`, `DeleteOpinionOutcome`; ver
-  «Progreso», paso 4); `FakeCourseOpinionGateway` con lambdas (éxito por defecto en las escrituras) y registros
-  `rateRequests`, `saveOpinionRequests` y `deleteOpinionRequests`, en orden y sin la sesión; los cuatro códigos
-  nuevos en `ApiErrorCode`.
-- **Toca:** paso 5, caso de uso de publicar y borrador de la hoja (`sharedLogic/.../course/opinion/`). Opus ·
-  esfuerzo medio. `ReviewDraft` (valores iniciales desde `myRating` y `myOpinion`, valores actuales,
-  `canPublish`, qué ha cambiado) y `SubmitCourseReview` sobre el puerto, probado con la falsa.
+- **Estado:** pasos 1 a 5 revisados y aprobados el 2026-12-12 (`./gradlew :sharedLogic:testAndroidHostTest`
+  en verde, 1742 tests). La lógica de `sharedLogic` para las opiniones está completa; pasos 6 a 10 (interfaz en
+  `app`) sin empezar.
+- **Toca:** paso 6, componentes de solo lectura en `app/ui/components/`. Sonnet · esfuerzo medio.
+  📎 `assets/mockups/Opiniones-inscrito.png`. Fila de estrellas con medias, histograma 5→1, cabecera del resumen
+  (media, estrellas y «N valoraciones» con `rating.count`, D4) y elemento de opinión (iniciales, nombre,
+  estrellas, «hace…», texto). Previews en claro y oscuro con `@LightDarkPreviews`; `contentDescription` de las
+  estrellas («4,5 de 5 estrellas»).
+- **Disponible en `sharedLogic` (`course/opinion/`) para la interfaz:**
+  - `VisibleAverage.of(average)`: `null` si nadie ha valorado; `tenths` (43 = «4,3»), `halves` y `starFill`.
+    `sharedLogic` no formatea: la app escribe «4,3» o «4.3» según el idioma con `tenths / 10.0`.
+  - `StarFill` (`FULL` · `HALF` · `EMPTY`): `StarFill.row(halves)` y `StarFill.row(rating: StarRating)` dan
+    siempre cinco; `StarFill.STARS` = 5.
+  - `RatingBars.fractions(summary)`: `List<Float>` de la barra 5 a la 1, entre 0 y 1; sin votos, todo 0.
+  - `RelativeAge.between(from, to)`: `Today` · `Days(count)` · `Weeks(count)` · `Months(count)` ·
+    `Years(count)`; el `count` es para `pluralStringResource`.
+  - `RatingLabel.from(rating)`: `VERY_BAD` · `BAD` · `OKAY` · `GOOD` · `EXCELLENT` (D2; sobre todo para la hoja
+    del paso 9).
+  - `ReviewDraft` (pasos 7 y 9): `start(initialRating, initialOpinion, preselected)`, `withStars`, `withText`
+    (recorta con `OpinionText.clip`), `textLength` (contador «69 / 500»), `textError`, `canPublish`, `plan()` y
+    `withSavedRating()`. El plan lo ejecuta `SubmitCourseReview(gateway)`, que devuelve `ReviewSubmission`
+    (`Published` · `PartiallyPublished(failure)` · `Failed(failure)`) con un `ReviewFailure` (`enum`:
+    `RATING_REJECTED`, `OPINION_REJECTED`, `OWN_COURSE`, `COURSE_NOT_FOUND`, `SESSION_EXPIRED`, `UNREACHABLE`,
+    `SERVER_FAILURE`).
+  - Fuera de `course/opinion/`: `initialsOf(name)` en `account/`.
 - **Riesgos:**
-  - **D3 y el fallo a medias:** orden fijo `rate` → (`saveOpinion` | `deleteOpinion` | nada). Si `rate` falla no
-    se hace la segunda llamada; si la nota se guarda y la opinión falla, el resultado tiene que decir las dos
-    cosas (nota guardada, opinión no) con el motivo, para que la hoja avise sin perder el texto. `OwnCourse` y
-    `SessionExpired` en cualquiera de las dos cortan la secuencia. Un `Rejected` puede traer un campo que no es
-    de la hoja (`body` con `MALFORMED_BODY`) o la lista vacía: decidir cómo llega a la hoja.
-  - **Qué cuenta como «cambiado»:** las estrellas son obligatorias; la nota se compara con la inicial y el texto
-    se compara ya recortado (`OpinionText.parse`) con el de `OwnOpinion`, así que añadir espacios en los extremos
-    no es un cambio. Texto vacío con opinión previa → `DELETE`; sin opinión previa → nada. Con D2, una media
-    estrella del servidor se preselecciona como la entera superior: decidir si eso cuenta como cambio (si no lo
-    es, publicar sin tocar nada no debe sustituir 3,5 por 4). «Nada que publicar» no hace ninguna llamada.
-  - **Contador en bruto o recortado:** `OpinionText.clip` cuenta el texto en bruto (con los espacios de los
-    extremos), y `parse` valida el recortado. Fijar qué cuenta el contador de la hoja y qué pasa con un texto de
-    más de 500 en bruto que recortado cabe, para que `canPublish`, el contador y el recorte no se contradigan.
-  - Sin excepciones; Kotlin puro en `commonMain`; nombres de test sin comas; sin dependencias nuevas.
-- **Qué mirar en la revisión del paso 5:** cada rama de D3 con la falsa (nota sola, nota + guardar, nota +
-  borrar, sin cambios = ninguna llamada), el orden de las llamadas en los registros, fallo en la primera (no
-  sale la segunda), fallo en la segunda (resultado parcial con la nota guardada), 403 y 401 en cada llamada,
-  `Rejected` con su campo hacia la hoja, `canPublish` sin estrellas y con texto no válido, la decisión de D2
-  sobre la media estrella y la del contador, cada una con su test.
+  - **Textos visibles:** el `AGENTS.md` modificado (sin commit y ajeno a este trabajo) pide `strings.xml` en
+    `values/` y `values-en/` con `UiText`, `stringResource` y `pluralStringResource`. «N valoraciones», «hace 3
+    días» y la descripción de las estrellas llevan plurales y van en los dos idiomas. Confirmar con los
+    estudiantes que esa regla ya rige antes de empezar.
+  - **Sin lógica en la interfaz:** los componentes reciben lo ya calculado (`VisibleAverage`, `List<StarFill>`,
+    fracciones, `RelativeAge`) y `modifier`; no redondean medias ni calculan fechas. Formatear la media con el
+    separador del idioma, no con un `Locale` fijo.
+  - **Colores:** estrellas y barras solo desde `MaterialTheme.colorScheme`. Si la captura usa un color que no está
+    en el tema, preguntar: el tema no se toca sin permiso.
+  - **Accesibilidad:** la fila de estrellas debe leerse como un solo elemento («4,5 de 5 estrellas»), no como cinco
+    iconos sueltos.
+- **Qué mirar en la revisión del paso 6:** que coincida con la captura; previews claro/oscuro con casos límite
+  (sin valoraciones, 0,5, 5, barras a 0, nombre de una sola palabra, texto largo, `Today` y los plurales de 1 y de
+  varios); ningún `Color(0x…)` ni texto fijo en Kotlin; `contentDescription` correcto; ficheros pequeños; ningún
+  cálculo de redondeo o de fechas en `app`.
 - **Acuerdos de proceso:** cada implementador propone primero (ficheros, forma, tests) y espera el OK; la
   casilla la marca el revisor; los commits los hacen los estudiantes; no se añaden dependencias sin preguntar;
   la base de desarrollo no se toca sin permiso. El cambio de `AGENTS.md` (textos en `strings.xml`) no es de
