@@ -28,4 +28,10 @@ public interface EnrollmentRepository {
      * Es idempotente: si el usuario no estaba inscrito en ese curso, no hace nada y no lanza error.
      */
     void delete(UUID userId, UUID courseId);
+
+    /**
+     * Si el usuario está inscrito en el curso. Es una consulta de existencia: no trae las inscripciones ni
+     * los módulos dominados.
+     */
+    boolean isEnrolled(UUID userId, UUID courseId);
 }

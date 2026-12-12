@@ -3,8 +3,10 @@ package es.ulpgc.pamn.dominio.backend.application.opinion;
 import es.ulpgc.pamn.dominio.backend.application.course.AdjustableClock;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
 import es.ulpgc.pamn.dominio.backend.application.opinion.OpinionOutcome.Published;
+import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.InMemoryRatingRepository;
 import es.ulpgc.pamn.dominio.backend.domain.opinion.OpinionComment;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,11 +34,13 @@ class PublishOpinionTest {
     private final InMemoryOpinionRepository opinions =
             new InMemoryOpinionRepository(NAMES, new InMemoryRatingRepository());
     private final AdjustableClock clock = new AdjustableClock(START);
-    private final PublishOpinion publishOpinion = new PublishOpinion(courses, opinions, clock);
+    private final InMemoryEnrollmentRepository enrollments = new InMemoryEnrollmentRepository();
+    private final PublishOpinion publishOpinion = new PublishOpinion(courses, opinions, enrollments, clock);
 
     @BeforeEach
     void aCourseIsPublished() {
         courses.create(COURSE_ID, AUTHOR, draft());
+        List.of(READER_1, READER_2).forEach(reader -> enrollments.enroll(reader, COURSE_ID));
     }
 
     private SavedOpinion publish(UUID user, UUID course, String text) {
@@ -87,6 +91,7 @@ class PublishOpinionTest {
     @Test
     void eachUserAndCourseHasItsOwnOpinion() {
         courses.create(OTHER_COURSE_ID, AUTHOR, draft());
+        enrollments.enroll(READER_1, OTHER_COURSE_ID);
         publish(READER_1, COURSE_ID, "Uno");
         publish(READER_2, COURSE_ID, "Dos");
         publish(READER_1, OTHER_COURSE_ID, "Tres");

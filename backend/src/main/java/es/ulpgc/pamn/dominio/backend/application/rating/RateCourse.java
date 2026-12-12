@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.application.rating;
 
 import es.ulpgc.pamn.dominio.backend.application.course.CourseRepository;
+import es.ulpgc.pamn.dominio.backend.application.progress.EnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 
 import java.time.Clock;
@@ -10,18 +11,22 @@ import java.util.UUID;
 
 /**
  * Caso de uso: valorar un curso o cambiar la nota anterior. Orden de las comprobaciones (decisión N): el
- * curso existe (404), no es del solicitante (403) y la nota es válida (400). Como los cursos no se borran ni
- * cambian de autor, comprobar y después guardar no tiene condición de carrera.
+ * curso existe (404), no es del solicitante (403), el solicitante está inscrito (403) y la nota es válida
+ * (400). Como los cursos no se borran ni cambian de autor, comprobar y después guardar no tiene condición de
+ * carrera.
  */
 public final class RateCourse {
 
     private final CourseRepository courses;
     private final RatingRepository ratings;
+    private final EnrollmentRepository enrollments;
     private final Clock clock;
 
-    public RateCourse(CourseRepository courses, RatingRepository ratings, Clock clock) {
+    public RateCourse(CourseRepository courses, RatingRepository ratings, EnrollmentRepository enrollments,
+                      Clock clock) {
         this.courses = Objects.requireNonNull(courses, "courses");
         this.ratings = Objects.requireNonNull(ratings, "ratings");
+        this.enrollments = Objects.requireNonNull(enrollments, "enrollments");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -33,6 +38,9 @@ public final class RateCourse {
         }
         if (authorId.get().equals(requesterId)) {
             return new RatingOutcome.OwnCourse(courseId);
+        }
+        if (!enrollments.isEnrolled(requesterId, courseId)) {
+            return new RatingOutcome.NotEnrolled(courseId);
         }
         return RatingScore.of(stars).fold(
                 RatingOutcome.Rejected::new,

@@ -91,6 +91,8 @@ public final class OpinionController {
                     .json(new ErrorResponse(rejected.errors()));
             case OpinionOutcome.OwnCourse ignored -> ctx.status(HttpStatus.FORBIDDEN).json(ErrorResponse.of(
                     "id", ErrorCode.CANNOT_OPINE_OWN_COURSE, "No puedes opinar sobre tu propio curso."));
+            case OpinionOutcome.NotEnrolled ignored -> ctx.status(HttpStatus.FORBIDDEN).json(ErrorResponse.of(
+                    "id", ErrorCode.NOT_ENROLLED, "Debes estar inscrito en el curso para opinar sobre él."));
             case OpinionOutcome.CourseNotFound ignored -> CourseErrors.notFound(ctx, "id");
         }
     }

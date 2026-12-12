@@ -5,6 +5,7 @@ import es.ulpgc.pamn.dominio.backend.application.Authenticate;
 import es.ulpgc.pamn.dominio.backend.application.InMemorySessionRepository;
 import es.ulpgc.pamn.dominio.backend.application.InMemoryUserRepository;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
+import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.FindMyRating;
 import es.ulpgc.pamn.dominio.backend.application.rating.InMemoryRatingRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.RateCourse;
@@ -35,8 +36,8 @@ import static es.ulpgc.pamn.dominio.backend.domain.course.PublishedCourses.draft
 
 /**
  * Un Javalin real en el puerto 0 con las dos rutas de valoraciones, sin base de datos: casos de uso reales sobre
- * repositorios en memoria y {@link RequireSession} real con dos sesiones (Ana, la autora del curso publicado, y
- * Ben, un lector). Las rutas se registran aquí a mano: en {@code App} están dentro de {@code main}.
+ * repositorios en memoria y {@link RequireSession} real con tres sesiones (Ana, la autora del curso publicado;
+ * Ben, un lector inscrito, y Carla, una lectora sin inscripción). Las rutas se registran aquí a mano: en {@code App} están dentro de {@code main}.
  */
 final class RatingTestServer implements AutoCloseable {
 
@@ -48,9 +49,12 @@ final class RatingTestServer implements AutoCloseable {
     /** La autora del curso publicado ({@code PublishedCourses.AUTHOR}). */
     private static final User ANA = user(AUTHOR.id(), "Ana", "ana@ulpgc.es");
     private static final User BEN = user(UUID.fromString("00000000-0000-0000-0000-000000000002"), "Ben", "ben@ulpgc.es");
+    private static final User CARLA = user(UUID.fromString("00000000-0000-0000-0000-000000000003"), "Carla", "carla@ulpgc.es");
 
     static final SessionToken ANA_TOKEN = new SessionToken("token-de-ana");
     static final SessionToken BEN_TOKEN = new SessionToken("token-de-ben");
+    /** Carla no está inscrita en el curso. */
+    static final SessionToken CARLA_TOKEN = new SessionToken("token-de-carla");
     static final String COURSE = COURSE_ID.toString();
     static final String UNKNOWN_COURSE = "00000000-0000-0000-0000-0000000000ff";
 
@@ -65,13 +69,17 @@ final class RatingTestServer implements AutoCloseable {
         InMemoryUserRepository users = new InMemoryUserRepository();
         users.add(ANA);
         users.add(BEN);
+        users.add(CARLA);
+        InMemoryEnrollmentRepository enrollments = new InMemoryEnrollmentRepository();
+        enrollments.enroll(BEN.id(), COURSE_ID);
         InMemorySessionRepository sessions = new InMemorySessionRepository();
         sessions.add(SessionPolicy.STANDARD.start(UUID.randomUUID(), ANA.id(), ANA_TOKEN.hash(), NOW));
         sessions.add(SessionPolicy.STANDARD.start(UUID.randomUUID(), BEN.id(), BEN_TOKEN.hash(), NOW));
+        sessions.add(SessionPolicy.STANDARD.start(UUID.randomUUID(), CARLA.id(), CARLA_TOKEN.hash(), NOW));
 
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         RequireSession requireSession = new RequireSession(new Authenticate(sessions, users, SessionPolicy.STANDARD, clock));
-        RatingController controller = new RatingController(new RateCourse(courses, ratings, clock),
+        RatingController controller = new RatingController(new RateCourse(courses, ratings, enrollments, clock),
                 new FindMyRating(courses, ratings));
 
         server = Javalin.create(config -> {

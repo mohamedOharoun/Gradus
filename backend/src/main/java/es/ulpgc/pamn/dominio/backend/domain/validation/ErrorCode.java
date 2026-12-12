@@ -53,5 +53,7 @@ public enum ErrorCode {
     /** La opinión falta, está en blanco o pasa de 500 caracteres (campo «comment», respuesta 400). */
     INVALID_OPINION,
     /** El autor de un curso intenta opinar sobre él (campo «id», respuesta 403). */
-    CANNOT_OPINE_OWN_COURSE
+    CANNOT_OPINE_OWN_COURSE,
+    /** Quien valora un curso u opina sobre él no está inscrito en él (campo «id», respuesta 403). */
+    NOT_ENROLLED
 }

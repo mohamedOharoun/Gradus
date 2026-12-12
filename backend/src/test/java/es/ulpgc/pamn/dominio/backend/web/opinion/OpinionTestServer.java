@@ -6,6 +6,7 @@ import es.ulpgc.pamn.dominio.backend.application.InMemorySessionRepository;
 import es.ulpgc.pamn.dominio.backend.application.InMemoryUserRepository;
 import es.ulpgc.pamn.dominio.backend.application.course.AdjustableClock;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
+import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.opinion.DeleteMyOpinion;
 import es.ulpgc.pamn.dominio.backend.application.opinion.FindMyOpinion;
 import es.ulpgc.pamn.dominio.backend.application.opinion.InMemoryOpinionRepository;
@@ -44,7 +45,7 @@ import static es.ulpgc.pamn.dominio.backend.domain.course.PublishedCourses.draft
 /**
  * Un Javalin real en el puerto 0 con las cuatro rutas de opiniones, sin base de datos: casos de uso reales sobre
  * repositorios en memoria y {@link RequireSession} real. Ana es la autora del curso publicado; Ben, Carla y Dani
- * son lectores. Las rutas se registran aquí a mano: en {@code App} están dentro de {@code main}.
+ * son lectores inscritos y Eva es una lectora sin inscripción. Las rutas se registran aquí a mano: en {@code App} están dentro de {@code main}.
  */
 final class OpinionTestServer implements AutoCloseable {
 
@@ -58,11 +59,13 @@ final class OpinionTestServer implements AutoCloseable {
     static final User BEN = user(readerId(2), "Ben", "ben@ulpgc.es");
     static final User CARLA = user(readerId(3), "Carla", "carla@ulpgc.es");
     static final User DANI = user(readerId(4), "Dani", "dani@ulpgc.es");
+    static final User EVA = user(readerId(5), "Eva", "eva@ulpgc.es");
 
     static final SessionToken ANA_TOKEN = new SessionToken("token-de-ana");
     static final SessionToken BEN_TOKEN = new SessionToken("token-de-ben");
     static final SessionToken CARLA_TOKEN = new SessionToken("token-de-carla");
     static final SessionToken DANI_TOKEN = new SessionToken("token-de-dani");
+    static final SessionToken EVA_TOKEN = new SessionToken("token-de-eva");
     static final String COURSE = COURSE_ID.toString();
     static final String UNKNOWN_COURSE = "00000000-0000-0000-0000-0000000000ff";
 
@@ -74,7 +77,9 @@ final class OpinionTestServer implements AutoCloseable {
     OpinionTestServer() {
         InMemoryCourseRepository courses = new InMemoryCourseRepository();
         courses.create(COURSE_ID, AUTHOR, draft());
-        List<User> everyone = List.of(ANA, BEN, CARLA, DANI);
+        List<User> everyone = List.of(ANA, BEN, CARLA, DANI, EVA);
+        InMemoryEnrollmentRepository enrollments = new InMemoryEnrollmentRepository();
+        List.of(BEN, CARLA, DANI).forEach(reader -> enrollments.enroll(reader.id(), COURSE_ID));
         Map<UUID, String> names = everyone.stream()
                 .collect(Collectors.toMap(User::id, user -> user.name().value()));
         InMemoryOpinionRepository opinions = new InMemoryOpinionRepository(names, ratings);
@@ -82,12 +87,12 @@ final class OpinionTestServer implements AutoCloseable {
         InMemoryUserRepository users = new InMemoryUserRepository();
         everyone.forEach(users::add);
         InMemorySessionRepository sessions = new InMemorySessionRepository();
-        Map.of(ANA, ANA_TOKEN, BEN, BEN_TOKEN, CARLA, CARLA_TOKEN, DANI, DANI_TOKEN).forEach((user, token) ->
+        Map.of(ANA, ANA_TOKEN, BEN, BEN_TOKEN, CARLA, CARLA_TOKEN, DANI, DANI_TOKEN, EVA, EVA_TOKEN).forEach((user, token) ->
                 sessions.add(SessionPolicy.STANDARD.start(UUID.randomUUID(), user.id(), token.hash(), NOW)));
 
         RequireSession requireSession = new RequireSession(new Authenticate(sessions, users, SessionPolicy.STANDARD, clock));
         OpinionController controller = new OpinionController(
-                new PublishOpinion(courses, opinions, clock),
+                new PublishOpinion(courses, opinions, enrollments, clock),
                 new FindMyOpinion(courses, opinions),
                 new DeleteMyOpinion(courses, opinions),
                 new ListCourseOpinions(courses, ratings, opinions));

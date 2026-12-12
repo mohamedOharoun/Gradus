@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.application.opinion;
 
 import es.ulpgc.pamn.dominio.backend.application.course.AdjustableClock;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
+import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.InMemoryRatingRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -20,6 +21,7 @@ class OpinionUseCaseNullsTest {
     private final InMemoryCourseRepository courses = new InMemoryCourseRepository();
     private final InMemoryOpinionRepository opinions =
             new InMemoryOpinionRepository(NAMES, new InMemoryRatingRepository());
+    private final InMemoryEnrollmentRepository enrollments = new InMemoryEnrollmentRepository();
     private final AdjustableClock clock = new AdjustableClock(START);
 
     private static void assertAllRejected(List<Executable> calls) {
@@ -29,9 +31,10 @@ class OpinionUseCaseNullsTest {
     @Test
     void theUseCasesNeedAllTheirDependencies() {
         assertAllRejected(List.of(
-                () -> new PublishOpinion(null, opinions, clock),
-                () -> new PublishOpinion(courses, null, clock),
-                () -> new PublishOpinion(courses, opinions, null),
+                () -> new PublishOpinion(null, opinions, enrollments, clock),
+                () -> new PublishOpinion(courses, null, enrollments, clock),
+                () -> new PublishOpinion(courses, opinions, null, clock),
+                () -> new PublishOpinion(courses, opinions, enrollments, null),
                 () -> new FindMyOpinion(null, opinions),
                 () -> new FindMyOpinion(courses, null),
                 () -> new DeleteMyOpinion(null, opinions),
@@ -40,7 +43,7 @@ class OpinionUseCaseNullsTest {
 
     @Test
     void theRequesterAndTheCourseAreRequired() {
-        PublishOpinion publish = new PublishOpinion(courses, opinions, clock);
+        PublishOpinion publish = new PublishOpinion(courses, opinions, enrollments, clock);
         FindMyOpinion find = new FindMyOpinion(courses, opinions);
         DeleteMyOpinion delete = new DeleteMyOpinion(courses, opinions);
 

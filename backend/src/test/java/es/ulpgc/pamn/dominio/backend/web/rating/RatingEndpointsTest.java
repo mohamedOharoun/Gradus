@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import static es.ulpgc.pamn.dominio.backend.web.rating.RatingTestServer.ANA_TOKEN;
 import static es.ulpgc.pamn.dominio.backend.web.rating.RatingTestServer.BEN_TOKEN;
+import static es.ulpgc.pamn.dominio.backend.web.rating.RatingTestServer.CARLA_TOKEN;
 import static es.ulpgc.pamn.dominio.backend.web.rating.RatingTestServer.COURSE;
 import static es.ulpgc.pamn.dominio.backend.web.rating.RatingTestServer.UNKNOWN_COURSE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -29,6 +30,8 @@ class RatingEndpointsTest {
             + "\"message\":\"La valoración va de 0,5 a 5 estrellas, en pasos de 0,5.\"}]}";
     private static final String OWN_COURSE = "{\"errors\":[{\"field\":\"id\",\"code\":\"CANNOT_RATE_OWN_COURSE\","
             + "\"message\":\"No puedes valorar tu propio curso.\"}]}";
+    private static final String NOT_ENROLLED = "{\"errors\":[{\"field\":\"id\",\"code\":\"NOT_ENROLLED\","
+            + "\"message\":\"Debes estar inscrito en el curso para valorarlo.\"}]}";
     private static final String MALFORMED_BODY = "{\"errors\":[{\"field\":\"body\",\"code\":\"MALFORMED_BODY\","
             + "\"message\":\"El cuerpo de la petición no es un JSON válido.\"}]}";
 
@@ -99,6 +102,43 @@ class RatingEndpointsTest {
     @Test
     void theOwnCourseIsForbiddenBeforeTheNoteIsChecked() throws Exception {
         assertEquals(403, server.put(COURSE, ANA_TOKEN, "{\"stars\": 4.3}").status());
+    }
+
+    @Test
+    void aReaderNotEnrolledAnswers403InTheIdFieldAndSavesNothing() throws Exception {
+        Reply reply = server.put(COURSE, CARLA_TOKEN, "{\"stars\": 4.5}");
+
+        assertEquals(403, reply.status());
+        assertEquals(NOT_ENROLLED, reply.body());
+        assertEquals("{\"stars\":null}", server.get(COURSE, CARLA_TOKEN).body());
+    }
+
+    @Test
+    void theMissingEnrollmentIsForbiddenBeforeTheNoteIsChecked() throws Exception {
+        Reply reply = server.put(COURSE, CARLA_TOKEN, "{\"stars\": 4.3}");
+
+        assertEquals(403, reply.status());
+        assertEquals(NOT_ENROLLED, reply.body());
+    }
+
+    @Test
+    void anEnrolledReaderWithAnInvalidNoteStillAnswers400() throws Exception {
+        assertEquals(INVALID_RATING, server.put(COURSE, BEN_TOKEN, "{\"stars\": 4.3}").body());
+    }
+
+    @Test
+    void anUnknownCourseIsNotFoundBeforeTheEnrollmentIsChecked() throws Exception {
+        assertEquals(404, server.put(UNKNOWN_COURSE, CARLA_TOKEN, "{\"stars\": 4.5}").status());
+    }
+
+    @Test
+    void aMalformedBodyIsReportedBeforeTheEnrollmentIsChecked() throws Exception {
+        assertEquals(400, server.put(COURSE, CARLA_TOKEN, "no es JSON").status());
+    }
+
+    @Test
+    void readingMyRatingDoesNotRequireEnrollment() throws Exception {
+        assertEquals(200, server.get(COURSE, CARLA_TOKEN).status());
     }
 
     @Test

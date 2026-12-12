@@ -186,6 +186,11 @@ class SyncProgressMergeTest {
             @Override
             public void delete(UUID userId, UUID courseId) {
             }
+
+            @Override
+            public boolean isEnrolled(UUID userId, UUID courseId) {
+                return false;
+            }
         };
 
         IllegalStateException thrown = assertThrows(IllegalStateException.class,

@@ -2,9 +2,11 @@ package es.ulpgc.pamn.dominio.backend.application.rating;
 
 import es.ulpgc.pamn.dominio.backend.application.course.AdjustableClock;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
+import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingOutcome.Rated;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,11 +31,13 @@ class RateCourseTest {
     private final InMemoryCourseRepository courses = new InMemoryCourseRepository();
     private final InMemoryRatingRepository ratings = new InMemoryRatingRepository();
     private final AdjustableClock clock = new AdjustableClock(START);
-    private final RateCourse rateCourse = new RateCourse(courses, ratings, clock);
+    private final InMemoryEnrollmentRepository enrollments = new InMemoryEnrollmentRepository();
+    private final RateCourse rateCourse = new RateCourse(courses, ratings, enrollments, clock);
 
     @BeforeEach
     void aCourseIsPublished() {
         courses.create(COURSE_ID, AUTHOR, draft());
+        List.of(READER_1, READER_2, READER_3).forEach(reader -> enrollments.enroll(reader, COURSE_ID));
     }
 
     private Rated rate(UUID user, UUID course, double stars) {
@@ -129,6 +133,7 @@ class RateCourseTest {
     @Test
     void theRatingsOfOneCourseDoNotAffectAnother() {
         courses.create(OTHER_COURSE_ID, AUTHOR, draft());
+        enrollments.enroll(READER_1, OTHER_COURSE_ID);
         rate(READER_1, COURSE_ID, 5);
 
         Rated other = rate(READER_1, OTHER_COURSE_ID, 2);

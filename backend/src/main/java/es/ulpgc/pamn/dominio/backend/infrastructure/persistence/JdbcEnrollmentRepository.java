@@ -51,6 +51,10 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
             WHERE user_id = ? AND course_id = ?
             """;
 
+    private static final String EXISTS_ENROLLMENT = """
+            SELECT EXISTS (SELECT 1 FROM enrollments WHERE user_id = ? AND course_id = ?)
+            """;
+
     private final Transactions transactions;
 
     public JdbcEnrollmentRepository(DataSource dataSource) {
@@ -97,6 +101,22 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
                 delete.executeUpdate();
             }
             return null;
+        });
+    }
+
+    /** Una sola consulta de existencia ({@code EXISTS}): PostgreSQL devuelve una fila con un booleano. */
+    @Override
+    public boolean isEnrolled(UUID userId, UUID courseId) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(courseId, "courseId");
+        return transactions.inTransaction(connection -> {
+            try (PreparedStatement exists = connection.prepareStatement(EXISTS_ENROLLMENT)) {
+                exists.setObject(1, userId);
+                exists.setObject(2, courseId);
+                try (ResultSet row = exists.executeQuery()) {
+                    return row.next() && row.getBoolean(1);
+                }
+            }
         });
     }
 

@@ -30,9 +30,11 @@ conectadas al backend real.
 ## Decisiones aprobadas (2026-12-12)
 
 - **D1. Quién valora u opina:** con sesión, **inscrito** (según `EnrollmentStore`) y **no autor**. Los demás
-  ven el resumen y la lista, sin la tarjeta «¿Qué te está pareciendo el curso?». El backend **no** exige
-  inscripción: se comprueba solo en la app (la inscripción llega al servidor con retraso y exigirla daría
-  403 a recién inscritos). Ver «Pendiente».
+  ven el resumen y la lista, sin la tarjeta «¿Qué te está pareciendo el curso?». **Actualizado en el paso 12
+  (2026-12-12):** el backend **también** exige inscripción en `PUT ratings/me` y `PUT opinions/me` (403
+  `NOT_ENROLLED`, campo `id`, después del 403 del autor y antes del 400). Como la inscripción llega al servidor con
+  retraso, un recién inscrito puede recibir ese 403: la app lo traduce y pide una sincronización en el paso 13.
+  `DELETE opinions/me` y las lecturas no la exigen. Ver «Pendiente».
 - **D2. Estrellas en la hoja:** enteras de 1 a 5, con etiqueta: Muy malo · Malo · Normal · Bueno · Excelente.
   La media y las notas ajenas se pintan con medias estrellas. Si `ratings/me` devolviera una media estrella
   (de otro cliente), la hoja preselecciona la entera superior.
@@ -401,7 +403,7 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     `qa-autor` y «QA Opiniones» no se pueden borrar por diseño (autor): se pregunta qué hacer, sin SQL por defecto.
     Quitar la contraseña de las cuentas de «Pendiente».
   - `mvn test` en verde. «Pendiente» al día.
-- [ ] **12. Backend: exigir inscripción para valorar y opinar (D1)** (`backend/`). Sonnet · esfuerzo medio.
+- [x] **12. Backend: exigir inscripción para valorar y opinar (D1)** (`backend/`). Sonnet · esfuerzo medio.
   - `PUT ratings/me` y `PUT opinions/me` responden **403 `NOT_ENROLLED`** si quien escribe no está inscrito. El
     autor sigue recibiendo su 403 propio (`CANNOT_RATE_OWN_COURSE` / `CANNOT_OPINE_OWN_COURSE`): la comprobación
     de inscripción va justo después de la del autor, respetando el orden actual frente a la validación (400).
@@ -743,6 +745,30 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   `rating: {average: null, count: 0}`. Borrados por la API `qa-2`, `qa-3` y `qa-lector` (204). `mvn -q test` en verde.
   No hay test nuevo: es solo SQL y los tests del backend no usan PostgreSQL real.
 
+## Progreso · Paso 12 — revisado (2026-12-12)
+
+- **Cambio:** `PUT ratings/me` y `PUT opinions/me` responden 403 `NOT_ENROLLED` (campo `id`) a quien no está inscrito.
+  Orden fijado en los dos casos de uso: curso (404) → autor (403 propio) → inscripción (403) → validación (400) →
+  guardar. `DELETE opinions/me`, `GET ratings/me`, `GET opinions/me` y `GET opinions` no cambian y no reciben el
+  `EnrollmentRepository` (`FindMyRating`, `FindMyOpinion`, `DeleteMyOpinion`, `ListCourseOpinions` intactos).
+- **Ficheros:** `EnrollmentRepository.isEnrolled(userId, courseId)`; `JdbcEnrollmentRepository` con
+  `SELECT EXISTS (SELECT 1 FROM enrollments WHERE user_id = ? AND course_id = ?)` (una fila, sin módulos);
+  `RatingOutcome.NotEnrolled` y `OpinionOutcome.NotEnrolled` (en los `permits`); `RateCourse` y `PublishOpinion`
+  reciben el repositorio; los dos controladores traducen a 403; `ErrorCode.NOT_ENROLLED` al final; `App.java` crea el
+  repositorio de inscripciones antes y lo comparte.
+- **Contrato:** `backend/docs/api-cursos.md` («Valoraciones», «Opiniones», orden de comprobaciones y tabla de códigos).
+- **Tests:** guardas de `RateCourse` y `PublishOpinion` (no inscrito, inscrito en otro curso, autor no inscrito, 404 y
+  400 frente a la inscripción, nada guardado, la baja no borra lo hecho); HTTP en `RatingEndpointsTest` y
+  `OpinionEndpointsTest` (403 con `id`, orden frente a 400/404/cuerpo ilegible, `DELETE` y lecturas sin inscripción);
+  `JdbcEnrollmentRepositoryIsEnrolledTest` (SQL, parámetros, true/false, error SQL, nulos); `ErrorCodeTest` con el
+  código nuevo; `InMemoryEnrollmentRepository` ahora pública con `enroll`. Otras tres falsas de `EnrollmentRepository`
+  (`SyncProgressMergeTest`, `UnenrollCourseTest`, `ProgressControllerTest`) solo implementan `isEnrolled`.
+  `mvn -q test` en verde.
+- **Curl en vivo: no hecho.** No hay contraseña de `qa-autor` (el paso 11 la quitó de «Pendiente») y el servidor en
+  marcha (puerto 7070) no se ha reiniciado con este código; no se han creado cuentas. Lo cubren los tests HTTP.
+  Para probarlo a mano: reiniciar el servidor, iniciar sesión con `qa-autor` y `PUT .../ratings/me` con
+  `{"stars":0}` sobre un curso de moha → 403 `NOT_ENROLLED`.
+
 ## Pendiente
 
 - D1 en el backend: decidido hacerlo (2026-12-12), pasos 12 y 13.
@@ -762,22 +788,25 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Estado (2026-12-12):** pasos 1 a 11 revisados y aprobados. El 11 arregló el 500 al borrar un usuario con
-  valoraciones (migración `009`, aplicada en la base de desarrollo). Siguiente: **paso 12**.
-- **Paso 12 — Backend: exigir inscripción para valorar y opinar (D1).** Sonnet · esfuerzo medio. Ver la casilla 12.
-  - `PUT ratings/me` y `PUT opinions/me` → **403 `NOT_ENROLLED`** si quien escribe no está inscrito.
-    `DELETE opinions/me` y las lecturas no cambian.
+- **Estado (2026-12-12):** pasos 1 a 12 revisados y aprobados. El 12 hizo que el backend responda 403 `NOT_ENROLLED`
+  (campo `id`) en `PUT ratings/me` y `PUT opinions/me` a quien no está inscrito (el autor recibe antes su 403
+  propio). Siguiente: **paso 13**.
+- **Paso 13 — App: el nuevo 403 `NOT_ENROLLED`** (`sharedLogic` + `app`). Sonnet · esfuerzo medio. Ver la casilla 13.
+  - En `rate` y `saveOpinion`: 403 con código `NOT_ENROLLED` → desenlace nuevo `NotEnrolled`.
+  - `ReviewFailure.NOT_ENROLLED` y su traducción en `SubmitCourseReview` (por llamada).
+  - La hoja, con ese fallo (o parcial con ese motivo), pide `ProgressSync.requestSync()` **una vez** y muestra
+    «Tu inscripción aún se está sincronizando. Inténtalo en un momento.»; sigue abierta y se puede reintentar.
   - **Riesgos:**
-    - **Orden de las comprobaciones:** el autor sigue recibiendo su 403 propio (`CANNOT_RATE_OWN_COURSE` /
-      `CANNOT_OPINE_OWN_COURSE`) aunque no esté inscrito, así que la inscripción se comprueba justo después de la del
-      autor. Hay que respetar el orden actual frente al 400 de validación y al 404 del curso, y fijarlo con tests.
-    - **`EnrollmentRepository`:** una consulta de existencia (`EXISTS` / `SELECT 1`), sin traer todas las
-      inscripciones; en la implementación JDBC y en la falsa de los tests.
-    - **Contrato:** `backend/docs/api-cursos.md` («Valoraciones», «Opiniones», tabla de códigos) y la nota de D1 en
-      este documento. `ErrorCode.NOT_ENROLLED` va al final del enum.
-  - Tests JUnit de la casilla 12 (lista mínima). `mvn test` en verde.
-- **Después:** paso 13 (la app traduce el nuevo 403).
+    - **No romper la regla del paso 4:** cualquier otro 403 (otro código o cuerpo ilegible) sigue siendo
+      `OwnCourse`. Solo el código exacto `NOT_ENROLLED` da `NotEnrolled`; fijarlo con tests.
+    - **`ApiErrorCode.NOT_ENROLLED`:** en la misma posición que en `ErrorCode.java` (al final, después de
+      `CANNOT_OPINE_OWN_COURSE`), con su test espejo.
+    - **Inyección de `ProgressSync`:** por la factoría del ViewModel de la hoja, sin `AppContainer` dentro del
+      ViewModel; en los tests, una falsa que cuente las llamadas (exactamente una por fallo).
+  - Tests: TDD en `sharedLogic` (sin comas) y JVM en `app`; prueba en el emulador (inscribirse sin red, volver la red
+    y valorar al momento, o lo más cercano reproducible).
 - **Sigue pendiente para los estudiantes:** TalkBack real y «4,5» en español (ver «Pendiente»); datos que quedan:
-  `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta».
+  `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta»; el curl en vivo del paso 12 (reiniciar el
+  servidor antes).
 - **Acuerdos de proceso:** la casilla la marca el revisor; los commits los hacen los estudiantes. El cambio de
-  `AGENTS.md` no es de este trabajo: dejarlo fuera del commit del paso 11.
+  `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.

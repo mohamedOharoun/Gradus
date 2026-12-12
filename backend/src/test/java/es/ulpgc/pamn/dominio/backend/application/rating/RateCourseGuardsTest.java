@@ -2,7 +2,9 @@ package es.ulpgc.pamn.dominio.backend.application.rating;
 
 import es.ulpgc.pamn.dominio.backend.application.course.AdjustableClock;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
+import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingOutcome.CourseNotFound;
+import es.ulpgc.pamn.dominio.backend.application.rating.RatingOutcome.NotEnrolled;
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingOutcome.OwnCourse;
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingOutcome.Rejected;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
@@ -17,7 +19,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.List;
 import java.util.Optional;
 
+import static es.ulpgc.pamn.dominio.backend.application.rating.RatingFixtures.OTHER_COURSE_ID;
 import static es.ulpgc.pamn.dominio.backend.application.rating.RatingFixtures.READER_1;
+import static es.ulpgc.pamn.dominio.backend.application.rating.RatingFixtures.READER_2;
 import static es.ulpgc.pamn.dominio.backend.application.rating.RatingFixtures.START;
 import static es.ulpgc.pamn.dominio.backend.application.rating.RatingFixtures.UNKNOWN_COURSE_ID;
 import static es.ulpgc.pamn.dominio.backend.domain.course.PublishedCourses.AUTHOR;
@@ -27,18 +31,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 /**
- * Valorar rechazado: curso inexistente (404), curso propio (403) y nota inválida (400), siempre en ese orden
- * (decisión N), y sin guardar nada.
+ * Valorar rechazado: curso inexistente (404), curso propio (403), sin inscripción (403) y nota inválida (400),
+ * siempre en ese orden (decisión N y D1), y sin guardar nada.
  */
 class RateCourseGuardsTest {
 
     private final InMemoryCourseRepository courses = new InMemoryCourseRepository();
     private final InMemoryRatingRepository ratings = new InMemoryRatingRepository();
-    private final RateCourse rateCourse = new RateCourse(courses, ratings, new AdjustableClock(START));
+    private final InMemoryEnrollmentRepository enrollments = new InMemoryEnrollmentRepository();
+    private final RateCourse rateCourse =
+            new RateCourse(courses, ratings, enrollments, new AdjustableClock(START));
 
     @BeforeEach
     void aCourseIsPublished() {
         courses.create(COURSE_ID, AUTHOR, draft());
+        enrollments.enroll(READER_1, COURSE_ID);
     }
 
     @Test
@@ -119,5 +126,52 @@ class RateCourseGuardsTest {
         Rejected rejected = assertInstanceOf(Rejected.class, rateCourse.rate(READER_1, COURSE_ID, null));
 
         assertEquals(List.of(ErrorCode.INVALID_RATING), rejected.errors().stream().map(ValidationError::code).toList());
+    }
+
+    @Test
+    void aReaderNotEnrolledCannotRate() {
+        assertEquals(new NotEnrolled(COURSE_ID), rateCourse.rate(READER_2, COURSE_ID, 4.5));
+    }
+
+    @Test
+    void nothingIsStoredWhenTheReaderIsNotEnrolled() {
+        rateCourse.rate(READER_2, COURSE_ID, 4.5);
+
+        assertEquals(0, ratings.ratingCount());
+    }
+
+    @Test
+    void beingEnrolledInAnotherCourseIsNotEnough() {
+        enrollments.enroll(READER_2, OTHER_COURSE_ID);
+
+        assertEquals(new NotEnrolled(COURSE_ID), rateCourse.rate(READER_2, COURSE_ID, 4.5));
+    }
+
+    @Test
+    void anAuthorNotEnrolledGetsTheOwnCourseOutcome() {
+        assertEquals(new OwnCourse(COURSE_ID), rateCourse.rate(AUTHOR.id(), COURSE_ID, 4.5));
+    }
+
+    @Test
+    void anUnknownCourseWinsOverMissingEnrollment() {
+        assertEquals(new CourseNotFound(UNKNOWN_COURSE_ID), rateCourse.rate(READER_2, UNKNOWN_COURSE_ID, 4.5));
+    }
+
+    @Test
+    void missingEnrollmentWinsOverAnInvalidScore() {
+        assertEquals(new NotEnrolled(COURSE_ID), rateCourse.rate(READER_2, COURSE_ID, 4.3));
+    }
+
+    @Test
+    void anEnrolledReaderWithAnInvalidScoreIsRejected() {
+        assertInstanceOf(Rejected.class, rateCourse.rate(READER_1, COURSE_ID, 4.3));
+    }
+
+    @Test
+    void unenrollingKeepsTheRatingAlreadyMade() {
+        rateCourse.rate(READER_1, COURSE_ID, 5.0);
+        enrollments.delete(READER_1, COURSE_ID);
+
+        assertEquals(Optional.of(new RatingScore(10)), ratings.find(COURSE_ID, READER_1));
     }
 }

@@ -306,6 +306,12 @@ class ProgressControllerTest {
                 return remaining.isEmpty() ? null : remaining;
             });
         }
+
+        @Override
+        public boolean isEnrolled(UUID userId, UUID courseId) {
+            return byUser.getOrDefault(userId, List.of()).stream()
+                    .anyMatch(enrollment -> enrollment.courseId().equals(courseId));
+        }
     }
 
     private static final class FakeUserRepository implements UserRepository {

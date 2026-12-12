@@ -143,6 +143,11 @@ class UnenrollCourseTest {
             public void delete(UUID userId, UUID courseId) {
                 throw failure;
             }
+
+            @Override
+            public boolean isEnrolled(UUID userId, UUID courseId) {
+                return false;
+            }
         };
 
         IllegalStateException thrown = assertThrows(IllegalStateException.class,

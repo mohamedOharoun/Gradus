@@ -89,7 +89,9 @@ los cursos publicados por el usuario de la sesión, ordenados por `publishedAt` 
 
 Un usuario con sesión valora un curso de 0,5 a 5 estrellas, en pasos de 0,5 (0,5 · 1 · 1,5 … 5). Hay una
 valoración por usuario y curso: valorar otra vez **sustituye** la nota anterior. Es del curso entero, no de
-una versión. El autor no puede valorar su propio curso.
+una versión. El autor no puede valorar su propio curso y hay que estar **inscrito** en el curso (la inscripción
+llega al servidor con `POST /api/progress/sync` y se retira con la baja
+(`DELETE /api/progress/enrollments/{courseId}`); darse de baja no borra la nota ya hecha).
 
 **`PUT /api/courses/{id}/ratings/me`**: cuerpo `{ "stars": 4.5 }`. Respuesta 200, con la nota guardada y la
 valoración del curso, que ya la incluye:
@@ -106,8 +108,9 @@ valoración del curso, que ya la incluye:
   `stars` que no es un número (`"abc"`): 400 `MALFORMED_BODY` en `body`. (`{"stars": null}` es otra cosa: un
   objeto sin nota, 400 `INVALID_RATING`.)
 - Orden de las comprobaciones: sesión (401) → `{id}` es un UUID (404) → cuerpo legible (400
-  `MALFORMED_BODY`) → el curso existe (404) → no eres el autor (403) → nota válida (400 `INVALID_RATING`). Un
-  cuerpo que no es JSON da 400 aunque el curso no exista.
+  `MALFORMED_BODY`) → el curso existe (404) → no eres el autor (403 `CANNOT_RATE_OWN_COURSE`) → estás inscrito (403
+  `NOT_ENROLLED`, en `id`) → nota válida (400 `INVALID_RATING`). Un cuerpo que no es JSON da 400 aunque el curso
+  no exista. Un autor sin inscripción recibe su 403 propio.
 - Repetir la misma petición deja el mismo estado.
 
 **`GET /api/courses/{id}/ratings/me`**: la nota del usuario, `{ "stars": 4.5 }`, o `{ "stars": null }` si aún
@@ -117,7 +120,9 @@ no ha valorado el curso (también el autor sobre su propio curso). El 404 es sol
 
 Un usuario con sesión escribe **una opinión de texto** por curso, de **1 a 500 caracteres**. Es independiente de
 las estrellas: se puede opinar sin valorar, valorar sin opinar, y borrar una cosa deja la otra intacta. El autor
-no puede opinar sobre su propio curso. Es del curso entero, no de una versión. No se exige estar inscrito.
+no puede opinar sobre su propio curso y hay que estar **inscrito** en él (darse de baja no borra la opinión ya
+publicada). Es del curso entero, no de una versión. Borrar la opinión (`DELETE`) y las lecturas no exigen
+inscripción.
 
 **`PUT /api/courses/{id}/opinions/me`** (publicar o editar): cuerpo `{ "comment": "Por fin entiendo Dijkstra." }`.
 Respuesta 200:
@@ -134,8 +139,8 @@ Respuesta 200:
 - Un cuerpo que no es JSON, está vacío, es literalmente `null`, no es un objeto, trae un campo desconocido o un
   `comment` que es una lista o un objeto: 400 `MALFORMED_BODY` en `body`.
 - Orden de las comprobaciones: sesión (401) → `{id}` es un UUID (404) → cuerpo legible (400
-  `MALFORMED_BODY`) → el curso existe (404) → no eres el autor (403 `CANNOT_OPINE_OWN_COURSE`) → comentario
-  válido (400 `INVALID_OPINION`).
+  `MALFORMED_BODY`) → el curso existe (404) → no eres el autor (403 `CANNOT_OPINE_OWN_COURSE`) → estás
+  inscrito (403 `NOT_ENROLLED`, en `id`) → comentario válido (400 `INVALID_OPINION`).
 
 **`GET /api/courses/{id}/opinions/me`**: la opinión del usuario, con la misma forma que la respuesta del `PUT`. Si
 no ha opinado (también el autor sobre su propio curso), 200 con los tres campos a `null`:
@@ -214,6 +219,7 @@ su histograma y una página de opiniones.
 | `CANNOT_RATE_OWN_COURSE` | 403 | `id` | El autor intenta valorar su propio curso |
 | `INVALID_OPINION` | 400 | `comment` | El comentario falta, está vacío, pasa de 500 caracteres o contiene U+0000 |
 | `CANNOT_OPINE_OWN_COURSE` | 403 | `id` | El autor intenta opinar sobre su propio curso |
+| `NOT_ENROLLED` | 403 | `id` | Valora u opina quien no está inscrito en el curso (el autor recibe antes su 403 propio) |
 
 Los códigos de los problemas del curso (`errors`/`warnings` del informe) están en §3.3 de la
 especificación; la app no necesita traducirlos.

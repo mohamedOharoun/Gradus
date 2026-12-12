@@ -14,6 +14,7 @@ import static es.ulpgc.pamn.dominio.backend.web.opinion.OpinionTestServer.ANA_TO
 import static es.ulpgc.pamn.dominio.backend.web.opinion.OpinionTestServer.BEN_TOKEN;
 import static es.ulpgc.pamn.dominio.backend.web.opinion.OpinionTestServer.CARLA_TOKEN;
 import static es.ulpgc.pamn.dominio.backend.web.opinion.OpinionTestServer.COURSE;
+import static es.ulpgc.pamn.dominio.backend.web.opinion.OpinionTestServer.EVA_TOKEN;
 import static es.ulpgc.pamn.dominio.backend.web.opinion.OpinionTestServer.UNKNOWN_COURSE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,6 +34,8 @@ class OpinionEndpointsTest {
             + "\"message\":\"La opinión debe tener entre 1 y 500 caracteres.\"}]}";
     private static final String OWN_COURSE = "{\"errors\":[{\"field\":\"id\",\"code\":\"CANNOT_OPINE_OWN_COURSE\","
             + "\"message\":\"No puedes opinar sobre tu propio curso.\"}]}";
+    private static final String NOT_ENROLLED = "{\"errors\":[{\"field\":\"id\",\"code\":\"NOT_ENROLLED\","
+            + "\"message\":\"Debes estar inscrito en el curso para opinar sobre él.\"}]}";
     private static final String MALFORMED_BODY = "{\"errors\":[{\"field\":\"body\",\"code\":\"MALFORMED_BODY\","
             + "\"message\":\"El cuerpo de la petición no es un JSON válido.\"}]}";
     private static final String NO_OPINION = "{\"comment\":null,\"createdAt\":null,\"updatedAt\":null}";
@@ -104,6 +107,11 @@ class OpinionEndpointsTest {
     }
 
     @Test
+    void anEnrolledReaderWithAnInvalidCommentStillAnswers400() throws Exception {
+        assertEquals(INVALID_OPINION, server.put(COURSE, BEN_TOKEN, "{}").body());
+    }
+
+    @Test
     void aCommentWithTheNullCharacterAnswers400AndNeverReachesTheRepository() throws Exception {
         // El texto JSON lleva el escape de seis caracteres; Jackson lo convierte en U+0000.
         Reply reply = server.put(COURSE, BEN_TOKEN, "{\"comment\": \"Muy\\u0000claro\"}");
@@ -120,6 +128,40 @@ class OpinionEndpointsTest {
         assertEquals(403, reply.status());
         assertEquals(OWN_COURSE, reply.body());
         assertEquals(NO_OPINION, server.mine(COURSE, ANA_TOKEN).body());
+    }
+
+    @Test
+    void aReaderNotEnrolledGets403InTheIdFieldAndNothingIsSaved() throws Exception {
+        Reply reply = server.put(COURSE, EVA_TOKEN, GOOD);
+
+        assertEquals(403, reply.status());
+        assertEquals(NOT_ENROLLED, reply.body());
+        assertEquals(NO_OPINION, server.mine(COURSE, EVA_TOKEN).body());
+    }
+
+    @Test
+    void theMissingEnrollmentIsForbiddenBeforeTheCommentIsChecked() throws Exception {
+        Reply reply = server.put(COURSE, EVA_TOKEN, "{}");
+
+        assertEquals(403, reply.status());
+        assertEquals(NOT_ENROLLED, reply.body());
+    }
+
+    @Test
+    void anUnknownCourseIsNotFoundBeforeTheEnrollmentIsChecked() throws Exception {
+        assertEquals(404, server.put(UNKNOWN_COURSE, EVA_TOKEN, GOOD).status());
+    }
+
+    @Test
+    void aMalformedBodyIsReportedBeforeTheEnrollmentIsChecked() throws Exception {
+        assertEquals(400, server.put(COURSE, EVA_TOKEN, "no es JSON").status());
+    }
+
+    @Test
+    void deletingAndReadingStillWorkWithoutEnrollment() throws Exception {
+        assertEquals(204, server.delete(COURSE, EVA_TOKEN).status());
+        assertEquals(NO_OPINION, server.mine(COURSE, EVA_TOKEN).body());
+        assertEquals(200, server.list(COURSE, "").status());
     }
 
     @Test

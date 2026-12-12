@@ -59,6 +59,8 @@ public final class RatingController {
                     .json(new ErrorResponse(rejected.errors()));
             case RatingOutcome.OwnCourse ignored -> ctx.status(HttpStatus.FORBIDDEN).json(ErrorResponse.of(
                     "id", ErrorCode.CANNOT_RATE_OWN_COURSE, "No puedes valorar tu propio curso."));
+            case RatingOutcome.NotEnrolled ignored -> ctx.status(HttpStatus.FORBIDDEN).json(ErrorResponse.of(
+                    "id", ErrorCode.NOT_ENROLLED, "Debes estar inscrito en el curso para valorarlo."));
             case RatingOutcome.CourseNotFound ignored -> CourseErrors.notFound(ctx, "id");
         }
     }

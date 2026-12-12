@@ -2,10 +2,12 @@ package es.ulpgc.pamn.dominio.backend.application.rating;
 
 import es.ulpgc.pamn.dominio.backend.application.course.AdjustableClock;
 import es.ulpgc.pamn.dominio.backend.application.course.InMemoryCourseRepository;
+import es.ulpgc.pamn.dominio.backend.application.progress.InMemoryEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingOutcome.CourseNotFound;
 import es.ulpgc.pamn.dominio.backend.application.rating.RatingOutcome.Found;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,12 +27,14 @@ class FindMyRatingTest {
 
     private final InMemoryCourseRepository courses = new InMemoryCourseRepository();
     private final InMemoryRatingRepository ratings = new InMemoryRatingRepository();
-    private final RateCourse rateCourse = new RateCourse(courses, ratings, new AdjustableClock(START));
+    private final InMemoryEnrollmentRepository enrollments = new InMemoryEnrollmentRepository();
+    private final RateCourse rateCourse = new RateCourse(courses, ratings, enrollments, new AdjustableClock(START));
     private final FindMyRating findMyRating = new FindMyRating(courses, ratings);
 
     @BeforeEach
     void aCourseIsPublished() {
         courses.create(COURSE_ID, AUTHOR, draft());
+        List.of(READER_1, READER_2).forEach(reader -> enrollments.enroll(reader, COURSE_ID));
     }
 
     @Test

@@ -119,18 +119,19 @@ public final class App {
                 new FindCourse(courseRepository, ratingRepository),
                 new SearchCourses(courseRepository, ratingRepository, clock));
         MyCoursesController myCourses = new MyCoursesController(new ListMyCourses(courseRepository, ratingRepository));
+        // Inscripciones: las comparten valorar y opinar (hay que estar inscrito), la sincronización y la baja.
+        EnrollmentRepository enrollmentRepository = new JdbcEnrollmentRepository(dataSource);
         RatingController ratingController = new RatingController(
-                new RateCourse(courseRepository, ratingRepository, clock),
+                new RateCourse(courseRepository, ratingRepository, enrollmentRepository, clock),
                 new FindMyRating(courseRepository, ratingRepository));
         OpinionRepository opinionRepository = new JdbcOpinionRepository(dataSource);
         OpinionController opinionController = new OpinionController(
-                new PublishOpinion(courseRepository, opinionRepository, clock),
+                new PublishOpinion(courseRepository, opinionRepository, enrollmentRepository, clock),
                 new FindMyOpinion(courseRepository, opinionRepository),
                 new DeleteMyOpinion(courseRepository, opinionRepository),
                 new ListCourseOpinions(courseRepository, ratingRepository, opinionRepository));
 
-        // Progreso: una sola instancia del repositorio compartida entre sincronización y baja; el lector es inmutable.
-        EnrollmentRepository enrollmentRepository = new JdbcEnrollmentRepository(dataSource);
+        // Progreso: el repositorio de inscripciones es el mismo de arriba; el lector es inmutable.
         ProgressController progress = new ProgressController(
                 new ProgressRequestReader(),
                 new SyncProgress(enrollmentRepository, new JdbcCourseExistence(dataSource), clock),

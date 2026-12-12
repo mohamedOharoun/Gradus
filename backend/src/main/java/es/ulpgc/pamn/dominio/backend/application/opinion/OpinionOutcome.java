@@ -38,6 +38,10 @@ public final class OpinionOutcome {
     public record OwnCourse(UUID courseId) implements PublishOpinionResult {
     }
 
+    /** 403: quien opina no está inscrito en el curso. */
+    public record NotEnrolled(UUID courseId) implements PublishOpinionResult {
+    }
+
     /** 404. */
     public record CourseNotFound(UUID courseId) implements PublishOpinionResult, FindMyOpinionResult,
             DeleteMyOpinionResult, ListCourseOpinionsResult {

@@ -38,6 +38,10 @@ public final class RatingOutcome {
     public record OwnCourse(UUID courseId) implements RateCourseResult {
     }
 
+    /** 403: quien valora no está inscrito en el curso. */
+    public record NotEnrolled(UUID courseId) implements RateCourseResult {
+    }
+
     /** 404. */
     public record CourseNotFound(UUID courseId) implements RateCourseResult, FindMyRatingResult {
     }
