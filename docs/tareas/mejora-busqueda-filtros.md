@@ -20,7 +20,7 @@ Mockups de referencia (no se suben a commits):
 - **Frescura (II.2.2):** canal de eventos `CourseRatingUpdates` (SharedFlow sin replay), instancia única `AppContainer.courseRatingUpdates`; publica `CourseOpinionsViewModel` en cada página 0 (`RatingSummary.toCourseRating()`), aplica `SearchViewModel` con `CourseSearchState.withRating`.
 - **`SearchViewModel.factory(gateway, enrolledCourses, ratingUpdates)`** exige todos los puertos; el constructor los tiene por defecto para los tests. `SearchViewModel` tiene 244 líneas (deuda II.3.3): lo nuevo del Bloque B va a `sharedLogic`.
 - **Lint:** `:app:lintDebug` falla por el `NewApi` previo de `LanguageSetting.kt:39`; cada paso solo comprueba que no hay avisos nuevos en sus ficheros.
-- **Siguiente:** Bloque B, Paso 5b (`ORDER BY` en SQL, `sort`/`dir` en el controlador y `api-cursos.md`). Paso 5a aprobado. Decisiones del Bloque B confirmadas en D2 y en los Pasos 5–7.
+- **Siguiente:** Bloque B, Paso 6 (`sharedLogic`: `CourseSort`/`SortDirection` en `CourseQuery`, HTTP y fake). Paso 5 terminado: `GET /api/courses?sort=date|rating&dir=desc|asc` en marcha. Decisiones del Bloque B confirmadas en D2 y en los Pasos 5–7.
 
 ## Acuerdos de flujo (Bloques A, B y C)
 
@@ -109,13 +109,13 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 
 ### Bloque B — Ordenación por Fecha y Valoraciones (`↓` / `↑`)
 
-- [ ] **5. `backend`: `sort` y `dir` con media bayesiana en `GET /api/courses` (deuda `II.1.5`)**
+- [x] **5. `backend`: `sort` y `dir` con media bayesiana en `GET /api/courses` (deuda `II.1.5`)**
   - Añadir enum de criterio (`DATE`, `RATING`) y dirección (`DESC`, `ASC`) en dominio/aplicación; validar `sort` y `dir` en `SearchCourses` devolviendo `400 INVALID_PARAMETER` si no son válidos.
   - Actualizar `CourseRepository` / `JdbcCourseRepository` (`LEFT JOIN` agregado sobre `course_ratings`, media bayesiana, `NULLS LAST` en ambos sentidos, desempate `v.published_at DESC, c.id ASC`) y `InMemoryCourseRepository` con la misma especificación exacta.
   - Actualizar `backend/docs/api-cursos.md`.
   - **División (2026-12-13):**
     - [x] **5a. Dominio y aplicación** (revisión aprobada 2026-12-13; implementa `Sonnet 5.5` alto; revisa `Gemini Neon` medio): `CourseSort`, `SortDirection`, `CourseOrder`, `BayesianRating`; `SearchCoursesQuery.sort`/`dir` y su validación; puerto `search(CourseSearch, CourseOrder, PageRequest): Page<RatedCourse>`; `InMemoryCourseRepository` con valoraciones y los 4 órdenes; `JdbcCourseRepository` devuelve ya las valoraciones con el `LEFT JOIN` pero **sigue ordenando por fecha descendente** y el controlador aún pasa `sort`/`dir` nulos.
-    - **5b. SQL, HTTP y documentación** (implementa `Sonnet 5.5` alto; revisa `Gemini Neon` alto): `ORDER BY` de los 4 órdenes en SQL con `NULLS LAST`, `sort`/`dir` en `CourseCatalogController`, `api-cursos.md`; `mvn test` completo.
+    - [x] **5b. SQL, HTTP y documentación** (revisión aprobada 2026-12-13; implementa `Sonnet 5.5` alto; revisa `Gemini Neon` alto): `ORDER BY` de los 4 órdenes en SQL con `NULLS LAST`, `sort`/`dir` en `CourseCatalogController`, `api-cursos.md`; `mvn test` completo.
   - **Aceptación:** `mvn test` en verde cubriendo los 4 órdenes, cursos sin valoraciones al final en `asc` y `desc`, caso bayesiano (pocos votos de 5★ vs muchos de 4,7★), desempates, paginación estable y `400` con parámetros inválidos.
 - [ ] **6. `sharedLogic`: ordenación en `CourseQuery`, HTTP y fake**
   - Añadir `CourseSort` (`DATE`, `RATING`) y `SortDirection` (`DESC`, `ASC`) a `CourseQuery` (por defecto `DATE` + `DESC`); actualizar `asksTheSameAs` y asegurar que `withoutFilters()` conserva el orden.
@@ -162,7 +162,8 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Pase único de tests instrumentados del Bloque A en el emulador (Pixel 9a): `RoomEnrollmentTest` 9, `RoomProgressFlowTest` 5, `RoomEnrolledCoursesTest` 11, `ProgressModuleTest` 8, `CourseCardTest` 21 y `ScreenSearchTest` 49; 103 en verde, sin fallos ni omitidos.
 - **2026-12-13:** Decisiones del Bloque B aprobadas: prior fijo `m = 5`, `C = 3.5`; `search` devuelve `Page<RatedCourse>` en una consulta; valores por defecto fuera de la URL; volver a `↓` al cambiar de criterio; Paso 5 dividido en 5a y 5b.
 - **2026-12-13:** Paso 5a implementado y con la revisión cruzada aprobada (CourseSort, SortDirection, CourseOrder, BayesianRating, SearchCoursesQuery.sort/dir, `search(CourseSearch, CourseOrder, PageRequest): Page<RatedCourse>`, `InMemoryCourseRepository(RatingRepository)` con los 4 órdenes, `CourseRows.ratedCourse` y `RATINGS_JOIN`). `mvn test` del backend: 1480 en verde. El `LEFT JOIN` de `JdbcCourseRepository` no se ejecuta en `mvn test` (no hay tests contra PostgreSQL): se probará contra la base en el 5b.
+- **2026-12-13:** Paso 5b implementado y con la revisión cruzada aprobada (CourseOrderSql con los 4 `ORDER BY` y `SCORE` desde las constantes de BayesianRating, JdbcCourseRepository.search lo usa, `sort`/`dir` en CourseCatalogController, api-cursos.md; rojo verificado con 5 fallos, `mvn test` 1485 en verde). Prueba en vivo contra PostgreSQL local (10 cursos, 1 valorado): los 4 órdenes, sin parámetros = fecha `desc`, `sort` con espacios y `dir` en blanco toman el valor por defecto, paginación de 3 en 3 igual a la lista completa en los órdenes `rating` y `date asc`, y `400` con los cinco errores en el orden page, size, published, sort, dir. El caso bayesiano entre cursos valorados solo lo cubren los tests (la base tiene un único curso valorado). **Paso 5 terminado.**
 
 ## Siguiente paso
 
-**Bloque B — Paso 5b** (`ORDER BY` en SQL, `sort`/`dir` en el controlador y `api-cursos.md`). El recuento global de etiquetas (D4) se confirma antes del Bloque C.
+**Bloque B — Paso 6** (`sharedLogic`: ordenación en `CourseQuery`, `HttpCourseGateway` y `FakeCourseGateway`). El recuento global de etiquetas (D4) se confirma antes del Bloque C.

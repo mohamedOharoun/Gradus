@@ -60,9 +60,7 @@ public final class JdbcCourseRepository implements CourseRepository {
             + CourseRows.FROM_ANY_VERSION + " WHERE c.id = ? AND v.version = ?";
     private static final String SELECT_BY_AUTHOR = "SELECT " + CourseRows.SUMMARY_COLUMNS + " "
             + CourseRows.FROM_LATEST + " WHERE c.author_id = ? ORDER BY v.published_at DESC, c.id";
-    // §4.5: el segundo criterio desempata. Sin un orden total, dos cursos con la misma fecha podrían
-    // repetirse o saltarse entre páginas.
-    private static final String ORDER_AND_PAGE = " ORDER BY v.published_at DESC, c.id LIMIT ? OFFSET ?";
+    private static final String PAGE = " LIMIT ? OFFSET ?";
 
     private final Transactions transactions;
 
@@ -138,9 +136,8 @@ public final class JdbcCourseRepository implements CourseRepository {
 
     /**
      * El total y la página se leen de la misma foto de la base de datos ({@link Transactions#inSnapshot}). Cada
-     * curso trae ya sus valoraciones ({@link CourseRows#RATINGS_JOIN}). <b>Temporal en el 5a:</b>
-     * {@code order} todavía no se usa y se ordena siempre por fecha descendente; el {@code ORDER BY} de los
-     * cuatro órdenes llega en el 5b.
+     * curso trae ya sus valoraciones ({@link CourseRows#RATINGS_JOIN}). El orden sale de
+     * {@link CourseOrderSql#orderBy}; el {@code COUNT} no necesita ni la unión ni el orden.
      */
     @Override
     public Page<RatedCourse> search(CourseSearch search, CourseOrder order, PageRequest page) {
@@ -158,7 +155,7 @@ public final class JdbcCourseRepository implements CourseRepository {
             List<RatedCourse> items = new ArrayList<>();
             try (PreparedStatement select = connection.prepareStatement("SELECT " + CourseRows.SUMMARY_COLUMNS + ", "
                     + CourseRows.RATING_COLUMNS + " " + CourseRows.FROM_LATEST + " " + CourseRows.RATINGS_JOIN + " "
-                    + where.clause() + ORDER_AND_PAGE)) {
+                    + where.clause() + " " + CourseOrderSql.orderBy(order) + PAGE)) {
                 int next = bind(connection, select, where.parameters());
                 select.setInt(next, page.size());
                 select.setLong(next + 1, page.offset());
