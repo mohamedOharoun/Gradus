@@ -10,6 +10,8 @@ import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersionDraft;
 import es.ulpgc.pamn.dominio.backend.domain.course.Page;
 import es.ulpgc.pamn.dominio.backend.domain.course.PageRequest;
 import es.ulpgc.pamn.dominio.backend.domain.course.SortDirection;
+import es.ulpgc.pamn.dominio.backend.domain.course.TagCount;
+import es.ulpgc.pamn.dominio.backend.domain.course.TagQuery;
 import es.ulpgc.pamn.dominio.backend.domain.rating.BayesianRating;
 import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
@@ -22,12 +24,13 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Repositorio falso para tests. Los métodos {@code synchronized} hacen el papel del {@code FOR UPDATE}:
  * comprobar e insertar ocurren de una vez, sin que otra publicación se cuele en medio.
  */
-public final class InMemoryCourseRepository implements CourseRepository {
+public final class InMemoryCourseRepository implements CourseRepository, CourseTagRepository {
     /**
      * Orden total compartido por {@code search} y {@code findByAuthor}: fecha de publicación descendente y
      * desempate por id como texto ascendente, coincidiendo con el orden byte a byte de UUID en PostgreSQL
@@ -144,6 +147,20 @@ public final class InMemoryCourseRepository implements CourseRepository {
                 .map(versions -> versions.getLast().summary())
                 .filter(summary -> summary.author().id().equals(authorId))
                 .sorted(LATEST_FIRST)
+                .toList();
+    }
+
+    @Override
+    public synchronized List<TagCount> countTags(TagQuery query, int limit) {
+        return versionsByCourse.values().stream()
+                // distinct dentro del curso: una etiqueta repetida cuenta una sola vez.
+                .flatMap(versions -> versions.getLast().summary().metadata().searchTags().stream().distinct())
+                .filter(query::matches)
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
+                .entrySet().stream()
+                .map(entry -> new TagCount(entry.getKey(), entry.getValue().intValue()))
+                .sorted(TagCount.RANKING)
+                .limit(limit)
                 .toList();
     }
 
