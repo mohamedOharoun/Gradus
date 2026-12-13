@@ -71,6 +71,7 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
                 filters = searchViewModel.filters,
                 actions = searchViewModel.actions(onCourseClick = openCourse),
                 enrolledIds = searchViewModel.enrolledIds,
+                preferredTags = searchViewModel.preferredTags,
                 modifier = modifier,
             )
         }

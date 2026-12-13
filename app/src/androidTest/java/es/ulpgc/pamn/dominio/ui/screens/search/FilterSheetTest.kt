@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -13,21 +15,23 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -40,39 +44,54 @@ import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.DraftCount
 import es.ulpgc.pamn.dominio.course.search.FilterSheetState
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
+import es.ulpgc.pamn.dominio.course.search.TagSearch
+import es.ulpgc.pamn.dominio.course.search.TagSearchStatus
 import es.ulpgc.pamn.dominio.course.search.TagSuggestions
+import es.ulpgc.pamn.dominio.course.tag.TagOption
+import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// Tarea 7c-2 de buscar-cursos.md: la hoja de filtros (sección Etiquetas): qué enseña y cuándo avisa.
-// El estado (qué etiquetas se ofrecen, qué se marca) se prueba en sharedLogic (FilterSheetStateTest);
-// aquí solo lo que depende de Compose. Se ejecutan en el emulador: ./gradlew :app:connectedDebugAndroidTest
+// Hoja de filtros: qué enseña y cuándo avisa (secciones Etiquetas, Creador y Fecha de publicación).
+// La lógica de estado se prueba en sharedLogic (FilterSheetStateTest); aquí solo lo que depende de
+// Compose. Se ejecutan en el emulador: ./gradlew :app:connectedDebugAndroidTest
 @RunWith(AndroidJUnit4::class)
 class FilterSheetTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
-    // Un estado con las etiquetas que se quiera (`hidden` son las que esconde «Ver todas»).
     private fun state(
-        shown: List<String> = listOf("grafos", "algoritmos", "árboles"),
-        hidden: List<String> = emptyList(),
         selected: List<String> = emptyList(),
-    ) = FilterSheetState(draft = CourseQuery(tags = selected), suggestions = TagSuggestions(shown, hidden))
+        author: String = "",
+        published: PublishedWithin = PublishedWithin.ANY,
+        tagSearch: TagSearch = TagSearch(),
+    ) = FilterSheetState(
+        draft = CourseQuery(tags = selected, author = author, published = published),
+        suggestions = TagSuggestions(emptyList(), emptyList()),
+        tagSearch = tagSearch,
+    )
 
-    // Sin `count`, el botón dice «Mostrar cursos» (sin número), como los tests de antes del 8b.
     private fun show(
         state: FilterSheetState,
         actions: SearchActions = SearchActions(),
         count: DraftCount = DraftCount.Counting,
-    ) = composeRule.setContentInSpanish { GradusTheme { FilterSheet(state = state, count = count, actions = actions) } }
+        preferredTags: List<String> = emptyList(),
+    ) = composeRule.setContentInSpanish {
+        GradusTheme {
+            FilterSheet(state = state, count = count, actions = actions, preferredTags = preferredTags)
+        }
+    }
 
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+    private val politeLiveRegion = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+    private val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+    private val notClickable = SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick)
+    private val noProgressInfo = SemanticsMatcher.keyNotDefined(SemanticsProperties.ProgressBarRangeInfo)
 
     // La zona táctil de 48 dp no se ve en los límites del nodo (ver FilterChipsTest): se toca fuera del dibujo.
     private fun SemanticsNodeInteraction.tapAbove(distance: Dp) =
@@ -81,49 +100,52 @@ class FilterSheetTest {
     // Lo que tarda la hoja en esconderse: se espera a que se cumpla la condición en vez de dormir.
     private fun waitUntil(condition: () -> Boolean) = composeRule.waitUntil(timeoutMillis = 5_000, condition)
 
-    // --- Qué se ve ---
+    private fun tagSearchField() = composeRule.onNode(hasSetTextAction() and hasContentDescription("Buscar etiquetas"))
+
+    private fun creatorField() = composeRule.onNode(hasSetTextAction() and hasContentDescription("Creador"))
+
+    // --- Títulos ---
 
     @Test
-    fun the_title_is_a_heading_and_the_tags_section_has_its_hint() {
+    fun the_title_is_a_heading_and_the_tags_section_has_no_hint() {
         show(state())
 
         composeRule.onNodeWithText("Filtros").assertIsDisplayed().assert(heading)
-        composeRule.onNodeWithText("Etiquetas").assertIsDisplayed()
-        composeRule.onNodeWithText("· elige una o varias").assertIsDisplayed()
+        composeRule.onNodeWithText("Etiquetas").assertIsDisplayed().assert(heading)
+        composeRule.onNodeWithText("· elige una o varias").assertDoesNotExist()
+    }
+
+    // --- Chips de etiquetas elegidas (Paso 10b) ---
+
+    @Test
+    fun selected_tag_chips_remove_on_tap_and_have_talkback_description_and_48dp_target() {
+        val toggled = mutableListOf<String>()
+        show(state(selected = listOf("grafos")), SearchActions(onToggleTag = { toggled += it }))
+
+        val chip = composeRule.onNodeWithContentDescription("Quitar filtro grafos")
+        chip.assertIsDisplayed().assert(isButton)
+        composeRule.onNodeWithText("#grafos").assertDoesNotExist()
+
+        chip.tapAbove(22.dp)
+
+        assertEquals(listOf("grafos"), toggled)
     }
 
     @Test
-    fun there_is_a_chip_for_each_shown_tag() {
-        show(state(shown = listOf("grafos", "algoritmos", "árboles")))
+    fun without_selected_tags_no_remove_chip_is_shown() {
+        show(state(selected = emptyList()), preferredTags = listOf("algoritmos"))
 
-        listOf("grafos", "algoritmos", "árboles").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        composeRule.onNodeWithContentDescription("Quitar filtro algoritmos").assertDoesNotExist()
     }
 
     @Test
-    fun the_selected_tags_are_marked_and_the_others_are_not() {
-        show(state(selected = listOf("grafos")))
-
-        composeRule.onNodeWithText("grafos").assertIsSelected()
-        composeRule.onNodeWithText("algoritmos").assertIsNotSelected()
-    }
-
-    @Test
-    fun the_selection_is_compared_without_caring_about_capitals() {
-        show(state(selected = listOf("GRAFOS")))
-
-        composeRule.onNodeWithText("grafos").assertIsSelected()
-    }
-
-    @Test
-    fun the_tag_chips_are_one_row_apart_with_no_extra_vertical_gap() {
-        // Cada chip ya reserva 48 dp de alto para el toque (minimumInteractiveComponentSize), así que
-        // el FlowRow no añade espacio vertical: si alguien lo sube, las filas dejarían de estar a 48 dp.
-        // Las etiquetas son tan largas que solo cabe una por fila.
+    fun selected_tag_chips_are_one_row_apart_with_no_extra_vertical_gap() {
+        // Cada chip ya reserva 48 dp de alto para el toque, así que el FlowRow no añade hueco vertical.
         val long = listOf("etiqueta de prueba muy larga 1", "etiqueta de prueba muy larga 2", "etiqueta de prueba muy larga 3")
-        show(state(shown = long))
+        show(state(selected = long))
 
         val centers = long.map { tag ->
-            val bounds = composeRule.onNodeWithText(tag).getBoundsInRoot()
+            val bounds = composeRule.onNodeWithContentDescription("Quitar filtro $tag").getBoundsInRoot()
             (bounds.top + bounds.bottom) / 2
         }
 
@@ -131,84 +153,227 @@ class FilterSheetTest {
         assertEquals(48f, (centers[2] - centers[1]).value, 0.5f)
     }
 
-    // --- Etiquetas: tocar, «Ver todas» y sin etiquetas ---
+    // --- Campo «#» (Paso 10b) ---
 
     @Test
-    fun tapping_a_tag_reports_it() {
-        val toggled = mutableListOf<String>()
-        show(state(), SearchActions(onToggleTag = { toggled += it }))
+    fun tag_field_shows_hint_and_reports_typing_and_clear() {
+        val typed = mutableListOf<String>()
+        show(state(), SearchActions(onTagTextChange = { typed += it }))
 
-        composeRule.onNodeWithText("algoritmos").performClick()
+        composeRule.onNodeWithText("Escribe una etiqueta").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Borrar etiqueta escrita").assertDoesNotExist()
 
-        assertEquals(listOf("algoritmos"), toggled)
+        tagSearchField().performTextInput("dat")
+
+        assertEquals(listOf("dat"), typed)
     }
 
     @Test
-    fun show_all_is_offered_when_there_are_hidden_tags_and_they_are_not_shown_yet() {
-        show(state(hidden = listOf("kotlin", "android")))
+    fun tag_field_clear_button_clears_text_and_is_at_least_48dp() {
+        val typed = mutableListOf<String>()
+        show(
+            state(tagSearch = TagSearch(text = "datos")),
+            SearchActions(onTagTextChange = { typed += it }),
+        )
 
-        composeRule.onNodeWithText("Ver todas").assertIsDisplayed()
-        composeRule.onNodeWithText("kotlin").assertDoesNotExist()
-        composeRule.onNodeWithText("android").assertDoesNotExist()
+        val clear = composeRule.onNodeWithContentDescription("Borrar etiqueta escrita")
+        clear.assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        clear.performClick()
+
+        assertEquals(listOf(""), typed)
     }
 
     @Test
-    fun tapping_show_all_reports_it() {
-        var shownAll = 0
-        show(state(hidden = listOf("kotlin")), SearchActions(onShowAllTags = { shownAll++ }))
+    fun pressing_done_on_tag_field_does_not_add_any_tag() {
+        var added = 0
+        show(
+            state(tagSearch = TagSearch(text = "grafos")),
+            SearchActions(
+                onToggleTag = { added++ },
+                onChooseSuggestion = { added++ },
+                onChoosePreferred = { added++ },
+            ),
+        )
 
-        composeRule.onNodeWithText("Ver todas").performClick()
+        tagSearchField().performImeAction()
+        composeRule.waitForIdle()
 
-        assertEquals(1, shownAll)
+        assertEquals(0, added)
+    }
+
+    // --- Desplegable de sugerencias (Paso 10b) ---
+
+    @Test
+    fun idle_tag_search_shows_no_dropdown_messages() {
+        show(state(tagSearch = TagSearch(text = "", status = TagSearchStatus.Idle)))
+
+        composeRule.onNodeWithText("Buscando etiquetas…").assertDoesNotExist()
+        composeRule.onNodeWithText("No se pudieron cargar las etiquetas").assertDoesNotExist()
     }
 
     @Test
-    fun after_show_all_the_hidden_tags_appear_and_the_button_is_gone() {
-        show(state(hidden = listOf("kotlin", "android")).showAll())
+    fun suggestion_rows_report_chosen_name_have_talkback_description_and_are_48dp_tall() {
+        val chosen = mutableListOf<String>()
+        val suggestions = listOf(
+            TagOption("grafos", 2),
+            TagOption("estructuras de datos", 1),
+            TagOption("bases de datos", 4),
+        )
+        show(
+            state(
+                selected = listOf("grafos"),
+                tagSearch = TagSearch(text = "datos", status = TagSearchStatus.Loaded("datos", suggestions)),
+            ),
+            SearchActions(onChooseSuggestion = { chosen += it }),
+        )
 
-        composeRule.onNodeWithText("kotlin").assertIsDisplayed()
-        composeRule.onNodeWithText("android").assertIsDisplayed()
-        composeRule.onNodeWithText("Ver todas").assertDoesNotExist()
+        // Las ya elegidas no aparecen en las sugerencias.
+        composeRule.onNodeWithContentDescription("Añadir etiqueta grafos, 2 cursos").assertDoesNotExist()
+
+        val first = composeRule.onNodeWithContentDescription("Añadir etiqueta estructuras de datos, 1 curso")
+        val second = composeRule.onNodeWithContentDescription("Añadir etiqueta bases de datos, 4 cursos")
+        first.assertIsDisplayed().assert(isButton).assertHeightIsAtLeast(48.dp)
+        second.assertIsDisplayed().assert(isButton).assertHeightIsAtLeast(48.dp)
+
+        first.performClick()
+
+        assertEquals(listOf("estructuras de datos"), chosen)
     }
 
     @Test
-    fun show_all_is_not_offered_when_nothing_is_hidden() {
-        show(state(hidden = emptyList()))
+    fun loading_row_shows_message_with_polite_live_region_and_no_progress_semantics() {
+        show(state(tagSearch = TagSearch(text = "dat", status = TagSearchStatus.Loading("dat"))))
 
-        composeRule.onNodeWithText("Ver todas").assertDoesNotExist()
+        composeRule.onNode(politeLiveRegion)
+            .assertIsDisplayed()
+            .assertTextEquals("Buscando etiquetas…")
+            .assert(noProgressInfo)
     }
 
     @Test
-    fun show_all_is_read_as_a_button() {
-        show(state(hidden = listOf("kotlin")))
+    fun no_matches_row_uses_status_fragment_is_not_clickable_and_has_polite_live_region() {
+        var chosen = 0
+        // El texto del campo ya cambió a «rustacean», pero la respuesta es del fragmento «rust».
+        show(
+            state(
+                tagSearch = TagSearch(
+                    text = "rustacean",
+                    status = TagSearchStatus.Loaded("rust", emptyList()),
+                ),
+            ),
+            SearchActions(onChooseSuggestion = { chosen++ }),
+        )
 
-        composeRule.onNodeWithText("Ver todas")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        val row = composeRule.onNodeWithText("Ninguna etiqueta coincide con «rust»")
+        row.assertIsDisplayed().assert(politeLiveRegion).assert(notClickable)
+        composeRule.onNodeWithText("Ninguna etiqueta coincide con «rustacean»").assertDoesNotExist()
+
+        row.performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, chosen)
     }
 
     @Test
-    fun show_all_can_be_tapped_in_a_48dp_area() {
-        var shownAll = 0
-        show(state(hidden = listOf("kotlin")), SearchActions(onShowAllTags = { shownAll++ }))
+    fun when_all_loaded_suggestions_are_already_selected_it_shows_no_matches_with_status_fragment() {
+        val loaded = listOf(TagOption("estructuras de datos", 1), TagOption("bases de datos", 2))
+        show(
+            state(
+                selected = listOf("estructuras de datos", "bases de datos"),
+                tagSearch = TagSearch(text = "datos nuevos", status = TagSearchStatus.Loaded("datos", loaded)),
+            ),
+        )
 
-        composeRule.onNodeWithText("Ver todas").tapAbove(22.dp)
-
-        assertEquals(1, shownAll)
+        composeRule.onNodeWithText("Ninguna etiqueta coincide con «datos»")
+            .assertIsDisplayed()
+            .assert(politeLiveRegion)
+            .assert(notClickable)
+        composeRule.onNodeWithText("Ninguna etiqueta coincide con «datos nuevos»").assertDoesNotExist()
     }
 
     @Test
-    fun without_any_tag_it_says_there_are_none_to_choose_and_offers_no_show_all() {
-        show(state(shown = emptyList(), hidden = emptyList()))
+    fun failed_row_shows_error_with_polite_live_region_and_retry_button_of_48dp() {
+        var retries = 0
+        show(
+            state(tagSearch = TagSearch(text = "dat", status = TagSearchStatus.Failed("dat"))),
+            SearchActions(onRetryTagSearch = { retries++ }),
+        )
 
-        composeRule.onNodeWithText("No hay etiquetas que elegir").assertIsDisplayed()
-        composeRule.onNodeWithText("Ver todas").assertDoesNotExist()
+        composeRule.onNodeWithText("No se pudieron cargar las etiquetas").assertIsDisplayed().assert(politeLiveRegion)
+        val retry = composeRule.onNodeWithText("Reintentar")
+        retry.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        retry.performClick()
+
+        assertEquals(1, retries)
+    }
+
+    // --- «Tus etiquetas» y tarjeta vacía (Paso 10b) ---
+
+    @Test
+    fun preferred_tags_shows_only_unselected_chips_reports_tap_and_has_talkback_and_48dp_target() {
+        val chosen = mutableListOf<String>()
+        show(
+            state(selected = listOf("grafos")),
+            actions = SearchActions(onChoosePreferred = { chosen += it }),
+            preferredTags = listOf("grafos", "algoritmos", "kotlin"),
+        )
+
+        composeRule.onNodeWithText("Tus etiquetas").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Añadir etiqueta grafos").assertDoesNotExist()
+        composeRule.onNodeWithText("Personalizar mis etiquetas").assertDoesNotExist()
+
+        val chip = composeRule.onNodeWithContentDescription("Añadir etiqueta algoritmos")
+        chip.assertIsDisplayed().assert(isButton)
+        composeRule.onNodeWithContentDescription("Añadir etiqueta kotlin").assertIsDisplayed()
+
+        chip.tapAbove(22.dp)
+
+        assertEquals(listOf("algoritmos"), chosen)
     }
 
     @Test
-    fun with_tags_it_does_not_say_there_are_none() {
-        show(state())
+    fun preferred_tag_chips_are_one_row_apart_with_no_extra_vertical_gap() {
+        val long = listOf("etiqueta preferida muy larga 1", "etiqueta preferida muy larga 2", "etiqueta preferida muy larga 3")
+        show(state(), preferredTags = long)
 
-        composeRule.onNodeWithText("No hay etiquetas que elegir").assertDoesNotExist()
+        val centers = long.map { tag ->
+            val bounds = composeRule.onNodeWithContentDescription("Añadir etiqueta $tag").getBoundsInRoot()
+            (bounds.top + bounds.bottom) / 2
+        }
+
+        assertEquals(48f, (centers[1] - centers[0]).value, 0.5f)
+        assertEquals(48f, (centers[2] - centers[1]).value, 0.5f)
+    }
+
+    @Test
+    fun empty_preferred_tags_card_reports_onOpenPreferredTags_and_link_is_at_least_48dp() {
+        var opened = 0
+        show(
+            state(),
+            actions = SearchActions(onOpenPreferredTags = { opened++ }),
+            preferredTags = emptyList(),
+        )
+
+        composeRule.onNodeWithText("Tus etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithText("Guarda las etiquetas que más te interesan y aparecerán aquí, a un toque.")
+            .assertIsDisplayed()
+        val link = composeRule.onNodeWithText("Personalizar mis etiquetas")
+        link.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        link.performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun when_all_preferred_tags_are_selected_nothing_is_shown_below_the_field() {
+        show(
+            state(selected = listOf("grafos", "algoritmos")),
+            preferredTags = listOf("grafos", "algoritmos"),
+        )
+
+        composeRule.onNodeWithText("Tus etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithText("Personalizar mis etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithText("Guarda las etiquetas que más te interesan y aparecerán aquí, a un toque.")
+            .assertDoesNotExist()
     }
 
     // --- Restablecer ---
@@ -241,7 +406,6 @@ class FilterSheetTest {
     }
 
     // --- El botón «Mostrar N cursos» (tarea 8b) ---
-    // Los textos exactos se prueban en FilterTextsTest; aquí, que el botón los enseña y cuándo se puede pulsar.
 
     @Test
     fun the_button_shows_the_number_of_courses_of_the_draft() {
@@ -317,13 +481,13 @@ class FilterSheetTest {
     }
 
     @Test
-    fun with_no_courses_the_tags_can_still_be_toggled() {
+    fun with_no_courses_a_selected_tag_can_still_be_removed() {
         val toggled = mutableListOf<String>()
-        show(state(), SearchActions(onToggleTag = { toggled += it }), DraftCount.Known(0))
+        show(state(selected = listOf("grafos")), SearchActions(onToggleTag = { toggled += it }), DraftCount.Known(0))
 
-        composeRule.onNodeWithText("algoritmos").performClick()
+        composeRule.onNodeWithContentDescription("Quitar filtro grafos").performClick()
 
-        assertEquals(listOf("algoritmos"), toggled)
+        assertEquals(listOf("grafos"), toggled)
     }
 
     @Test
@@ -346,7 +510,8 @@ class FilterSheetTest {
             state(),
             SearchActions(
                 onApplyFilters = { calls++ }, onCloseFilters = { calls++ }, onToggleTag = { calls++ },
-                onResetFilters = { calls++ }, onShowAllTags = { calls++ },
+                onResetFilters = { calls++ }, onTagTextChange = { calls++ }, onChooseSuggestion = { calls++ },
+                onChoosePreferred = { calls++ }, onRetryTagSearch = { calls++ }, onOpenPreferredTags = { calls++ },
             ),
         )
 
@@ -493,19 +658,6 @@ class FilterSheetTest {
     }
 
     // --- Creador y fecha de publicación (tarea 11d-1) ---
-    // El borrador con creador y fecha; las pruebas de los componentes sueltos están en CreatorFieldTest y
-    // SingleChoiceRowTest, y aquí solo lo que pone la hoja: títulos, orden, qué se ve y a quién se avisa.
-
-    private fun stateWith(
-        author: String = "",
-        published: PublishedWithin = PublishedWithin.ANY,
-        selected: List<String> = emptyList(),
-    ) = FilterSheetState(
-        draft = CourseQuery(tags = selected, author = author, published = published),
-        suggestions = TagSuggestions(listOf("grafos", "algoritmos", "árboles"), emptyList()),
-    )
-
-    private fun creatorField() = composeRule.onNode(hasSetTextAction())
 
     private fun centerY(text: String): Dp {
         val bounds = composeRule.onNodeWithText(text).getBoundsInRoot()
@@ -514,22 +666,15 @@ class FilterSheetTest {
 
     @Test
     fun the_creator_and_published_titles_are_headings() {
-        show(stateWith())
+        show(state())
 
         composeRule.onNodeWithText("Creador").assertIsDisplayed().assert(heading)
         composeRule.onNodeWithText("Fecha de publicación").assertIsDisplayed().assert(heading)
     }
 
     @Test
-    fun the_tags_title_is_still_a_heading() {
-        show(stateWith())
-
-        composeRule.onNodeWithText("Etiquetas").assert(heading)
-    }
-
-    @Test
     fun the_sections_go_in_order_tags_then_creator_then_published() {
-        show(stateWith())
+        show(state())
 
         assertTrue(centerY("Etiquetas") < centerY("Creador"))
         assertTrue(centerY("Creador") < centerY("Fecha de publicación"))
@@ -537,21 +682,21 @@ class FilterSheetTest {
 
     @Test
     fun the_published_choices_are_the_three_of_the_design() {
-        show(stateWith())
+        show(state())
 
         listOf("Cualquiera", "Último mes", "Último año").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test
     fun the_creator_field_shows_the_author_of_the_draft() {
-        show(stateWith(author = "Ana Ruiz"))
+        show(state(author = "Ana Ruiz"))
 
         creatorField().assertTextEquals("Ana Ruiz")
     }
 
     @Test
     fun the_creator_field_shows_its_hint_without_an_author() {
-        show(stateWith(author = ""))
+        show(state(author = ""))
 
         composeRule.onNodeWithText("Nombre del creador").assertIsDisplayed()
     }
@@ -559,7 +704,7 @@ class FilterSheetTest {
     @Test
     fun typing_in_the_creator_field_reports_it_to_onAuthorChange() {
         val received = mutableListOf<String>()
-        show(stateWith(), SearchActions(onAuthorChange = { received += it }))
+        show(state(), SearchActions(onAuthorChange = { received += it }))
 
         creatorField().performTextInput("Ana")
 
@@ -569,7 +714,7 @@ class FilterSheetTest {
     @Test
     fun the_clear_button_of_the_creator_field_reports_an_empty_author() {
         val received = mutableListOf<String>()
-        show(stateWith(author = "Ana"), SearchActions(onAuthorChange = { received += it }))
+        show(state(author = "Ana"), SearchActions(onAuthorChange = { received += it }))
 
         composeRule.onNodeWithContentDescription("Borrar creador").performClick()
 
@@ -578,7 +723,7 @@ class FilterSheetTest {
 
     @Test
     fun the_published_of_the_draft_is_the_one_selected() {
-        show(stateWith(published = PublishedWithin.LAST_YEAR))
+        show(state(published = PublishedWithin.LAST_YEAR))
 
         composeRule.onNodeWithText("Último año").assertIsSelected()
         composeRule.onNodeWithText("Último mes").assertIsNotSelected()
@@ -587,7 +732,7 @@ class FilterSheetTest {
 
     @Test
     fun without_a_published_choice_any_is_the_one_selected() {
-        show(stateWith())
+        show(state())
 
         composeRule.onNodeWithText("Cualquiera").assertIsSelected()
         composeRule.onNodeWithText("Último mes").assertIsNotSelected()
@@ -597,7 +742,7 @@ class FilterSheetTest {
     @Test
     fun tapping_last_month_reports_it_to_onPublishedChange() {
         val received = mutableListOf<PublishedWithin>()
-        show(stateWith(), SearchActions(onPublishedChange = { received += it }))
+        show(state(), SearchActions(onPublishedChange = { received += it }))
 
         composeRule.onNodeWithText("Último mes").performClick()
 
@@ -607,7 +752,7 @@ class FilterSheetTest {
     @Test
     fun tapping_the_other_choices_reports_them_too() {
         val received = mutableListOf<PublishedWithin>()
-        show(stateWith(published = PublishedWithin.LAST_MONTH), SearchActions(onPublishedChange = { received += it }))
+        show(state(published = PublishedWithin.LAST_MONTH), SearchActions(onPublishedChange = { received += it }))
 
         composeRule.onNodeWithText("Cualquiera").performClick()
         composeRule.onNodeWithText("Último año").performClick()
@@ -618,7 +763,7 @@ class FilterSheetTest {
     @Test
     fun reset_is_enabled_with_only_an_author() {
         var resets = 0
-        show(stateWith(author = "Ana"), SearchActions(onResetFilters = { resets++ }))
+        show(state(author = "Ana"), SearchActions(onResetFilters = { resets++ }))
 
         composeRule.onNodeWithText("Restablecer").assertIsEnabled().performClick()
 
@@ -628,7 +773,7 @@ class FilterSheetTest {
     @Test
     fun reset_is_enabled_with_only_a_published_choice() {
         var resets = 0
-        show(stateWith(published = PublishedWithin.LAST_MONTH), SearchActions(onResetFilters = { resets++ }))
+        show(state(published = PublishedWithin.LAST_MONTH), SearchActions(onResetFilters = { resets++ }))
 
         composeRule.onNodeWithText("Restablecer").assertIsEnabled().performClick()
 
@@ -637,7 +782,7 @@ class FilterSheetTest {
 
     @Test
     fun reset_is_disabled_when_the_draft_has_no_tags_no_author_and_any_date() {
-        show(stateWith())
+        show(state())
 
         composeRule.onNodeWithText("Restablecer").assertIsNotEnabled()
     }
@@ -645,7 +790,7 @@ class FilterSheetTest {
     @Test
     fun an_author_made_of_spaces_does_not_enable_reset() {
         // El borrador guarda el creador tal como se escribe, pero en blanco no filtra (decisión B).
-        show(stateWith(author = "   "))
+        show(state(author = "   "))
 
         composeRule.onNodeWithText("Restablecer").assertIsNotEnabled()
     }
@@ -653,7 +798,10 @@ class FilterSheetTest {
     @Test
     fun the_new_actions_are_not_reported_just_by_showing_the_sheet() {
         var calls = 0
-        show(stateWith(author = "Ana", published = PublishedWithin.LAST_YEAR), SearchActions(onAuthorChange = { calls++ }, onPublishedChange = { calls++ }))
+        show(
+            state(author = "Ana", published = PublishedWithin.LAST_YEAR),
+            SearchActions(onAuthorChange = { calls++ }, onPublishedChange = { calls++ }),
+        )
 
         composeRule.onNodeWithText("Creador").assertIsDisplayed()
         composeRule.waitForIdle()
@@ -664,7 +812,7 @@ class FilterSheetTest {
     @Test
     fun with_no_courses_the_creator_can_still_be_typed() {
         val authors = mutableListOf<String>()
-        show(stateWith(), SearchActions(onAuthorChange = { authors += it }), DraftCount.Known(0))
+        show(state(), SearchActions(onAuthorChange = { authors += it }), DraftCount.Known(0))
 
         creatorField().performTextInput("Ana")
 
@@ -674,7 +822,7 @@ class FilterSheetTest {
     @Test
     fun with_no_courses_the_published_choice_can_still_be_changed() {
         val published = mutableListOf<PublishedWithin>()
-        show(stateWith(), SearchActions(onPublishedChange = { published += it }), DraftCount.Known(0))
+        show(state(), SearchActions(onPublishedChange = { published += it }), DraftCount.Known(0))
 
         composeRule.onNodeWithText("Último año").performClick()
 
@@ -685,10 +833,7 @@ class FilterSheetTest {
     fun the_three_sections_scroll_together_while_the_button_stays_in_view() {
         // Tantas etiquetas largas que la hoja no cabe: el contenido se desplaza y el botón no.
         val many = (1..60).map { "etiqueta de prueba muy larga $it" }
-        show(
-            FilterSheetState(draft = CourseQuery(), suggestions = TagSuggestions(many, emptyList())),
-            count = DraftCount.Known(8),
-        )
+        show(state(), count = DraftCount.Known(8), preferredTags = many)
         composeRule.onNodeWithText("Mostrar 8 cursos").assertIsDisplayed()
         composeRule.onNodeWithText("Último año").assertIsNotDisplayed()
 
@@ -703,21 +848,21 @@ class FilterSheetTest {
 
     @Test
     fun the_tags_section_applies_the_modifier_it_receives() {
-        showSection { TagsSection(stateWith(), SearchActions(), it) }
+        showSection { TagFilterSection(state(), emptyList(), SearchActions(), it) }
 
         composeRule.onNodeWithTag("section").assertWidthIsEqualTo(200.dp)
     }
 
     @Test
     fun the_creator_section_applies_the_modifier_it_receives() {
-        showSection { CreatorSection(stateWith(), SearchActions(), it) }
+        showSection { CreatorSection(state(), SearchActions(), it) }
 
         composeRule.onNodeWithTag("section").assertWidthIsEqualTo(200.dp)
     }
 
     @Test
     fun the_published_section_applies_the_modifier_it_receives() {
-        showSection { PublishedSection(stateWith(), SearchActions(), it) }
+        showSection { PublishedSection(state(), SearchActions(), it) }
 
         composeRule.onNodeWithTag("section").assertWidthIsEqualTo(200.dp)
     }
