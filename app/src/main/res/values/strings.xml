@@ -385,12 +385,24 @@
         <item quantity="one">Filtros, %d activo</item>
         <item quantity="other">Filtros, %d activos</item>
     </plurals>
-    <string name="filters_no_tags">No hay etiquetas que elegir</string>
     <string name="filters_reset">Restablecer</string>
     <string name="filters_close">Cerrar filtros</string>
     <string name="filters_tags_title">Etiquetas</string>
-    <string name="filters_tags_hint">· elige una o varias</string>
-    <string name="filters_show_all_tags">Ver todas</string>
+    <string name="filters_tag_search_hint">Escribe una etiqueta</string>
+    <string name="filters_tag_search_description">Buscar etiquetas</string>
+    <string name="filters_clear_tag_search">Borrar etiqueta escrita</string>
+    <plurals name="filters_tag_course_count">
+        <item quantity="one">%d curso</item>
+        <item quantity="other">%d cursos</item>
+    </plurals>
+    <string name="filters_add_tag_suggestion">Añadir etiqueta %1$s, %2$s</string>
+    <string name="filters_add_tag">Añadir etiqueta %1$s</string>
+    <string name="filters_tags_loading">Buscando etiquetas…</string>
+    <string name="filters_tags_no_matches">Ninguna etiqueta coincide con «%1$s»</string>
+    <string name="filters_tags_failed">No se pudieron cargar las etiquetas</string>
+    <string name="filters_your_tags_title">Tus etiquetas</string>
+    <string name="filters_your_tags_empty">Guarda las etiquetas que más te interesan y aparecerán aquí, a un toque.</string>
+    <string name="filters_customize_tags">Personalizar mis etiquetas</string>
     <string name="filters_show_courses">Mostrar cursos</string>
     <plurals name="filters_show_count">
         <item quantity="one">Mostrar %d curso</item>

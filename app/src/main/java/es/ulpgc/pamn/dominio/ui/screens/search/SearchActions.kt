@@ -36,4 +36,6 @@ data class SearchActions(
     val onChooseSuggestion: (String) -> Unit = {},
     val onChoosePreferred: (String) -> Unit = {},
     val onRetryTagSearch: () -> Unit = {},
+    // Abre «Etiquetas preferidas» en Ajustes sin cerrar la hoja (D5); se conecta en el paso 10c.
+    val onOpenPreferredTags: () -> Unit = {},
 )

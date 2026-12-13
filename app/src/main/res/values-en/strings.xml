@@ -376,12 +376,24 @@
         <item quantity="one">Filters, %d active</item>
         <item quantity="other">Filters, %d active</item>
     </plurals>
-    <string name="filters_no_tags">There are no tags to choose</string>
     <string name="filters_reset">Reset</string>
     <string name="filters_close">Close filters</string>
     <string name="filters_tags_title">Tags</string>
-    <string name="filters_tags_hint">· choose one or more</string>
-    <string name="filters_show_all_tags">See all</string>
+    <string name="filters_tag_search_hint">Type a tag</string>
+    <string name="filters_tag_search_description">Search tags</string>
+    <string name="filters_clear_tag_search">Clear typed tag</string>
+    <plurals name="filters_tag_course_count">
+        <item quantity="one">%d course</item>
+        <item quantity="other">%d courses</item>
+    </plurals>
+    <string name="filters_add_tag_suggestion">Add tag %1$s, %2$s</string>
+    <string name="filters_add_tag">Add tag %1$s</string>
+    <string name="filters_tags_loading">Searching tags…</string>
+    <string name="filters_tags_no_matches">No tag matches “%1$s”</string>
+    <string name="filters_tags_failed">Couldn’t load tags</string>
+    <string name="filters_your_tags_title">Your tags</string>
+    <string name="filters_your_tags_empty">Save the tags you care about most and they’ll show up here, one tap away.</string>
+    <string name="filters_customize_tags">Customize my tags</string>
     <string name="filters_show_courses">Show courses</string>
     <plurals name="filters_show_count">
         <item quantity="one">Show %d course</item>
