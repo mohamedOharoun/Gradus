@@ -85,6 +85,10 @@ private fun String.tidy(): String = trim().replace(whitespace, " ")
 // ordenados y en minúsculas. Como el backend, no quita tildes: «angel» no es «Ángel».
 internal fun String.searchKey(): String = tidy().lowercase()
 
+// Una sola regla para el campo «#» y para las etiquetas preferidas: «  #Estructuras   DE » es «estructuras de».
+// Sin «#» delante; «#» o solo espacios dan una cadena vacía.
+internal fun String.tagKey(): String = trim().trimStart('#').searchKey()
+
 // Dos consultas piden lo mismo si tienen el mismo texto, las mismas etiquetas **sin importar el
 // orden** (el curso debe tenerlas todas), el mismo creador, la misma fecha y el mismo orden
 // (criterio y dirección: aquí el orden de los resultados sí cambia lo que se pide). El texto se compara
