@@ -14,7 +14,7 @@ Mockups de referencia (no se suben a commits):
 
 ## Relevo
 
-- **Dónde estamos (2026-12-13):** Bloque A (Pasos 1–4) terminado y revisado; falta el pase único de tests instrumentados del bloque en el emulador.
+- **Dónde estamos (2026-12-13):** Bloque A (Pasos 1–4) terminado, revisado y con el pase instrumentado en verde (103 tests en Pixel 9a).
 - **Valoración en Buscar:** `CourseRating(average, count)` con `NONE`, `visibleAverage` e `isRated` en `course/`; `CourseSummary.rating`, `CourseRatingDto` y `FakeCourseGateway(ratings = …)`. En `app`, `CourseMetaLine` y `unratedMetaText`/`metaAfterRatingText`/`courseRatingCountText`.
 - **Inscrito:** puerto `EnrolledCourses.enrolledCourseIds(): Flow<Set<String>>` (con `NONE`), en `InMemoryProgressStore`, `RoomProgressStore` (`ProgressDao.watchEnrolledCourseIds`) y `ProgressModule.enrolledCourses`; `SearchViewModel.enrolledIds` → `CourseCard(enrolled)` con `EnrolledBadge`.
 - **Frescura (II.2.2):** canal de eventos `CourseRatingUpdates` (SharedFlow sin replay), instancia única `AppContainer.courseRatingUpdates`; publica `CourseOpinionsViewModel` en cada página 0 (`RatingSummary.toCourseRating()`), aplica `SearchViewModel` con `CourseSearchState.withRating`.
@@ -153,8 +153,9 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Paso 2 implementado (CourseMetaLine, unratedMetaText, metaAfterRatingText, courseRatingCountText, course_no_ratings, course_meta_after_rating). Revisión cruzada aprobada. `:app:lintDebug` falla por un error previo ajeno (`NewApi` de `LocaleManager` en `LanguageSetting.kt`): hasta arreglarlo, cada paso comprueba solo que no hay avisos nuevos en sus ficheros.
 - **2026-12-13:** Paso 3a implementado (EnrolledCourses.enrolledCourseIds, ProgressDao.watchEnrolledCourseIds, ProgressModule.enrolledCourses). Revisión cruzada aprobada (11 tests por almacén, incluido «la sesión se lee al empezar a escuchar»; `the_four_ports_are_the_same_object`).
 - **2026-12-13:** Paso 3b implementado (EnrolledCourses.NONE, SearchViewModel.enrolledIds, EnrolledBadge, CourseCard.enrolled, spokenText(enrolled), course_enrolled). Revisión cruzada aprobada. Desvío aceptado: `modifier` va antes de `enrolled`/`enrolledIds` (lint `ModifierParameter`); `SearchViewModel.factory` exige el puerto sin valor por defecto.
-- **2026-12-13:** Paso 4 implementado (CourseRatingUpdates, RatingSummary.toCourseRating, CourseSearchState.withRating, publicación en CourseOpinionsViewModel.loadFirstPage). Revisión cruzada aprobada (casos de concurrencia a–d correctos; `SearchViewModel` queda en 244 líneas). **Bloque A terminado**, a falta del pase único de tests instrumentados en el emulador.
+- **2026-12-13:** Paso 4 implementado (CourseRatingUpdates, RatingSummary.toCourseRating, CourseSearchState.withRating, publicación en CourseOpinionsViewModel.loadFirstPage). Revisión cruzada aprobada (casos de concurrencia a–d correctos; `SearchViewModel` queda en 244 líneas). **Bloque A terminado.**
+- **2026-12-13:** Pase único de tests instrumentados del Bloque A en el emulador (Pixel 9a): `RoomEnrollmentTest` 9, `RoomProgressFlowTest` 5, `RoomEnrolledCoursesTest` 11, `ProgressModuleTest` 8, `CourseCardTest` 21 y `ScreenSearchTest` 49; 103 en verde, sin fallos ni omitidos.
 
 ## Siguiente paso
 
-Ejecutar el pase único de tests instrumentados del Bloque A en el emulador. Después, confirmar los parámetros `(m, C)` de la media bayesiana (D2) y arrancar el **Bloque B — Paso 5**. El recuento global de etiquetas (D4) se confirma antes del Bloque C.
+Confirmar los parámetros `(m, C)` de la media bayesiana (D2) y arrancar el **Bloque B — Paso 5**. El recuento global de etiquetas (D4) se confirma antes del Bloque C.
