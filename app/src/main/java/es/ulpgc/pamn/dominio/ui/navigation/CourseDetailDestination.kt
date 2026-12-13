@@ -88,13 +88,17 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 )
             } ?: CourseOpinionsActions.Empty
         }
-        // Tras publicar (nota guardada) se recarga la pestaña; la lambda usa el ViewModel, no la Activity.
+        // Tras publicar (nota guardada) o eliminar (algo cambió) se recarga la pestaña; la lambda usa el
+        // ViewModel, no la Activity.
         val reviewActions = remember(opinionsViewModel, reviewViewModel) {
             CourseReviewSheetActions(
                 onStars = reviewViewModel::onStars,
                 onText = reviewViewModel::onText,
                 onPublish = { reviewViewModel.onPublish { opinionsViewModel?.refresh() } },
                 onCancel = reviewViewModel::close,
+                onRemoveRequest = reviewViewModel::onRemoveRequest,
+                onRemoveDismiss = reviewViewModel::onRemoveDismiss,
+                onRemoveConfirm = { reviewViewModel.onRemoveConfirm { opinionsViewModel?.refresh() } },
             )
         }
         ScreenCourseDetail(

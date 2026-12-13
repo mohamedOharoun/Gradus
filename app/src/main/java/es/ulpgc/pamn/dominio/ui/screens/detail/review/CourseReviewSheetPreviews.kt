@@ -13,14 +13,14 @@ import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
 // Previews de la hoja «Valora el curso», una por estado, en claro y en oscuro.
 
-private const val COURSE_TITLE = "Teoría de grafos para principiantes"
-private const val SAMPLE_TEXT = "Muy claro y bien organizado. Me ayudaría tener más ejercicios de DFS."
+internal const val COURSE_TITLE = "Teoría de grafos para principiantes"
+internal const val SAMPLE_TEXT = "Muy claro y bien organizado. Me ayudaría tener más ejercicios de DFS."
 
 private fun draftWith(stars: Int? = null, text: String = ""): ReviewDraft =
     ReviewDraft.start(initialRating = null, initialOpinion = null, preselected = stars).withText(text)
 
 @Composable
-private fun SheetPreview(open: CourseReviewSheetState.Open) {
+internal fun SheetPreview(open: CourseReviewSheetState.Open) {
     GradusTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
             CourseReviewSheetContent(

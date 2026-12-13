@@ -28,6 +28,19 @@ fun reviewPublishText(): UiText = UiText.of(R.string.review_sheet_publish)
 // Lo que lee TalkBack en el indicador del botón mientras se envía.
 fun reviewPublishingDescription(): UiText = UiText.of(R.string.review_sheet_publishing)
 
+// «Eliminar valoración»: el botón de la hoja, el indicador mientras se elimina y el diálogo de confirmación.
+fun reviewRemoveText(): UiText = UiText.of(R.string.review_sheet_remove)
+
+fun reviewRemovingDescription(): UiText = UiText.of(R.string.review_sheet_removing)
+
+fun reviewRemoveTitle(): UiText = UiText.of(R.string.review_remove_title)
+
+// Dice lo que se va a borrar de verdad: sin opinión guardada solo la nota.
+fun reviewRemoveMessage(hasOpinion: Boolean): UiText =
+    UiText.of(if (hasOpinion) R.string.review_remove_message else R.string.review_remove_message_rating_only)
+
+fun reviewRemoveConfirmText(): UiText = UiText.of(R.string.review_remove_confirm)
+
 fun RatingLabel.text(): UiText = when (this) {
     RatingLabel.VERY_BAD -> UiText.of(R.string.review_label_very_bad)
     RatingLabel.BAD -> UiText.of(R.string.review_label_bad)
@@ -76,8 +89,11 @@ fun reviewFieldError(textError: OpinionTextError?, failure: ReviewFailure?): UiT
 
 // Aviso sobre los botones. El rechazo de la opinión se explica bajo el campo, no aquí: sin parcial no hay
 // aviso, y con parcial solo va la frase (sin repetir el motivo). Con otro motivo, la frase lleva el motivo.
-fun reviewBannerText(failure: ReviewFailure?, partial: Boolean): UiText? = when {
+// `opinionRemoved` (eliminar a medias: la opinión se borró y la nota no) manda sobre `partial` y siempre
+// lleva el motivo.
+fun reviewBannerText(failure: ReviewFailure?, partial: Boolean, opinionRemoved: Boolean = false): UiText? = when {
     failure == null -> null
+    opinionRemoved -> UiText.of(R.string.review_removed_partial_with_reason, failure.text())
     partial && failure == ReviewFailure.OPINION_REJECTED -> UiText.of(R.string.review_partial_saved)
     partial -> UiText.of(R.string.review_partial_with_reason, failure.text())
     failure == ReviewFailure.OPINION_REJECTED -> null

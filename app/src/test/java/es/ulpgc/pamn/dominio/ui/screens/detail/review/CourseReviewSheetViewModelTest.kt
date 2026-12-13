@@ -1,20 +1,14 @@
 package es.ulpgc.pamn.dominio.ui.screens.detail.review
 
 import es.ulpgc.pamn.dominio.account.ServerFieldError
-import es.ulpgc.pamn.dominio.account.Session
 import es.ulpgc.pamn.dominio.course.opinion.DeleteOpinionOutcome
 import es.ulpgc.pamn.dominio.course.opinion.OpinionText
 import es.ulpgc.pamn.dominio.course.opinion.RateOutcome
 import es.ulpgc.pamn.dominio.course.opinion.ReviewDraft
 import es.ulpgc.pamn.dominio.course.opinion.ReviewFailure
 import es.ulpgc.pamn.dominio.course.opinion.SaveOpinionOutcome
-import es.ulpgc.pamn.dominio.course.opinion.SubmitCourseReview
-import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
-import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.COURSE_ID
-import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CountingSessionStore
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.MainDispatcherRule
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.ownOpinion
-import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.sessionStoreWith
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.stars
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.testSession
 import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetState.Closed
@@ -37,42 +31,6 @@ class CourseReviewSheetViewModelTest {
 
     @get:Rule
     val mainRule = MainDispatcherRule()
-
-    private class Harness(
-        val gateway: PendingWritesGateway,
-        val sessions: CountingSessionStore,
-        val viewModel: CourseReviewSheetViewModel,
-        private val sync: SyncCounter,
-    ) {
-        // Cuántas veces ha pedido la hoja sincronizar el progreso (ProgressSyncRequester.requestSync).
-        val syncRequests get() = sync.requests
-
-        // Cuántas veces se ha llamado a `onPublished` (en el destino: CourseOpinionsViewModel::refresh).
-        var published = 0
-            private set
-
-        val state get() = viewModel.state
-        val open get() = viewModel.state as Open
-
-        fun publish() = viewModel.onPublish { published++ }
-    }
-
-    private suspend fun harness(session: Session? = testSession()): Harness {
-        val gateway = PendingWritesGateway()
-        val sessions = CountingSessionStore(sessionStoreWith(session))
-        val sync = SyncCounter()
-        val viewModel = CourseReviewSheetViewModel(COURSE_ID, SubmitCourseReview(gateway), sessions, sync)
-        return Harness(gateway, sessions, viewModel, sync)
-    }
-
-    private class SyncCounter : ProgressSyncRequester {
-        var requests = 0
-            private set
-
-        override fun requestSync() {
-            requests++
-        }
-    }
 
     // Abre con 4 estrellas preseleccionadas, publica y deja el envío en vuelo (esperando la nota).
     private fun TestScope.sendRatingOnly(h: Harness) {

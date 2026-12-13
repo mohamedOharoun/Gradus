@@ -12,6 +12,8 @@ import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.account.clearIfCurrent
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.OwnOpinion
+import es.ulpgc.pamn.dominio.course.opinion.RemoveCourseReview
+import es.ulpgc.pamn.dominio.course.opinion.ReviewRemoval
 import es.ulpgc.pamn.dominio.course.opinion.ReviewDraft
 import es.ulpgc.pamn.dominio.course.opinion.ReviewFailure
 import es.ulpgc.pamn.dominio.course.opinion.ReviewSubmission
@@ -25,10 +27,12 @@ import kotlinx.coroutines.launch
 // traduce cada desenlace a un estado. No atrapa excepciones: la cancelación debe propagarse.
 //
 // Mientras se envía, la hoja no se cierra (`open` y `close` no hacen nada) y no se edita: así el resultado
-// siempre llega a una hoja abierta y el borrador no cambia bajo el envío.
+// siempre llega a una hoja abierta y el borrador no cambia bajo el envío. Eliminar la valoración usa el mismo
+// `sending` (con `removing` para saber qué botón muestra el indicador): bloquea igual.
 class CourseReviewSheetViewModel(
     private val courseId: String,
     private val submit: SubmitCourseReview,
+    private val remove: RemoveCourseReview,
     private val sessions: SessionStore,
     private val progressSync: ProgressSyncRequester,
 ) : ViewModel() {
@@ -42,7 +46,15 @@ class CourseReviewSheetViewModel(
             sessions: SessionStore,
             progressSync: ProgressSyncRequester,
         ) = viewModelFactory {
-            initializer { CourseReviewSheetViewModel(courseId, SubmitCourseReview(gateway), sessions, progressSync) }
+            initializer {
+                CourseReviewSheetViewModel(
+                    courseId,
+                    SubmitCourseReview(gateway),
+                    RemoveCourseReview(gateway),
+                    sessions,
+                    progressSync,
+                )
+            }
         }
     }
 
@@ -109,6 +121,67 @@ class CourseReviewSheetViewModel(
         }
     }
 
+    // Pide confirmar la eliminación. Sin nota guardada (primera valoración) no hay nada que eliminar.
+    fun onRemoveRequest() {
+        val open = state as? CourseReviewSheetState.Open ?: return
+        if (open.sending || open.draft.initialRating == null) return
+        state = open.copy(confirmingRemoval = true)
+    }
+
+    // Cerrar el diálogo no llama a nada.
+    fun onRemoveDismiss() {
+        val open = state as? CourseReviewSheetState.Open ?: return
+        if (open.sending) return
+        state = open.copy(confirmingRemoval = false)
+    }
+
+    // Solo tras `onRemoveRequest`. `onRemoved` (en el destino, `CourseOpinionsViewModel::refresh`) se llama una vez
+    // por eliminación que cambió algo público: al quitarlo todo y al quitar solo la opinión (aunque la sesión
+    // caduque justo después: la opinión ya no está en la lista). Con un fallo total o con 401 sin parcial, nunca.
+    // `hasOpinion` sale de lo guardado (`initialOpinion`), no del texto escrito.
+    fun onRemoveConfirm(onRemoved: () -> Unit) {
+        val open = state as? CourseReviewSheetState.Open ?: return
+        if (open.sending || !open.confirmingRemoval) return
+        state = open.copy(sending = true, removing = true, confirmingRemoval = false, failure = null)
+        viewModelScope.launch {
+            val session = sessions.current()
+            if (session == null) {
+                state = CourseReviewSheetState.Closed
+                return@launch
+            }
+            when (val result = remove(session, courseId, hasOpinion = open.hasSavedOpinion)) {
+                ReviewRemoval.Removed -> {
+                    state = CourseReviewSheetState.Closed
+                    onRemoved()
+                }
+                is ReviewRemoval.PartiallyRemoved -> {
+                    if (result.failure == ReviewFailure.SESSION_EXPIRED) {
+                        expire(session)
+                    } else {
+                        state = CourseReviewSheetState.Open(
+                            draft = open.draft.withDeletedOpinion(),
+                            failure = result.failure,
+                            opinionRemoved = true,
+                        )
+                    }
+                    onRemoved()
+                }
+                is ReviewRemoval.Failed ->
+                    if (result.failure == ReviewFailure.SESSION_EXPIRED) {
+                        expire(session)
+                    } else {
+                        // `opinionRemoved` se conserva: si antes hubo un parcial, la opinión sigue borrada.
+                        state = open.copy(
+                            sending = false,
+                            removing = false,
+                            confirmingRemoval = false,
+                            failure = result.failure,
+                        )
+                    }
+            }
+        }
+    }
+
     private fun ReviewSubmission.failureOrNull(): ReviewFailure? = when (this) {
         ReviewSubmission.Published -> null
         is ReviewSubmission.PartiallyPublished -> failure
@@ -121,11 +194,11 @@ class CourseReviewSheetViewModel(
         state = CourseReviewSheetState.Closed
     }
 
-    // Editar borra el fallo y el aviso de parcial: el borrador ya recuerda la nota guardada.
+    // Editar borra el fallo y los avisos de parcial: el borrador ya recuerda lo guardado y lo borrado.
     private fun edit(change: (ReviewDraft) -> ReviewDraft) {
         val open = state as? CourseReviewSheetState.Open ?: return
         if (open.sending) return
-        state = open.copy(draft = change(open.draft), failure = null, partial = false)
+        state = open.copy(draft = change(open.draft), failure = null, partial = false, opinionRemoved = false)
     }
 
     private fun isSending(): Boolean = (state as? CourseReviewSheetState.Open)?.sending == true

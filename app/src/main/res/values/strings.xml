@@ -556,4 +556,11 @@
     <string name="review_failure_not_enrolled">Tu inscripción aún se está sincronizando. Inténtalo en un momento.</string>
     <string name="review_partial_saved">Tu nota se ha guardado, pero tu opinión no.</string>
     <string name="review_partial_with_reason">Tu nota se ha guardado, pero tu opinión no. %1$s</string>
+    <string name="review_sheet_remove">Eliminar valoración</string>
+    <string name="review_sheet_removing">Eliminando…</string>
+    <string name="review_remove_title">¿Eliminar tu valoración?</string>
+    <string name="review_remove_message">Se borrarán tu nota y tu opinión. No se puede deshacer.</string>
+    <string name="review_remove_message_rating_only">Se borrará tu nota. No se puede deshacer.</string>
+    <string name="review_remove_confirm">Eliminar</string>
+    <string name="review_removed_partial_with_reason">Tu opinión se ha borrado, pero tu nota no. %1$s</string>
 </resources>

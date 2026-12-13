@@ -55,6 +55,8 @@ import kotlinx.coroutines.launch
 //   con el primer valor de `sending`. Desplegarla (a `Expanded`) sí se permite.
 // - botón atrás: `shouldDismissOnBackPress = false`.
 // - Cancelar: deshabilitado. `onDismissRequest` tampoco hace nada.
+// Eliminar la valoración usa el mismo bloqueo (`sending`); su diálogo se pinta fuera de la hoja mientras
+// `open.confirmingRemoval` sea true.
 //
 // `visible = false` baja la hoja con su animación y después avisa con `onHidden` (así desaparece suave al
 // publicar o al caducar la sesión, cuando es el ViewModel quien la cierra). Entonces sí se permite pasar a
@@ -106,6 +108,13 @@ fun CourseReviewSheet(
             actions = actions.copy(onCancel = { hideThen(actions.onCancel) }),
         )
     }
+    if (open.confirmingRemoval) {
+        ReviewRemoveDialog(
+            hasOpinion = open.hasSavedOpinion,
+            onConfirm = actions.onRemoveConfirm,
+            onDismiss = actions.onRemoveDismiss,
+        )
+    }
 }
 
 // Contenido separado de la ventana modal para poder previsualizarlo directo.
@@ -118,7 +127,7 @@ fun CourseReviewSheetContent(
 ) {
     val draft = open.draft
     val selected = draft.selected
-    val banner = reviewBannerText(open.failure, open.partial)?.asString()
+    val banner = reviewBannerText(open.failure, open.partial, open.opinionRemoved)?.asString()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -178,9 +187,20 @@ fun CourseReviewSheetContent(
             )
         }
         Spacer(Modifier.height(16.dp))
+        // Solo si ya hay una nota guardada (en la primera valoración no hay nada que eliminar).
+        if (draft.initialRating != null) {
+            ReviewRemoveButton(
+                removing = open.removing,
+                enabled = !open.sending,
+                onClick = actions.onRemoveRequest,
+                modifier = Modifier.align(Alignment.Start),
+            )
+            Spacer(Modifier.height(8.dp))
+        }
         ReviewSheetButtons(
             canPublish = draft.canPublish,
             sending = open.sending,
+            publishing = open.publishing,
             onPublish = actions.onPublish,
             onCancel = actions.onCancel,
         )
@@ -191,10 +211,11 @@ fun CourseReviewSheetContent(
 private fun ReviewSheetButtons(
     canPublish: Boolean,
     sending: Boolean,
+    publishing: Boolean,
     onPublish: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val publishing = reviewPublishingDescription().asString()
+    val publishingDescription = reviewPublishingDescription().asString()
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(
             onClick = onCancel,
@@ -214,12 +235,14 @@ private fun ReviewSheetButtons(
                 .weight(1.2f)
                 .heightIn(min = 52.dp),
         ) {
-            if (sending) {
+            // Con `sending` Publicar está deshabilitado; el indicador («Publicando…») solo sale al publicar: al
+            // eliminar, el indicador es el de ReviewRemoveButton.
+            if (publishing) {
                 CircularProgressIndicator(
                     modifier = Modifier
                         .size(20.dp)
                         .semantics {
-                            contentDescription = publishing
+                            contentDescription = publishingDescription
                             liveRegion = LiveRegionMode.Polite
                         },
                     strokeWidth = 2.dp,

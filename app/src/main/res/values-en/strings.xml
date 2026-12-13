@@ -547,4 +547,11 @@
     <string name="review_failure_not_enrolled">Your enrollment is still syncing. Try again in a moment.</string>
     <string name="review_partial_saved">Your rating was saved, but your review wasn\'t.</string>
     <string name="review_partial_with_reason">Your rating was saved, but your review wasn\'t. %1$s</string>
+    <string name="review_sheet_remove">Delete rating</string>
+    <string name="review_sheet_removing">Deleting…</string>
+    <string name="review_remove_title">Delete your rating?</string>
+    <string name="review_remove_message">Your rating and review will be deleted. This can\'t be undone.</string>
+    <string name="review_remove_message_rating_only">Your rating will be deleted. This can\'t be undone.</string>
+    <string name="review_remove_confirm">Delete</string>
+    <string name="review_removed_partial_with_reason">Your review was deleted, but your rating wasn\'t. %1$s</string>
 </resources>

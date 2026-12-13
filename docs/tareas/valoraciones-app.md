@@ -454,7 +454,7 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     vuelve a guardar la opinión borrada). Como `withSavedRating`.
   - Tests TDD sin comas: mapeo del adaptador (ruta, método, sin cuerpo, Bearer, cada estado), orden de llamadas en la
     falsa, cada desenlace, sin opinión → una sola llamada, `withDeletedOpinion` y su plan.
-- [ ] **16. App: «Eliminar valoración»** (`app`). Sonnet · esfuerzo alto. 📎 `hoja-para-valorar.png` (no hay diseño
+- [x] **16. App: «Eliminar valoración»** (`app`). Sonnet · esfuerzo alto. 📎 `hoja-para-valorar.png` (no hay diseño
   del botón: el implementador propone sitio y estilo antes de pintar).
   - Hoja: botón de texto «Eliminar valoración» en color `error`, **solo si `draft.initialRating != null`**, a la
     izquierda de la fila de botones (Cancelar/Publicar a la derecha). 48 dp. Deshabilitado mientras `sending`.
@@ -465,6 +465,8 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     editar, como al publicar). `Removed` → `Closed` + `onRemoved` una vez; `PartiallyRemoved` → hoja abierta,
     borrador con `withDeletedOpinion()`, banner «Tu opinión se ha borrado, pero tu nota no.» + motivo y `onRemoved`
     una vez; `Failed` → hoja abierta con el banner, sin refresco; 401 → `clearIfCurrent` + `Closed`, como al publicar.
+    Parcial con 401 (decisión del orquestador, 2026-12-13): `clearIfCurrent` + `Closed` **y** `onRemoved` una vez (la
+    opinión sí se borró y la lista es pública).
     `onRemoved` = `opinionsViewModel::refresh`. `RemoveCourseReview` se crea en la factoría.
   - Textos es/en, previews claro/oscuro (botón visible, diálogo, eliminando, parcial), tests JVM de cada regla.
   - Emulador (con permiso de los estudiantes para la cuenta de prueba): valorar y opinar, eliminar → la tarjeta vuelve a
@@ -878,14 +880,57 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 - **Tests:** `./gradlew -q :sharedLogic:testAndroidHostTest` en verde, 1813 tests y 0 fallos (47 nuevos), sin avisos.
   `:app:compileDebugUnitTestKotlin` compila: los dobles de `app/src/test` delegan con `by fake`. `app/` sin tocar.
 
+## Progreso · Paso 16 — revisado (2026-12-13)
+
+- **Nuevos:** `ReviewRemoveButton.kt`, `ReviewRemoveDialog.kt`, `CourseReviewSheetRemovalPreviews.kt` y
+  `CourseReviewSheetViewModelRemovalTest.kt`. **Tocados:** `strings.xml` (es/en), `ReviewSheetTexts.kt`,
+  `CourseReviewSheetState.kt`, `CourseReviewSheetViewModel.kt`, `CourseReviewSheetActions.kt`, `CourseReviewSheet.kt`,
+  `CourseDetailDestination.kt`, `ReviewSheetTextsTest.kt`, `ReviewSheetTestSupport.kt` (ahora tiene `Harness`,
+  `SyncCounter` y `ratingDeletes`, sacados del test de publicar) y `CourseReviewSheetPreviews.kt` (`SheetPreview`,
+  `COURSE_TITLE` y `SAMPLE_TEXT` pasan de `private` a `internal` para reutilizarlos). `sharedLogic`, Gradle y el tema, sin tocar.
+- **Diseño (sin maqueta, decidido con los estudiantes):** el botón no cabe en la fila de Cancelar/Publicar, así que va
+  en una línea propia alineada al inicio, encima de esa fila. `TextButton` en `error`, 48 dp, con indicador en `error`
+  y «Eliminando…» mientras elimina.
+- **Estado:** `Open` gana `confirmingRemoval`, `removing`, `opinionRemoved` y `hasSavedOpinion` (derivado de
+  `draft.initialOpinion`; lo usan el ViewModel y el diálogo, así hay una sola fuente). `onRemoveConfirm` exige que se
+  haya pedido antes (`confirmingRemoval`). Eliminar nunca pide sincronizar el progreso (el servidor no comprueba la
+  inscripción al borrar).
+- **Mensaje del diálogo:** con opinión guardada dice «nota y opinión»; sin ella (incluido el reintento tras un parcial)
+  solo «nota». En inglés la opinión se llama *review* y la valoración completa *rating*, como el resto de la app
+  («Delete rating», «Your review was deleted, but your rating wasn't.»).
+- **Mejora futura:** sustituir `partial` y `opinionRemoved` (dos booleanos excluyentes) por un `enum PartialKind`;
+  se dejó para no reescribir los tests del paso 10.
+- **Correcciones tras la primera revisión (2026-12-13):**
+  - Mientras se eliminaba salen dos indicadores y TalkBack decía «Publicando…»: `ReviewSheetButtons` pintaba el suyo con
+    `sending`. Ahora `Open.publishing` (`sending && !removing`) decide el de Publicar; al eliminar, Publicar sigue
+    deshabilitado con su texto y el único indicador es el de «Eliminar valoración» («Eliminando…»).
+  - El texto del botón quedaba 12 dp dentro del borde del campo: `contentPadding = PaddingValues(start = 0.dp, end = 12.dp)`.
+  - Diálogo visto en el emulador, en claro y en oscuro (con y sin `cmd uimode night`): título, mensaje y botones se leen
+    bien, «Eliminar» en `error`, y el diálogo sobrevive también al cambio de tema. Eliminar con la versión corregida
+    funciona (cuenta `qa-16b`, borrada después: 204; login 401; media del curso `b436d4a9-…` en `null` con 0 votos).
+- **Tests:** `./gradlew -q :app:testDebugUnitTest :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin` en verde, sin
+  avisos: 906 tests en `app`, 0 fallos (56 nuevos: 47 del ViewModel de eliminar y 9 de textos). Tests de interfaz de la
+  hoja en el emulador (`CourseReviewSheetTest`): 23 en verde, 5 nuevos (botón oculto en la primera valoración, visible con
+  nota, deshabilitado al publicar, un solo indicador al eliminar y ninguno de eliminar al publicar).
+- **Emulador (cuenta `qa-16`, borrada después):** primera valoración → sin botón; valorar y opinar → «Editar» →
+  botón visible; diálogo con el mensaje de nota y opinión; el diálogo sobrevive al giro; Cancelar no borra nada
+  (el servidor sigue con nota y opinión); Eliminar → la tarjeta vuelve a «Valora este curso», «Opiniones (0)» y la
+  opinión desaparece de la lista; sin opinión → mensaje «Se borrará tu nota» y borrado correcto. Cuenta borrada por
+  la API (204), login y token dan 401, y la media del curso `b436d4a9-…` sigue en `null` con 0 votos. Sin comprobar
+  en el emulador: el parcial, el fallo de red y el 401 al eliminar (solo con tests).
+
 ## Pendiente
 
+- **Paso 16:** en el emulador, volver a entrar con vuestra cuenta `moha`: tuve que cerrar su sesión para probar y se
+  queda en la pantalla de bienvenida. La app aparece ahora en inglés (probablemente porque los tests de
+  interfaz reinstalan la app y se pierde el ajuste de idioma; no lo he comprobado): cambiarlo en Ajustes. Las previews de `CourseReviewSheetRemovalPreviews.kt` se ven en
+  Studio generando antes una de `CourseReviewSheetPreviews.kt` (caché del visor).
 - D1 en el backend: hecho (pasos 12 y 13, revisados el 2026-12-12).
 - TalkBack real sin comprobar en la hoja «Valora el curso»: oír el campo (vacío debería decir «Tu opinión»; con
   texto, el texto), las estrellas y el contador. La semántica está comprobada con tests y con `uiautomator`.
   También ver en español el «4,5» de la cabecera. El placeholder visible «Tu opinión» se queda: es el nombre accesible
   del campo vacío (decisión de los estudiantes, 2026-12-12).
-- `DELETE ratings/me`: decidido hacerlo (2026-12-12), opción A (borra nota y opinión), pasos 14 a 16.
+- `DELETE ratings/me`: hecho (pasos 14 a 16, revisados el 2026-12-12 y el 2026-12-13; opción A: borra nota y opinión).
 - **Datos de prueba que quedan en la base de desarrollo:** el usuario `qa-autor` (`qa-autor@qa.test`) y el curso
   «QA Opiniones» (`afcd4278-…`), que no se pueden borrar por la API porque un autor no se puede borrar (decisión de
   los estudiantes: se quedan, sin SQL). Borrados: `qa-0`, `qa-401`, `qa-1`, `qa-2`, `qa-3` y `qa-lector`; la media de
@@ -897,36 +942,24 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Siguiente: paso 16** (`app`: «Eliminar valoración» en la hoja «Valora el curso»). Pasos 1 a 15 revisados y
-  aprobados. El 15 deja en `sharedLogic`: `CourseOpinionGateway.deleteRating` (`DeleteRatingOutcome`), el caso de uso
-  `RemoveCourseReview(gateway)(session, courseId, hasOpinion): ReviewRemoval` (`Removed` · `PartiallyRemoved(failure)`
-  · `Failed(failure)`, con `failure: ReviewFailure`) y `ReviewDraft.withDeletedOpinion()`. La falsa tiene
-  `deleteRatingAnswer` y `deleteRatingRequests`; los dobles de `app/src/test` ya delegan `deleteRating` con `by fake`.
-- **Riesgos del paso 16:**
-  - **Diseño:** no hay diseño del botón. Partir de la captura `hoja-para-valorar.png` y **proponer sitio y estilo
-    antes de pintar** (botón de texto en `error`, a la izquierda; Cancelar/Publicar a la derecha; 48 dp). Solo si
-    `draft.initialRating != null`.
-  - **Confirmación en el ViewModel:** el diálogo vive en el estado (`Open.confirmingRemoval`), no en un `remember`,
-    para que sobreviva al giro. `onRemoveDismiss` lo cierra sin llamar a nada; solo `onRemoveConfirm` llama al caso de uso.
-  - **`sending` bloquea:** mientras se elimina no se puede cerrar la hoja, editar, publicar ni volver a pedir eliminar
-    (ni dos `onRemoveConfirm` seguidos). Igual que al publicar.
-  - **`hasOpinion`:** sale del borrador (`draft.initialOpinion != null`), no del texto escrito.
-  - **Parcial:** `PartiallyRemoved` → hoja abierta, borrador con `withDeletedOpinion()` (la nota y las estrellas no
-    cambian), banner «Tu opinión se ha borrado, pero tu nota no.» + motivo, y `onRemoved` una vez (la lista ya cambió).
-    El botón sigue visible porque la nota sigue ahí; reintentar llama ya con `hasOpinion = false`.
-  - **Un refresco por acción:** `Removed` → `Closed` + `onRemoved` una vez; `PartiallyRemoved` → `onRemoved` una vez;
-    `Failed` → sin refresco, hoja abierta con el banner. Un test por cada uno que cuente las llamadas.
-  - **401:** `SESSION_EXPIRED` (en `Failed` o en `PartiallyRemoved`) → `clearIfCurrent` + `Closed`, como al publicar.
-    Decidir y fijar con test si el parcial con 401 refresca (la opinión sí se borró).
-  - `RemoveCourseReview` se crea en la factoría. Textos es/en en `strings.xml` (nada fijo en Kotlin), previews
-    claro/oscuro (botón visible, diálogo, eliminando, parcial) y tests JVM de cada regla (en `app` se aceptan comas).
-  - Emulador solo con permiso de los estudiantes para la cuenta de prueba.
-- **Queda en «Pendiente», para los estudiantes:**
-  - TalkBack real en la hoja «Valora el curso» y ver en español el «4,5» de la cabecera.
-  - Leer en el emulador, con la app en español, el aviso de `NOT_ENROLLED` (solo se vio en inglés).
+- **Funcionalidad cerrada (2026-12-13).** Pasos 1 a 16 revisados y aprobados. La app enseña la pestaña «Opiniones»
+  (cabecera con la media, lista paginada, la propia opinión), deja valorar y opinar desde la hoja «Valora el curso»
+  (con el 403 `NOT_ENROLLED` traducido) y, desde el paso 16, eliminar la propia valoración con confirmación: borra la
+  opinión y la nota (`RemoveCourseReview`), avisa si solo se borró la opinión y refresca la pestaña una vez por acción.
+  El backend exige inscripción para escribir (D1) y tiene `DELETE ratings/me`.
+- **Para los estudiantes (ver «Pendiente»):**
+  - Emulador: volver a entrar con la cuenta `moha` y poner la app otra vez en español (los tests de interfaz la
+    reinstalan).
+  - Previews de `CourseReviewSheetRemovalPreviews.kt` en Studio: si salen con `IllegalAccessError` o con el aspecto
+    antiguo, es la caché del visor; generar antes una de `CourseReviewSheetPreviews.kt` o reconstruir el proyecto. El
+    diálogo no sale en las capturas de la herramienta de previews (se abre en otra ventana); se vio en el emulador.
+  - Sin probar en el emulador, solo con tests: eliminar a medias, el fallo de red y el 401 al eliminar.
+  - TalkBack real en la hoja «Valora el curso»; ver en español el «4,5» de la cabecera y el aviso de `NOT_ENROLLED`.
   - Curl en vivo de los pasos 12 y 14 tras reiniciar el servidor: `DELETE ratings/me` sin sesión → 401 y, con una
     sesión vuestra, sobre un curso inexistente → 404.
-  - Datos que quedan en la base: `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta»; en el emulador,
-    la sesión local inválida de `qa-13` (cerrar sesión o borrar datos de la app).
-- **Acuerdos de proceso:** los commits los hacen los estudiantes. El cambio de `AGENTS.md` no es de este trabajo:
-  dejarlo fuera del commit.
+  - Datos que quedan en la base: `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta».
+- **Mejoras futuras (no bloquean):** sustituir `partial` y `opinionRemoved` de `CourseReviewSheetState.Open` por un
+  `enum PartialKind`. En «Fuera de alcance» sigue la línea «Quitar la propia nota (no hay `DELETE ratings/me`)», que
+  ya no es cierta: actualizarla si queréis.
+- **Acuerdos de proceso:** los commits los hacen los estudiantes. Los commits de los pasos 11 a 15 están en `develop`
+  y el paso 16 también se ha hecho ahí (no en `dev/frontend-course-opinions`). El cambio de `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.

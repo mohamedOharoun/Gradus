@@ -213,6 +213,71 @@ class ReviewSheetTextsTest {
         )
     }
 
+    // --- Eliminar valoración ---
+
+    @Test
+    fun remove_texts_point_to_their_resources() {
+        assertEquals(UiText.of(R.string.review_sheet_remove), reviewRemoveText())
+        assertEquals(UiText.of(R.string.review_sheet_removing), reviewRemovingDescription())
+        assertEquals(UiText.of(R.string.review_remove_title), reviewRemoveTitle())
+        assertEquals(UiText.of(R.string.review_remove_confirm), reviewRemoveConfirmText())
+    }
+
+    @Test
+    fun remove_message_names_the_rating_and_the_opinion_when_there_is_an_opinion() {
+        assertEquals(UiText.of(R.string.review_remove_message), reviewRemoveMessage(hasOpinion = true))
+    }
+
+    @Test
+    fun remove_message_names_only_the_rating_without_a_saved_opinion() {
+        assertEquals(UiText.of(R.string.review_remove_message_rating_only), reviewRemoveMessage(hasOpinion = false))
+    }
+
+    @Test
+    fun remove_message_changes_with_the_opinion() {
+        assertNotEquals(reviewRemoveMessage(hasOpinion = true), reviewRemoveMessage(hasOpinion = false))
+    }
+
+    @Test
+    fun removal_banner_is_the_sentence_with_the_reason() {
+        assertEquals(
+            UiText.of(R.string.review_removed_partial_with_reason, ReviewFailure.UNREACHABLE.text()),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = false, opinionRemoved = true),
+        )
+        assertEquals(
+            UiText.of(R.string.review_removed_partial_with_reason, ReviewFailure.SERVER_FAILURE.text()),
+            reviewBannerText(ReviewFailure.SERVER_FAILURE, partial = false, opinionRemoved = true),
+        )
+    }
+
+    @Test
+    fun removal_banner_is_null_without_failure() {
+        assertNull(reviewBannerText(failure = null, partial = false, opinionRemoved = true))
+    }
+
+    @Test
+    fun removal_banner_wins_over_the_publication_notice() {
+        assertEquals(
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = false, opinionRemoved = true),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true, opinionRemoved = true),
+        )
+    }
+
+    @Test
+    fun removal_banner_is_different_from_the_plain_failure_and_the_publication_notice() {
+        val removal = reviewBannerText(ReviewFailure.UNREACHABLE, partial = false, opinionRemoved = true)
+        assertNotEquals(reviewBannerText(ReviewFailure.UNREACHABLE, partial = false), removal)
+        assertNotEquals(reviewBannerText(ReviewFailure.UNREACHABLE, partial = true), removal)
+    }
+
+    @Test
+    fun banner_without_the_removal_flag_is_the_same_as_before() {
+        assertEquals(
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true, opinionRemoved = false),
+        )
+    }
+
     // --- Textos fijos ---
 
     @Test

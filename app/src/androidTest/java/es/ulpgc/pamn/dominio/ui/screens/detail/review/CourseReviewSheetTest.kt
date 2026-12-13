@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.ulpgc.pamn.dominio.course.opinion.ReviewDraft
+import es.ulpgc.pamn.dominio.course.opinion.StarRating
 import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import java.util.concurrent.atomic.AtomicInteger
@@ -188,6 +189,64 @@ class CourseReviewSheetTest {
         startSending()
 
         composeRule.onNodeWithContentDescription("Publicando…").assertIsDisplayed()
+    }
+
+    // --- Eliminar valoración ---
+
+    // Con nota guardada (como al pulsar «Editar»): `removing` va junto a `sending` mientras se elimina.
+    private fun withSavedRating(sending: Boolean = false, removing: Boolean = false) {
+        composeRule.runOnIdle {
+            open = open.copy(
+                draft = ReviewDraft.start(StarRating.fromWhole(4), initialOpinion = null, preselected = null),
+                sending = sending,
+                removing = removing,
+            )
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun remove_is_hidden_on_a_first_rating() {
+        show()
+
+        composeRule.onNodeWithText("Eliminar valoración").assertDoesNotExist()
+    }
+
+    @Test
+    fun remove_is_shown_and_enabled_with_a_saved_rating() {
+        show()
+        withSavedRating()
+
+        composeRule.onNodeWithText("Eliminar valoración").assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
+    fun remove_is_disabled_while_publishing() {
+        show()
+        withSavedRating(sending = true)
+
+        composeRule.onNodeWithText("Eliminar valoración").assertIsNotEnabled()
+    }
+
+    // Un solo indicador: el de Eliminar. Publicar sigue deshabilitado pero con su texto y sin «Publicando…».
+    @Test
+    fun while_removing_only_the_remove_button_shows_an_indicator() {
+        show()
+        withSavedRating(sending = true, removing = true)
+
+        composeRule.onNodeWithContentDescription("Eliminando…").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Publicando…").assertDoesNotExist()
+        composeRule.onNodeWithText("Publicar").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText("Cancelar").assertIsNotEnabled()
+    }
+
+    @Test
+    fun while_publishing_the_remove_button_shows_no_indicator() {
+        show()
+        withSavedRating(sending = true)
+
+        composeRule.onNodeWithContentDescription("Publicando…").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Eliminando…").assertDoesNotExist()
     }
 
     @Test
