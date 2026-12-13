@@ -62,7 +62,6 @@ conectadas al backend real.
 
 ## Fuera de alcance
 
-- Quitar la propia nota (no hay `DELETE ratings/me`).
 - Medias estrellas al valorar.
 - Valorar u opinar sin conexión (cola o reintento en segundo plano).
 - Moderar, denunciar o responder opiniones.
@@ -959,7 +958,6 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     sesión vuestra, sobre un curso inexistente → 404.
   - Datos que quedan en la base: `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta».
 - **Mejoras futuras (no bloquean):** sustituir `partial` y `opinionRemoved` de `CourseReviewSheetState.Open` por un
-  `enum PartialKind`. En «Fuera de alcance» sigue la línea «Quitar la propia nota (no hay `DELETE ratings/me`)», que
-  ya no es cierta: actualizarla si queréis.
-- **Acuerdos de proceso:** los commits los hacen los estudiantes. Los commits de los pasos 11 a 15 están en `develop`
-  y el paso 16 también se ha hecho ahí (no en `dev/frontend-course-opinions`). El cambio de `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.
+  `enum PartialKind`.
+- **Acuerdos de proceso:** los commits los hacen los estudiantes. Los pasos 1 a 13 están en `dev/frontend-course-opinions` y en `develop`;
+  los pasos 14 a 16 solo en `develop` (local, sin subir). El cambio de `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.
