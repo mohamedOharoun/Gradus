@@ -71,11 +71,7 @@ fun CourseCard(
                     if (tags.hidden > 0) TagLabel("+${tags.hidden}")
                 }
             }
-            Text(
-                text = course.metaText().asString(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            CourseMetaLine(course)
         }
     }
 }

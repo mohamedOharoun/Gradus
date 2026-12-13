@@ -87,7 +87,7 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
   - Añadir un resumen ligero de valoración (`average: Double?`, `count: Int`, valor por defecto vacío) a `CourseSummary`, `CourseSummaryDto` y `CourseDtoMappers` (tolerante si falta en JSON antiguos o fakes).
   - Reutilizar `VisibleAverage` para el redondeo visible; actualizar `DemoSearchResults` / `FakeCourseGateway` con cursos valorados y sin valorar.
   - **Aceptación:** tests TDD en `sharedLogic` (parseo con valoración, con `average: null` / `count: 0`, campo ausente, decimales sin redondear) en verde y sin comas ni paréntesis en nombres.
-- [ ] **2. `app`: valoración en `CourseCard`**
+- [x] **2. `app`: valoración en `CourseCard`**
   - Mostrar `★ 4,8 (3) · 8 módulos · nov 2026` si tiene valoraciones y `Sin valoraciones · 6 módulos · dic 2026` si `count == 0` (reutilizando `ic_star` y `MaterialTheme.colorScheme.tertiary`).
   - Actualizar `CourseTexts.kt` para TalkBack (lectura natural sin leer el símbolo `★`, plurales correctos).
   - Textos en `values/strings.xml` y `values-en/strings.xml`; previews claro/oscuro (con valoraciones, 1 valoración, sin valoraciones).
@@ -145,6 +145,7 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 
 - **2026-12-13:** Definido el alcance, decisiones iniciales y desglose en 3 bloques (11 pasos) tras revisar las 3 capturas v2 y la deuda técnica vigente. Sin cambios en código.
 - **2026-12-13:** Paso 1 implementado (CourseRating, CourseSummary.rating, CourseRatingDto, FakeCourseGateway.ratings). Revisión cruzada aprobada; `DemoSearchResults` pasa al Paso 2 (está en `app`).
+- **2026-12-13:** Paso 2 implementado (CourseMetaLine, unratedMetaText, metaAfterRatingText, courseRatingCountText, course_no_ratings, course_meta_after_rating). Revisión cruzada aprobada. `:app:lintDebug` falla por un error previo ajeno (`NewApi` de `LocaleManager` en `LanguageSetting.kt`): hasta arreglarlo, cada paso comprueba solo que no hay avisos nuevos en sus ficheros.
 
 ## Siguiente paso
 

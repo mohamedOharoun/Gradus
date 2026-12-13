@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.data.demoSearchResults
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
@@ -135,14 +136,14 @@ class CourseCardTest {
 
         visibleText("Estructuras de datos").assertExists()
         visibleText("por Ana Ruiz").assertExists()
-        visibleText("20 módulos · oct 2026").assertExists()
+        visibleText("· 20 módulos · oct 2026").assertExists()
     }
 
     @Test
     fun the_meta_line_has_only_the_modules_when_the_date_is_not_understood() {
         show(course.copy(publishedAt = "pronto"))
 
-        visibleText("20 módulos").assertExists()
+        visibleText("· 20 módulos").assertExists()
     }
 
     @Test
@@ -151,7 +152,37 @@ class CourseCardTest {
 
         visibleText("Estructuras de datos").assertExists()
         visibleText("por Ana Ruiz").assertExists()
-        visibleText("20 módulos · oct 2026").assertExists()
+        visibleText("· 20 módulos · oct 2026").assertExists()
         visibleText(course.description).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_rated_card_shows_the_average_the_count_and_the_meta_after_it() {
+        show(course.copy(rating = CourseRating(4.75, 3)))
+
+        visibleText("4,8").assertExists()
+        visibleText("(3)").assertExists()
+        visibleText("· 20 módulos · oct 2026").assertExists()
+    }
+
+    @Test
+    fun an_unrated_card_shows_no_ratings_in_the_meta_line() {
+        show(course.copy(rating = CourseRating.NONE))
+
+        visibleText("Sin valoraciones · 20 módulos · oct 2026").assertExists()
+    }
+
+    @Test
+    fun a_card_with_ratings_but_no_usable_average_shows_no_ratings() {
+        show(course.copy(rating = CourseRating(average = null, count = 3)))
+
+        visibleText("Sin valoraciones · 20 módulos · oct 2026").assertExists()
+    }
+
+    @Test
+    fun the_card_reads_the_stars_and_the_ratings_count() {
+        show(course.copy(rating = CourseRating(4.75, 3)))
+
+        card().assert(hasContentDescription("4,8 de 5 estrellas, 3 valoraciones", substring = true))
     }
 }

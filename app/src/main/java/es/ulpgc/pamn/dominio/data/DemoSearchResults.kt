@@ -1,13 +1,14 @@
 package es.ulpgc.pamn.dominio.data
 
 import es.ulpgc.pamn.dominio.course.Author
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.CourseSearchState
 import es.ulpgc.pamn.dominio.course.search.SearchStatus
 
 // Los 3 cursos de la pantalla «Buscar» del Figma, solo para previews y tests (los resultados de
-// verdad llegan del backend). Sin valoraciones ni «Inscrito»: no existen todavía.
+// verdad llegan del backend). Sin «Inscrito»: no existe todavía.
 val demoSearchResults = listOf(
     CourseSummary(
         id = "estructuras-de-datos",
@@ -19,6 +20,7 @@ val demoSearchResults = listOf(
         language = "es",
         tags = listOf("grafos", "árboles", "algoritmos"),
         moduleCount = 20,
+        rating = CourseRating(4.7, 32),
     ),
     CourseSummary(
         id = "teoria-de-grafos",
@@ -30,6 +32,7 @@ val demoSearchResults = listOf(
         language = "es",
         tags = listOf("grafos", "matemáticas"),
         moduleCount = 14,
+        rating = CourseRating(4.75, 1),
     ),
     CourseSummary(
         id = "busqueda-en-grafos",
@@ -41,6 +44,7 @@ val demoSearchResults = listOf(
         language = "es",
         tags = listOf("grafos", "algoritmos"),
         moduleCount = 11,
+        rating = CourseRating.NONE,
     ),
 )
 

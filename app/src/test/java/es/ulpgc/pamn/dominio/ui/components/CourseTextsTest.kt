@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.ui.components
 
 import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.course.Author
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.PublishedMonth
 import es.ulpgc.pamn.dominio.ui.text.UiText
@@ -16,6 +17,7 @@ class CourseTextsTest {
         tags: List<String> = listOf("grafos", "árboles", "algoritmos"),
         moduleCount: Int = 20,
         publishedAt: String = "2026-10-03T08:35:00Z",
+        rating: CourseRating = CourseRating.NONE,
     ) = CourseSummary(
         id = "c1",
         version = 1,
@@ -26,6 +28,7 @@ class CourseTextsTest {
         language = "es",
         tags = tags,
         moduleCount = moduleCount,
+        rating = rating,
     )
 
     // Los textos se traducen (docs/tareas/ajustes.md, paso 9a): cada función dice qué texto de strings.xml
@@ -34,6 +37,7 @@ class CourseTextsTest {
     private val oct2026 = UiText.of(R.string.month_year_short, shortMonth(10), 2026)
     private val publishedOct2026 = UiText.of(R.string.course_published, UiText.of(R.string.month_year_long, longMonth(10), 2026))
     private val byAna = UiText.of(R.string.detail_by_author, "Ana Ruiz")
+    private val noRatings = UiText.of(R.string.course_no_ratings)
 
     // --- moduleCountText ---
 
@@ -89,12 +93,52 @@ class CourseTextsTest {
         assertEquals(modules20, course(publishedAt = "pronto").metaText())
     }
 
+    // --- courseRatingCountText / unratedMetaText / metaAfterRatingText ---
+
+    @Test
+    fun `the rating count goes between parentheses`() {
+        assertEquals(UiText.of(R.string.detail_header_rating_count, 1), courseRatingCountText(1))
+        assertEquals(UiText.of(R.string.detail_header_rating_count, 3), courseRatingCountText(3))
+    }
+
+    @Test
+    fun `an unrated course says no ratings before its modules and month`() {
+        assertEquals(
+            UiText.of(R.string.course_meta, noRatings, UiText.of(R.string.course_meta, modules20, oct2026)),
+            course().unratedMetaText(),
+        )
+    }
+
+    @Test
+    fun `an unrated course with an unknown date says no ratings and its modules`() {
+        assertEquals(
+            UiText.of(R.string.course_meta, noRatings, modules20),
+            course(publishedAt = "pronto").unratedMetaText(),
+        )
+    }
+
+    @Test
+    fun `the meta after the rating starts with a separator`() {
+        assertEquals(
+            UiText.of(R.string.course_meta_after_rating, UiText.of(R.string.course_meta, modules20, oct2026)),
+            course().metaAfterRatingText(),
+        )
+    }
+
+    @Test
+    fun `the meta after the rating with an unknown date keeps only the separator and modules`() {
+        assertEquals(
+            UiText.of(R.string.course_meta_after_rating, modules20),
+            course(publishedAt = "pronto").metaAfterRatingText(),
+        )
+    }
+
     // --- CourseSummary.spokenText (lo que lee TalkBack) ---
 
     @Test
     fun `spoken text reads title author tags modules and full month`() {
         assertEquals(
-            joinedWithCommas(listOf("Estructuras de datos", byAna, "grafos", "árboles", "algoritmos", modules20, publishedOct2026)),
+            joinedWithCommas(listOf("Estructuras de datos", byAna, "grafos", "árboles", "algoritmos", noRatings, modules20, publishedOct2026)),
             course().spokenText(),
         )
     }
@@ -102,7 +146,7 @@ class CourseTextsTest {
     @Test
     fun `spoken text leaves out the date when it is not understood`() {
         assertEquals(
-            joinedWithCommas(listOf("Estructuras de datos", byAna, "grafos", "árboles", "algoritmos", modules20)),
+            joinedWithCommas(listOf("Estructuras de datos", byAna, "grafos", "árboles", "algoritmos", noRatings, modules20)),
             course(publishedAt = "").spokenText(),
         )
     }
@@ -110,7 +154,7 @@ class CourseTextsTest {
     @Test
     fun `spoken text skips the tags when there are none`() {
         assertEquals(
-            joinedWithCommas(listOf("Estructuras de datos", byAna, modules20, publishedOct2026)),
+            joinedWithCommas(listOf("Estructuras de datos", byAna, noRatings, modules20, publishedOct2026)),
             course(tags = emptyList()).spokenText(),
         )
     }
@@ -118,8 +162,86 @@ class CourseTextsTest {
     @Test
     fun `spoken text reads all the tags even the ones the card hides`() {
         assertEquals(
-            joinedWithCommas(listOf("Estructuras de datos", byAna, "a", "b", "c", "d", "e", modules20, publishedOct2026)),
+            joinedWithCommas(listOf("Estructuras de datos", byAna, "a", "b", "c", "d", "e", noRatings, modules20, publishedOct2026)),
             course(tags = listOf("a", "b", "c", "d", "e")).spokenText(),
+        )
+    }
+
+    @Test
+    fun `spoken text of a rated course reads the stars and the ratings count after the tags`() {
+        assertEquals(
+            joinedWithCommas(
+                listOf(
+                    "Estructuras de datos",
+                    byAna,
+                    "grafos",
+                    "árboles",
+                    "algoritmos",
+                    UiText.of(R.string.opinion_stars_description, 4.8),
+                    UiText.plural(R.plurals.opinion_ratings_count, 3),
+                    modules20,
+                    publishedOct2026,
+                ),
+            ),
+            course(rating = CourseRating(4.75, 3)).spokenText(),
+        )
+    }
+
+    @Test
+    fun `spoken text of a course with one rating uses the singular`() {
+        assertEquals(
+            joinedWithCommas(
+                listOf(
+                    "Estructuras de datos",
+                    byAna,
+                    "grafos",
+                    "árboles",
+                    "algoritmos",
+                    UiText.of(R.string.opinion_stars_description, 4.8),
+                    UiText.plural(R.plurals.opinion_ratings_count, 1),
+                    modules20,
+                    publishedOct2026,
+                ),
+            ),
+            course(rating = CourseRating(4.75, 1)).spokenText(),
+        )
+    }
+
+    @Test
+    fun `spoken text of an unrated course says no ratings after the tags`() {
+        assertEquals(
+            joinedWithCommas(
+                listOf(
+                    "Estructuras de datos",
+                    byAna,
+                    "grafos",
+                    "árboles",
+                    "algoritmos",
+                    noRatings,
+                    modules20,
+                    publishedOct2026,
+                ),
+            ),
+            course(rating = CourseRating.NONE).spokenText(),
+        )
+    }
+
+    @Test
+    fun `a course with ratings but no usable average is read as unrated`() {
+        assertEquals(
+            joinedWithCommas(
+                listOf(
+                    "Estructuras de datos",
+                    byAna,
+                    "grafos",
+                    "árboles",
+                    "algoritmos",
+                    noRatings,
+                    modules20,
+                    publishedOct2026,
+                ),
+            ),
+            course(rating = CourseRating(average = null, count = 3)).spokenText(),
         )
     }
 
