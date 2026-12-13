@@ -963,4 +963,4 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 - **Para los estudiantes:** las comprobaciones manuales están hechas (2026-12-13). Solo quedan en la base los datos
   de `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta» (ver «Pendiente»).
 - **Acuerdos de proceso:** los commits los hacen los estudiantes. Los pasos 1 a 13 están en `dev/frontend-course-opinions` y en `develop`;
-  los pasos 14 a 17 solo en `develop` (local, sin subir). El cambio de `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.
+  los pasos 14 a 17 solo en `develop` (local, sin subir). La regla de textos en `strings.xml` de `AGENTS.md` se subió en un commit propio (`cc2b850`).
