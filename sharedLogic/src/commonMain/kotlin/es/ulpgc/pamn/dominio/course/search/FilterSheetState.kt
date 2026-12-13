@@ -2,6 +2,8 @@ package es.ulpgc.pamn.dominio.course.search
 
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.SearchOutcome
+import es.ulpgc.pamn.dominio.course.tag.TagOption
+import es.ulpgc.pamn.dominio.course.tag.TagSuggestionsOutcome
 
 // La hoja de filtros: el borrador que se edita, las etiquetas que se ofrecen y si se ha pulsado
 // «Ver todas». Todo lo que no es dibujar la hoja vive aquí, para que iOS solo rehaga las vistas.
@@ -16,6 +18,8 @@ data class FilterSheetState(
     val showingAll: Boolean = false,
     // El recuento del borrador; `null` = todavía no se ha pedido.
     val preview: CourseSearchState? = null,
+    // El campo «#» y sus sugerencias del servidor (D4). Valor aparte: aquí solo se delega.
+    val tagSearch: TagSearch = TagSearch(),
 ) {
     // Las etiquetas que se dibujan: las 7 primeras o, tras «Ver todas», todas.
     val visibleTags: List<String> get() = if (showingAll) suggestions.all else suggestions.shown
@@ -35,8 +39,9 @@ data class FilterSheetState(
 
     fun withPublished(published: PublishedWithin): FilterSheetState = copy(draft = draft.withPublished(published))
 
-    // Vacía etiquetas, creador y fecha del borrador y conserva el texto y el orden; «Ver todas» sigue como estaba.
-    fun reset(): FilterSheetState = copy(draft = draft.withoutFilters())
+    // Vacía etiquetas, creador y fecha del borrador y el campo «#», y conserva el texto y el orden (D6);
+    // «Ver todas» sigue como estaba.
+    fun reset(): FilterSheetState = copy(draft = draft.withoutFilters(), tagSearch = tagSearch.cleared())
 
     fun showAll(): FilterSheetState = if (showingAll) this else copy(showingAll = true)
 
@@ -100,6 +105,48 @@ data class FilterSheetState(
     // el recuento terminó y es del borrador de ahora (con el texto de ahora).
     fun previewToApply(typedText: String): CourseSearchState? =
         preview?.takeIf { it.status == SearchStatus.Ready && it.query.asksTheSameAs(previewQuery(typedText)) }
+
+    // ── Campo «#» y «Tus etiquetas» ──
+    // Como el recuento: el estado no pide nada. El ViewModel espera 300 ms, pide `pendingTagFragment` y
+    // devuelve la respuesta con `receiveTags` (o cancela con `cancelTagSearch`). Ninguna de estas funciones
+    // toca `draft` ni `preview`, salvo elegir una etiqueta y `reset`.
+
+    val tagSearchNeeded: Boolean get() = tagSearch.searchNeeded
+
+    val pendingTagFragment: String? get() = tagSearch.pending
+
+    // Las sugerencias que se enseñan: las del servidor, en su orden, sin las ya elegidas.
+    val visibleSuggestions: List<TagOption>
+        get() = (tagSearch.status as? TagSearchStatus.Loaded)?.tags.orEmpty().filterNot { isSelected(it.name) }
+
+    // «Ninguna etiqueta coincide»: la lista llegó y no queda nada que ofrecer (o todo estaba ya elegido).
+    val noMatches: Boolean get() = tagSearch.status is TagSearchStatus.Loaded && visibleSuggestions.isEmpty()
+
+    fun withTagText(text: String): FilterSheetState = copy(tagSearch = tagSearch.withText(text))
+
+    fun startTagSearch(): FilterSheetState = copy(tagSearch = tagSearch.start())
+
+    fun receiveTags(fragment: String, outcome: TagSuggestionsOutcome): FilterSheetState =
+        copy(tagSearch = tagSearch.receive(fragment, outcome))
+
+    fun retryTagSearch(): FilterSheetState = copy(tagSearch = tagSearch.retry())
+
+    fun cancelTagSearch(fragment: String): FilterSheetState = copy(tagSearch = tagSearch.cancel(fragment))
+
+    // Elegir una sugerencia: añade la etiqueta (si ya estaba, se queda) y vacía el campo; una petición en
+    // curso queda sin efecto porque el estado vuelve a `Idle`. La × de un chip es `toggle`.
+    fun chooseSuggestion(name: String): FilterSheetState = withTag(name).copy(tagSearch = tagSearch.cleared())
+
+    // Elegir una etiqueta de «Tus etiquetas»: la añade y no toca el campo.
+    fun choosePreferred(tag: String): FilterSheetState = withTag(tag)
+
+    // «Tus etiquetas» sin las ya elegidas, en su orden. Las preferidas llegan por parámetro (viven en
+    // `SettingsStore` y cambian en vivo, D5), ya normalizadas.
+    fun preferredToOffer(preferred: List<String>): List<String> = preferred.filterNot(::isSelected)
+
+    // Nunca quita: si la etiqueta ya estaba, el borrador queda igual (`toggle` a ciegas la quitaría).
+    private fun withTag(tag: String): FilterSheetState =
+        if (isSelected(tag)) this else copy(draft = draft.toggleTag(tag))
 
     companion object {
         fun open(applied: CourseQuery, results: List<CourseSummary>): FilterSheetState =
