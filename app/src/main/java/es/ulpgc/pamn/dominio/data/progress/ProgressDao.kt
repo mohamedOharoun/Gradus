@@ -42,6 +42,11 @@ interface ProgressDao {
     @Query("SELECT module_id FROM mastered_modules WHERE user_id = :userId AND course_id = :courseId")
     fun watchMasteredIds(userId: String, courseId: String): Flow<List<String>>
 
+    // Ids de todos los cursos en los que está inscrito el usuario. Como los otros Flow, se repite con
+    // cualquier cambio en las tablas: RoomProgressStore filtra los valores iguales.
+    @Query("SELECT course_id FROM enrollments WHERE user_id = :userId")
+    fun watchEnrolledCourseIds(userId: String): Flow<List<String>>
+
     // --- Sincronización (7c): lo usan pendingRows y settle, de abajo. ---
 
     // Las inscripciones que hay que subir: las pendientes y las que tienen algún módulo pendiente (el

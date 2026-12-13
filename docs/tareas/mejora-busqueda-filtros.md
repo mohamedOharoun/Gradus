@@ -93,10 +93,11 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
   - Textos en `values/strings.xml` y `values-en/strings.xml`; previews claro/oscuro (con valoraciones, 1 valoración, sin valoraciones).
   - **Aceptación:** `:app:testDebugUnitTest` (incluyendo `CourseTextsTest`), previews claro/oscuro y verificación visual/TalkBack.
 - [ ] **3. `sharedLogic` + `app`: badge `✓ Inscrito` en `CourseCard`**
-  - Añadir `enrolledCourseIds(): Flow<Set<String>>` a `EnrollmentStore` (`InMemoryProgressStore`, `ProgressDao`, `RoomProgressStore`).
-  - Pasar el conjunto de IDs inscritos desde `SearchViewModel` (inyectando `EnrollmentStore`) hasta `CourseCard` (`enrolled: Boolean = false`).
+  - Dividido en **3a** (datos) y **3b** (`SearchViewModel` e interfaz), acordado el 2026-12-13.
+  - [x] **3a:** puerto nuevo `EnrolledCourses.enrolledCourseIds(): Flow<Set<String>>` (segregación de interfaces: `EnrollmentStore` no cambia y sus 4 dobles de test no se tocan), implementado por `InMemoryProgressStore` y `RoomProgressStore` (`ProgressDao.watchEnrolledCourseIds`) y expuesto en `ProgressModule.enrolledCourses`.
+  - **3b:** pasar el conjunto de IDs inscritos desde `SearchViewModel` (inyectando `EnrolledCourses`) hasta `CourseCard` (`enrolled: Boolean = false`).
   - Pintar `✓ Inscrito` en la esquina superior derecha cuando `enrolled == true` (usando colores del tema y texto en `strings.xml` + mención en `spokenText()` para TalkBack).
-  - **Aceptación:** tests de `InMemoryProgressStore`, `ProgressDao`/`RoomProgressStore`, `SearchViewModel`, `CourseTextsTest` y previews claro/oscuro con y sin «Inscrito».
+  - **Aceptación:** `EnrolledCoursesTest` (sharedLogic), `RoomEnrolledCoursesTest` y `ProgressModuleTest` (emulador, al cerrar el bloque), tests de `SearchViewModel`, `CourseTextsTest` y previews claro/oscuro con y sin «Inscrito».
 - [ ] **4. `sharedLogic` + `app`: frescura de valoraciones al volver de la ficha (deuda `II.2.2`)**
   - Propagar o refrescar la valoración de un curso en `SearchViewModel` cuando el usuario publica, edita o elimina su valoración en `ScreenCourseDetail` y vuelve atrás a Buscar (sin perder posición ni filtros).
   - **Aceptación:** test JVM que verifica que al actualizarse una valoración, la tarjeta en `SearchViewModel` refleja la nueva media/conteo sin necesidad de relanzar manualmente la búsqueda.
@@ -146,6 +147,7 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Definido el alcance, decisiones iniciales y desglose en 3 bloques (11 pasos) tras revisar las 3 capturas v2 y la deuda técnica vigente. Sin cambios en código.
 - **2026-12-13:** Paso 1 implementado (CourseRating, CourseSummary.rating, CourseRatingDto, FakeCourseGateway.ratings). Revisión cruzada aprobada; `DemoSearchResults` pasa al Paso 2 (está en `app`).
 - **2026-12-13:** Paso 2 implementado (CourseMetaLine, unratedMetaText, metaAfterRatingText, courseRatingCountText, course_no_ratings, course_meta_after_rating). Revisión cruzada aprobada. `:app:lintDebug` falla por un error previo ajeno (`NewApi` de `LocaleManager` en `LanguageSetting.kt`): hasta arreglarlo, cada paso comprueba solo que no hay avisos nuevos en sus ficheros.
+- **2026-12-13:** Paso 3a implementado (EnrolledCourses.enrolledCourseIds, ProgressDao.watchEnrolledCourseIds, ProgressModule.enrolledCourses). Revisión cruzada aprobada (11 tests por almacén, incluido «la sesión se lee al empezar a escuchar»; `the_four_ports_are_the_same_object`).
 
 ## Siguiente paso
 

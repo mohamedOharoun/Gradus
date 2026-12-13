@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.data.progress
 
 import es.ulpgc.pamn.dominio.account.SessionStore
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressSnapshot
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
@@ -12,8 +13,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 
-// ProgressStore, EnrollmentStore y ProgressSyncStore guardados en el móvil con Room (Adapter de los
-// puertos). Se comporta igual que InMemoryProgressStore: por usuario (session.account.id), primera
+// ProgressStore, EnrollmentStore, EnrolledCourses y ProgressSyncStore guardados en el móvil con Room
+// (Adapter de los puertos). Se comporta igual que InMemoryProgressStore: por usuario (session.account.id), primera
 // fecha, pending solo al insertar, sin sesión lee vacío y escribir (enroll / markMastered) lanza.
 // unenroll recibe userId explícito, es idempotente y borra inscripción + dominados en una
 // transacción; markMastered comprueba e inserta en @Transaction para evitar carreras con una baja
@@ -22,13 +23,17 @@ class RoomProgressStore(
     private val dao: ProgressDao,
     private val sessions: SessionStore,
     private val clock: Clock = Clock.System,
-) : ProgressStore, EnrollmentStore, ProgressSyncStore {
+) : ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore {
 
     override fun mastered(courseId: String): Flow<Set<String>> =
         watch(whenNoSession = emptySet()) { userId -> dao.watchMasteredIds(userId, courseId).map { it.toSet() } }
 
     override fun enrolled(courseId: String): Flow<Boolean> =
         watch(whenNoSession = false) { userId -> dao.watchEnrolled(userId, courseId) }
+
+    // Room devuelve una lista; el puerto promete un conjunto (sin orden ni repetidos).
+    override fun enrolledCourseIds(): Flow<Set<String>> =
+        watch(whenNoSession = emptySet()) { userId -> dao.watchEnrolledCourseIds(userId).map { it.toSet() } }
 
     // Si ya estaba inscrito, INSERT OR IGNORE no toca la fila: se conservan la fecha y pending.
     override suspend fun enroll(courseId: String) {

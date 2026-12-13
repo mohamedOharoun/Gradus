@@ -49,5 +49,8 @@ internal data class UserProgress(val courses: Map<String, CourseProgress> = empt
 
     fun isEnrolledIn(courseId: String): Boolean = courseId in courses
 
+    // Los ids de todos los cursos en los que está inscrito.
+    fun enrolledCourseIds(): Set<String> = courses.keys
+
     fun masteredIds(courseId: String): Set<String> = courses[courseId]?.mastered?.keys.orEmpty()
 }
