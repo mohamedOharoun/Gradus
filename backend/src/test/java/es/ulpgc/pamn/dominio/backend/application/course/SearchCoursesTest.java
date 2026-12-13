@@ -1,11 +1,13 @@
 package es.ulpgc.pamn.dominio.backend.application.course;
 
+import es.ulpgc.pamn.dominio.backend.application.rating.InMemoryRatingRepository;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseAuthor;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseContent;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseDocument;
-import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersionDraft;
 import es.ulpgc.pamn.dominio.backend.domain.course.Page;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingScore;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
 import es.ulpgc.pamn.dominio.backend.domain.validation.ValidationError;
 import org.junit.jupiter.api.Test;
@@ -40,9 +42,13 @@ class SearchCoursesTest {
     static final Instant LAST_YEAR_START = Instant.parse("2025-11-22T10:00:00Z");
     static final String INVALID_PUBLISHED = "Debe ser «month» o «year».";
 
+    static final UUID READER_1 = UUID.fromString("00000000-0000-0000-0000-000000000011");
+    static final UUID READER_2 = UUID.fromString("00000000-0000-0000-0000-000000000012");
+
     private final InMemoryCourseRepository repository = new InMemoryCourseRepository();
+    private final InMemoryRatingRepository ratings = new InMemoryRatingRepository();
     private final AdjustableClock clock = new AdjustableClock(NOW);
-    private final SearchCourses searchCourses = new SearchCourses(repository, clock);
+    private final SearchCourses searchCourses = new SearchCourses(repository, ratings, clock);
 
     void publish(UUID id, CourseDocument course, Instant at) {
         publish(id, AUTHOR, course, at);
@@ -77,12 +83,12 @@ class SearchCoursesTest {
         return new SearchCoursesQuery(null, List.of(), null, null, null, page, size);
     }
 
-    Page<CourseSummary> found(SearchCoursesQuery query) {
+    Page<RatedCourse> found(SearchCoursesQuery query) {
         return assertInstanceOf(SearchResult.Found.class, searchCourses.search(query)).page();
     }
 
     List<UUID> ids(SearchCoursesQuery query) {
-        return found(query).items().stream().map(CourseSummary::id).toList();
+        return found(query).items().stream().map(rated -> rated.course().id()).toList();
     }
 
     SearchResult.Rejected rejected(SearchCoursesQuery query) {
@@ -90,18 +96,20 @@ class SearchCoursesTest {
     }
 
     @Test
-    void requiresARepositoryAndAClock() {
-        assertThrows(NullPointerException.class, () -> new SearchCourses(null, clock));
-        assertThrows(NullPointerException.class, () -> new SearchCourses(repository, null));
+    void requiresARepositoryRatingsAndAClock() {
+        assertThrows(NullPointerException.class, () -> new SearchCourses(null, ratings, clock));
+        assertThrows(NullPointerException.class, () -> new SearchCourses(repository, null, clock));
+        assertThrows(NullPointerException.class, () -> new SearchCourses(repository, ratings, null));
     }
 
     @Test
     void withoutFiltersTheNewestComeFirstOnTheFirstPageOf20() {
         givenThreeCourses();
 
-        Page<CourseSummary> page = found(query(null, null, null));
+        Page<RatedCourse> page = found(query(null, null, null));
 
-        assertEquals(List.of(TREES, ENGLISH, GRAPHS), page.items().stream().map(CourseSummary::id).toList());
+        assertEquals(List.of(TREES, ENGLISH, GRAPHS),
+                page.items().stream().map(rated -> rated.course().id()).toList());
         assertEquals(0, page.request().page());
         assertEquals(20, page.request().size());
         assertEquals(3, page.total());
@@ -233,10 +241,10 @@ class SearchCoursesTest {
         repository.appendVersion(GRAPHS, AUTHOR.id(), CourseVersionDraft.of(
                 course().title("Árboles y grafos").build(), new CourseContent("v2"), TUESDAY));
 
-        List<CourseSummary> items = found(query(null, null, null)).items();
+        List<RatedCourse> items = found(query(null, null, null)).items();
 
         assertEquals(1, items.size());
-        assertEquals(2, items.getFirst().version());
+        assertEquals(2, items.getFirst().course().version());
         assertEquals(List.of(), ids(query("introducción", null, null)));
     }
 
@@ -286,5 +294,48 @@ class SearchCoursesTest {
 
         assertEquals(List.of("page", "size", "published"),
                 rejected.errors().stream().map(ValidationError::field).toList());
+    }
+
+    @Test
+    void mixesRatedAndUnratedCoursesKeepingOrderAndTotalIntact() {
+        givenThreeCourses();
+        ratings.save(TREES, READER_1, new RatingScore(9), NOW);
+        ratings.save(TREES, READER_2, new RatingScore(8), NOW);
+        ratings.save(GRAPHS, READER_1, new RatingScore(6), NOW);
+
+        Page<RatedCourse> firstPage = found(page("0", "2"));
+
+        assertEquals(3, firstPage.total());
+        assertEquals(0, firstPage.request().page());
+        assertEquals(2, firstPage.request().size());
+        assertEquals(List.of(TREES, ENGLISH),
+                firstPage.items().stream().map(rated -> rated.course().id()).toList());
+        assertEquals(List.of(new RatingSummary(2, 17), RatingSummary.NONE),
+                firstPage.items().stream().map(RatedCourse::rating).toList());
+
+        Page<RatedCourse> secondPage = found(page("1", "2"));
+
+        assertEquals(3, secondPage.total());
+        assertEquals(List.of(GRAPHS), secondPage.items().stream().map(rated -> rated.course().id()).toList());
+        assertEquals(List.of(new RatingSummary(1, 6)),
+                secondPage.items().stream().map(RatedCourse::rating).toList());
+    }
+
+    @Test
+    void emptyPageDoesNotQueryRatings() {
+        SearchCourses withoutRatingQueries = new SearchCourses(repository, new NoRatingQueries(), clock);
+
+        SearchResult.Found emptyCatalog = assertInstanceOf(SearchResult.Found.class,
+                withoutRatingQueries.search(query(null, null, null)));
+        assertEquals(List.of(), emptyCatalog.page().items());
+        assertEquals(0, emptyCatalog.page().total());
+
+        givenThreeCourses();
+        SearchResult.Found pagePastEnd = assertInstanceOf(SearchResult.Found.class,
+                withoutRatingQueries.search(page("5", "2")));
+        assertEquals(List.of(), pagePastEnd.page().items());
+        assertEquals(3, pagePastEnd.page().total());
+
+        assertInstanceOf(SearchResult.Rejected.class, withoutRatingQueries.search(page("-1", null)));
     }
 }

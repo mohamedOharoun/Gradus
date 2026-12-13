@@ -12,7 +12,10 @@ import es.ulpgc.pamn.dominio.course.ModuleState
 import es.ulpgc.pamn.dominio.course.Publication
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailState
+import es.ulpgc.pamn.dominio.ui.screens.detail.DetailTab
 import es.ulpgc.pamn.dominio.ui.screens.detail.ScreenCourseDetail
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.testing.setContentInEnglish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import org.junit.Rule
@@ -39,18 +42,54 @@ class CourseInEnglishTest {
 
     @Test
     fun the_course_page_is_in_english_but_the_course_keeps_its_language() {
-        composeRule.setContentInEnglish { GradusTheme { ScreenCourseDetail(CourseDetailState.Ready(course, mastered = setOf("repr")), CourseDetailActions()) } }
+        composeRule.setContentInEnglish {
+            GradusTheme {
+                ScreenCourseDetail(
+                    CourseDetailState.Ready(course, mastered = setOf("repr"), enrolled = true),
+                    CourseDetailActions(),
+                    selectedTab = DetailTab.ABOUT,
+                    onSelectTab = {},
+                    opinions = CourseOpinionsState(),
+                    opinionsActions = CourseOpinionsActions.Empty,
+                )
+            }
+        }
 
         // De la app: en inglés.
         composeRule.onNodeWithText("by Ana Ruiz").assertIsDisplayed()
+        composeRule.onNodeWithText("Published in Nov 2026").assertIsDisplayed()
+        composeRule.onNodeWithText("Your progress").assertIsDisplayed()
+        composeRule.onNodeWithText("50%").assertIsDisplayed()
+        composeRule.onNodeWithText("1 of 2 modules mastered").assertIsDisplayed()
         composeRule.onNodeWithText("What you'll learn").assertExists()
-        composeRule.onNodeWithText("1 of 2 mastered").assertExists()
-        composeRule.onNodeWithText("Continue the course").assertExists()
+        composeRule.onNodeWithText("Go to course").assertIsDisplayed()
         // Del autor: tal cual, en español.
         composeRule.onNodeWithText("Introducción a los grafos").assertIsDisplayed()
         composeRule.onNodeWithText("Cómo se guarda un grafo en memoria.").assertExists()
         // En el orden del camino: «Representar un grafo» es requisito de BFS, así que va primero.
         composeRule.onNodeWithContentDescription("2, Recorrido en anchura (BFS)").assertExists()
+    }
+
+    @Test
+    fun the_unenrolled_course_page_is_in_english() {
+        composeRule.setContentInEnglish {
+            GradusTheme {
+                ScreenCourseDetail(
+                    CourseDetailState.Ready(course, enrolled = false),
+                    CourseDetailActions(),
+                    selectedTab = DetailTab.ABOUT,
+                    onSelectTab = {},
+                    opinions = CourseOpinionsState(),
+                    opinionsActions = CourseOpinionsActions.Empty,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Enroll in course").assertIsDisplayed()
+        composeRule.onNodeWithText("modules", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("published", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("2 modules").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("published in November 2026").assertIsDisplayed()
     }
 
     @Test

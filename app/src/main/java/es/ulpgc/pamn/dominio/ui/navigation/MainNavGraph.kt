@@ -19,15 +19,13 @@ import androidx.navigation.toRoute
 import es.ulpgc.pamn.dominio.course.progress.StudyAccess
 import es.ulpgc.pamn.dominio.data.AppContainer
 import es.ulpgc.pamn.dominio.ui.components.MainScaffold
-import es.ulpgc.pamn.dominio.ui.screens.ScreenMyCourses
+import es.ulpgc.pamn.dominio.ui.screens.ScreenHome
 import es.ulpgc.pamn.dominio.ui.screens.ScreenSearch
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseActions
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseScreenState
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseViewModel
 import es.ulpgc.pamn.dominio.ui.screens.course.ModuleSheetActions
 import es.ulpgc.pamn.dominio.ui.screens.course.ScreenCourse
-import es.ulpgc.pamn.dominio.ui.screens.enrollment.EnrollmentViewModel
-import es.ulpgc.pamn.dominio.ui.screens.enrollment.ScreenCourseOverview
 import es.ulpgc.pamn.dominio.ui.screens.exercise.ExerciseActions
 import es.ulpgc.pamn.dominio.ui.screens.exercise.ExerciseViewModel
 import es.ulpgc.pamn.dominio.ui.screens.exercise.PhotoStepUi
@@ -47,9 +45,7 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
         popEnterTransition = { EnterTransition.None },
         popExitTransition = { ExitTransition.None },
     ) {
-        tab<Route.Home>(TopLevelDestination.HOME, navController) {
-            HomeRoute(navController, onSearch = { navController.navigateToTab(TopLevelDestination.SEARCH) }, modifier = it)
-        }
+        tab<Route.Home>(TopLevelDestination.HOME, navController) { ScreenHome(it) }
         // El ViewModel vive con la entrada de Buscar: al abrir un curso y volver, o al cambiar de
         // pestaña y volver (saveState/restoreState), la búsqueda sigue igual.
         tab<Route.Search>(TopLevelDestination.SEARCH, navController) { modifier ->
@@ -59,7 +55,7 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
             // cambiaría con cada tecla y la lista y las tarjetas se volverían a dibujar.
             val lifecycleOwner = LocalLifecycleOwner.current
             val openCourse = remember(lifecycleOwner, navController) {
-                lifecycleOwner.onlyWhenResumed { id: String -> navController.navigate(Route.CourseOverview(id)) }
+                lifecycleOwner.onlyWhenResumed { id: String -> navController.navigate(Route.CourseDetail(id)) }
             }
             ScreenSearch(
                 text = searchViewModel.text,
@@ -69,23 +65,8 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
                 modifier = modifier,
             )
         }
-        tab<Route.MyCourses>(TopLevelDestination.MY_COURSES, navController) { ScreenMyCourses(it) }
+        tab<Route.MyCourses>(TopLevelDestination.MY_COURSES, navController) { MyCoursesRoute(navController, it) }
         tab<Route.Settings>(TopLevelDestination.SETTINGS, navController) { SettingsRoute(navController, it) }
-        // Página de relleno del curso. El EnrollmentViewModel vive con esta entrada.
-        composable<Route.CourseOverview> { entry ->
-            val route = entry.toRoute<Route.CourseOverview>()
-            val enrollmentViewModel: EnrollmentViewModel = viewModel(
-                factory = EnrollmentViewModel.factory(
-                    route.courseId, AppContainer.enrollmentStore, AppContainer.progressSync, AppContainer.courseCopy,
-                ),
-            )
-            ScreenCourseOverview(
-                enrollment = enrollmentViewModel.state,
-                onEnroll = enrollmentViewModel::onEnroll,
-                onGoToPath = dropUnlessResumed { navController.navigate(Route.Course(route.courseId)) },
-                onBack = dropUnlessResumed { navController.popBackStack() },
-            )
-        }
         // Sin barra: no es una pestaña, se entra desde una y «atrás» vuelve a ella.
         composable<Route.Course> { entry ->
             val route = entry.toRoute<Route.Course>()
@@ -189,6 +170,7 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
         editProfileDestination(navController)
         changePasswordDestination(navController)
         preferredTagsDestination(navController)
+        courseGuideDestination(navController)
     }
 }
 

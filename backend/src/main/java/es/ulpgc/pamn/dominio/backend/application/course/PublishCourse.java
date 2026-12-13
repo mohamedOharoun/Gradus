@@ -28,8 +28,8 @@ public final class PublishCourse {
     public PublishResult publish(CourseAuthor author, byte[] body) {
         return switch (inspector.inspect(body)) {
             case Inspection.Accepted accepted -> new Publication.Published(
-                    repository.create(idGenerator.get(), author,
-                            CourseVersionDraft.of(accepted.course(), accepted.content(), clock.instant())),
+                    RatedCourse.unrated(repository.create(idGenerator.get(), author,
+                            CourseVersionDraft.of(accepted.course(), accepted.content(), clock.instant()))),
                     accepted.report());
             case Inspection.TooLarge tooLarge -> new Publication.TooLarge(tooLarge.report());
             case Inspection.Unreadable unreadable -> new Publication.Unreadable(unreadable.report());

@@ -1,0 +1,45 @@
+type: http_request
+model: http_request
+id: rq_Vx7nQe4Hb2
+createdAt: 2026-11-24T09:51:02.000000000
+updatedAt: 2026-11-24T09:51:02.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_vR4kLm2QxN
+authentication: {}
+authenticationType: null
+body:
+  text: '{"stars": 4.5}'
+bodyType: application/json
+description: 'La otra cuenta valora el curso con 4,5. 200 con la nota y la valoración del curso, que ya la incluye: {"stars":4.5,"rating":{"average":4.5,"count":1}}.'
+headers:
+- enabled: true
+  name: Content-Type
+  value: application/json
+  id: null
+- enabled: true
+  name: Authorization
+  value: Bearer ${[ response.body.path(request='rq_ta4QvZtty8', path='$.token') ]}
+  id: null
+method: PUT
+name: Valorar con 4,5 (200)
+sortPriority: 1.0
+url: ${[ baseUrl ]}/api/courses/${[ response.body.path(request='rq_jAYMWnPgxc', path='$.course.id') ]}/ratings/me
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto

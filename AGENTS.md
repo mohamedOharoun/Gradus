@@ -94,7 +94,7 @@ docs/                   Especificación y documentos de tareas
   En `commonMain` no se puede importar nada de Android ni de Java (`android.*`, `java.*`): solo
   la librería estándar de Kotlin y librerías multiplataforma.
 - Accesibilidad: `contentDescription` en iconos con significado y zonas táctiles de 48 dp como mínimo.
-- Textos visibles: de momento en el código. Cuando añadamos idiomas, pasarán a `strings.xml`.
+- Textos visibles: siempre en `app/src/main/res/values/strings.xml` (español) y `values-en/strings.xml` (inglés), usando `UiText`, `stringResource` y `pluralStringResource`. Nunca textos visibles fijos en Kotlin.
 
 ## 7. Tests
 

@@ -1,0 +1,36 @@
+type: http_request
+model: http_request
+id: rq_OpL1stH1gh1
+createdAt: 2026-12-11T10:11:00.000000000
+updatedAt: 2026-12-11T10:11:00.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_Op1n10nsQ4
+authentication: {}
+authenticationType: null
+body: {}
+bodyType: null
+description: 'Primero la de 4,5; la opinión sin valoración ("stars": null) va al final.'
+headers: []
+method: GET
+name: Listar las mejor valoradas (200)
+sortPriority: 10.0
+url: ${[ baseUrl ]}/api/courses/${[ response.body.path(request='rq_jAYMWnPgxc', path='$.course.id') ]}/opinions?sort=highest
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto

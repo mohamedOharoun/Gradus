@@ -44,7 +44,7 @@ fun ProfileRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        InitialsAvatar(initials = initialsOf(name))
+        InitialsAvatar(initials = initialsOf(name), size = 48.dp)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,

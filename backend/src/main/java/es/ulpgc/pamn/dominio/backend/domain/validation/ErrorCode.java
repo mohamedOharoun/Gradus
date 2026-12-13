@@ -45,5 +45,15 @@ public enum ErrorCode {
     /** No existe la entrega pedida (respuesta 404). */
     SUBMISSION_NOT_FOUND,
     /** La entrega es de otra cuenta: solo la puede ver quien la subió (respuesta 403). */
-    NOT_SUBMISSION_OWNER
+    NOT_SUBMISSION_OWNER,
+    /** La nota no está en la escala: de 0,5 a 5 estrellas en pasos de 0,5 (campo «stars», respuesta 400). */
+    INVALID_RATING,
+    /** El autor de un curso intenta valorarlo (campo «id», respuesta 403). */
+    CANNOT_RATE_OWN_COURSE,
+    /** La opinión falta, está en blanco o pasa de 500 caracteres (campo «comment», respuesta 400). */
+    INVALID_OPINION,
+    /** El autor de un curso intenta opinar sobre él (campo «id», respuesta 403). */
+    CANNOT_OPINE_OWN_COURSE,
+    /** Quien valora un curso u opina sobre él no está inscrito en él (campo «id», respuesta 403). */
+    NOT_ENROLLED
 }

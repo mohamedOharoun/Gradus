@@ -7,6 +7,8 @@ import es.ulpgc.pamn.dominio.data.demoCourse
 import es.ulpgc.pamn.dominio.data.demoMastered
 import es.ulpgc.pamn.dominio.ui.components.LightDarkPreviews
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseProblem
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
 // Previews de ScreenCourseDetail, una por estado, con el curso de ejemplo (10 módulos) publicado.
@@ -18,28 +20,53 @@ private val published = demoCourse.copy(
         "no se desbloquea lo que depende de él. Pensado para primero de carrera.",
 )
 
+// La pestaña «Sobre el curso»; las de «Opiniones» están en detail/opinions/CourseOpinionsPreviews.kt.
 @Composable
 private fun Preview(state: CourseDetailState) {
-    GradusTheme { ScreenCourseDetail(state, CourseDetailActions()) }
+    GradusTheme {
+        ScreenCourseDetail(
+            state = state,
+            actions = CourseDetailActions(),
+            selectedTab = DetailTab.ABOUT,
+            onSelectTab = {},
+            opinions = CourseOpinionsState(),
+            opinionsActions = CourseOpinionsActions.Empty,
+        )
+    }
 }
 
 @LightDarkPreviews
 @Composable
-private fun NewCoursePreview() = Preview(CourseDetailState.Ready(published))
+private fun UnenrolledPreview() = Preview(CourseDetailState.Ready(published, enrolled = false))
 
 @LightDarkPreviews
 @Composable
-private fun WithProgressPreview() = Preview(CourseDetailState.Ready(published, mastered = demoMastered))
+private fun EnrollingPreview() = Preview(CourseDetailState.Ready(published, enrolled = false, enrolling = true))
 
 @LightDarkPreviews
 @Composable
-private fun AllMasteredPreview() =
-    Preview(CourseDetailState.Ready(published, mastered = published.modules.map { it.id }.toSet()))
+private fun EnrolledZeroProgressPreview() = Preview(CourseDetailState.Ready(published, enrolled = true))
+
+@LightDarkPreviews
+@Composable
+private fun EnrolledWithProgressPreview() =
+    Preview(CourseDetailState.Ready(published, mastered = demoMastered, enrolled = true))
+
+@LightDarkPreviews
+@Composable
+private fun EnrolledAllMasteredPreview() = Preview(
+    CourseDetailState.Ready(
+        course = published,
+        mastered = published.modules.map { it.id }.toSet(),
+        enrolled = true,
+    ),
+)
 
 // Sin datos de publicación (sin autor ni fecha) y sin descripción.
 @LightDarkPreviews
 @Composable
-private fun WithoutPublicationPreview() = Preview(CourseDetailState.Ready(demoCourse.copy(description = "")))
+private fun WithoutPublicationPreview() =
+    Preview(CourseDetailState.Ready(demoCourse.copy(description = ""), enrolled = false))
 
 @LightDarkPreviews
 @Composable

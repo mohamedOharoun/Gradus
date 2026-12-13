@@ -24,6 +24,11 @@ class ErrorCodeTest {
                 "IDENTICAL_TO_LATEST", "WRONG_PASSWORD", "AUTHOR_OF_COURSES",
                 // Entregas con foto (docs/tareas/ejercicio-foto.md, decisión P).
                 "INVALID_PHOTO", "PHOTO_TOO_LARGE", "EXERCISE_NOT_FOUND", "SUBMISSION_NOT_FOUND",
-                "NOT_SUBMISSION_OWNER"), names);
+                "NOT_SUBMISSION_OWNER",
+                "INVALID_RATING", "CANNOT_RATE_OWN_COURSE",
+                // Opiniones (docs/tareas/opiniones-cursos.md, decisión O1).
+                "INVALID_OPINION", "CANNOT_OPINE_OWN_COURSE",
+                // Inscripción para valorar y opinar (docs/tareas/valoraciones-app.md, paso 12, decisión D1).
+                "NOT_ENROLLED"), names);
     }
 }

@@ -488,6 +488,7 @@ El 401 lo responde `RequireSession`, como en el resto de la API.
   "version": 2,
   "author": { "id": "5c1d…", "name": "Ana" },
   "publishedAt": "2026-11-18T08:35:00Z",
+  "rating": { "average": 4.333333333333333, "count": 3 },
   "formatVersion": 1,
   "title": "Introducción a los grafos",
   "description": "…",
@@ -498,9 +499,13 @@ El 401 lo responde `RequireSession`, como en el resto de la API.
 }
 ```
 
+- `rating`: `{ "average", "count" }` refleja la valoración acumulada del curso (las valoraciones pertenecen al curso entero, no a una versión concreta).
+  - Sin valoraciones (curso nuevo v1 en `POST /api/courses`): `"average": null` y `"count": 0`. `"average": null` se escribe explícitamente y nunca se omite.
+  - Con valoraciones: `average` es un número decimal con la media de todas las notas sin redondear.
+  - Versiones v2+ (`POST /api/courses/{id}/versions`) y versiones antiguas (`GET /api/courses/{id}/versions/{version}`) conservan la valoración acumulada del curso.
 - El nombre del autor sale de un `JOIN` con `users`, para que la app no necesite otra petición por resultado.
 - **201**: `{ "course": { …metadatos… }, "warnings": [ … ] }`.
-- **GET con contenido**: los metadatos más `"content": { …el JSON del autor… }`. El contenido se inserta tal como está guardado, sin parsearlo ni volver a serializarlo (en Jackson 2, por ejemplo, con `@JsonRawValue` sobre un `String`).
+- **GET con contenido**: los metadatos más `"content": { …el JSON del autor… }`. El contenido se inserta tal como está guardado, sin parsearlo ni volver a serializarlo (en Jackson 2, por ejemplo, con `@JsonRawValue` sobre un `String`). Con `@JsonUnwrapped` sobre los metadatos, `"rating"` queda en la raíz junto a `"id"` y `"content"`.
 
 ### 4.5 Búsqueda
 

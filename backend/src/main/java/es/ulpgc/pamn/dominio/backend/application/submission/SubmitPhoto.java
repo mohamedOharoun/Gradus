@@ -3,8 +3,8 @@ package es.ulpgc.pamn.dominio.backend.application.submission;
 import es.ulpgc.pamn.dominio.backend.application.course.CourseReadResult;
 import es.ulpgc.pamn.dominio.backend.application.course.CourseReader;
 import es.ulpgc.pamn.dominio.backend.application.course.CourseRepository;
-import es.ulpgc.pamn.dominio.backend.application.course.FindCourse;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseDocument;
+import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersion;
 import es.ulpgc.pamn.dominio.backend.domain.course.PhotoExercise;
 import es.ulpgc.pamn.dominio.backend.domain.submission.Jpeg;
@@ -26,7 +26,7 @@ import java.util.function.Supplier;
  */
 public final class SubmitPhoto {
 
-    private final FindCourse findCourse;
+    private final CourseRepository courses;
     private final CourseReader reader;
     private final SubmissionRepository submissions;
     private final Clock clock;
@@ -34,8 +34,7 @@ public final class SubmitPhoto {
 
     public SubmitPhoto(CourseRepository courses, CourseReader reader, SubmissionRepository submissions, Clock clock,
                        Supplier<UUID> idGenerator) {
-        // FindCourse ya sabe que una versión menor que 1 no existe: se reutiliza en vez de repetirlo.
-        this.findCourse = new FindCourse(Objects.requireNonNull(courses, "courses"));
+        this.courses = Objects.requireNonNull(courses, "courses");
         this.reader = Objects.requireNonNull(reader, "reader");
         this.submissions = Objects.requireNonNull(submissions, "submissions");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -43,7 +42,9 @@ public final class SubmitPhoto {
     }
 
     public SubmitPhotoResult submit(SubmitPhotoCommand command) {
-        Optional<CourseVersion> version = findCourse.version(command.courseId(), command.courseVersion());
+        Optional<CourseVersion> version = command.courseVersion() < CourseSummary.FIRST_VERSION
+                ? Optional.empty()
+                : courses.findVersion(command.courseId(), command.courseVersion());
         if (version.isEmpty()) {
             return new SubmitPhotoResult.CourseNotFound();
         }

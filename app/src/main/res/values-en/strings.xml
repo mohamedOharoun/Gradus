@@ -136,12 +136,7 @@
     <string name="course_locked">“%1$s” is locked.</string>
     <string name="course_locked_missing">To unlock “%1$s”, first master %2$s.</string>
     <string name="course_not_enrolled">Enroll to start studying</string>
-    <string name="enroll_action">Enroll</string>
     <string name="enroll_enrolling">Enrolling…</string>
-    <string name="enroll_enrolled">Enrolled</string>
-    <string name="course_overview_title">Course</string>
-    <string name="course_overview_body">Enroll to save your progress and study its modules. You can view the path without enrolling.</string>
-    <string name="course_overview_go_to_path">Go to path</string>
     <string name="course_loading">Downloading the course</string>
     <string name="course_not_found_title">This course doesn\'t exist</string>
     <string name="course_not_found_body">Its author may have removed it.</string>
@@ -169,10 +164,27 @@
         <item quantity="other">My notes, %1$d photos</item>
     </plurals>
     <string name="detail_by_author">by %1$s</string>
-    <string name="detail_start">Start the course</string>
-    <string name="detail_continue">Continue the course</string>
-    <string name="detail_review">Review the course</string>
     <string name="detail_learn_title">What you\'ll learn</string>
+    <plurals name="detail_modules_label">
+        <item quantity="one">module</item>
+        <item quantity="other">modules</item>
+    </plurals>
+    <string name="detail_stat_published">published</string>
+    <string name="detail_published_in">Published in %1$s</string>
+    <string name="detail_progress_title">Your progress</string>
+    <string name="detail_progress_percent">%1$d%%</string>
+    <plurals name="detail_progress_modules">
+        <item quantity="one">%1$d of %2$d module mastered</item>
+        <item quantity="other">%1$d of %2$d modules mastered</item>
+    </plurals>
+    <string name="detail_enroll">Enroll in course</string>
+    <string name="detail_go_to_course">Go to course</string>
+    <string name="detail_more_options">More options</string>
+    <string name="detail_pause_course">Pause course</string>
+    <string name="detail_unenroll">Unenroll</string>
+    <string name="detail_unenrolling">Unenrolling…</string>
+    <string name="detail_unenroll_title">Unenroll from course?</string>
+    <string name="detail_unenroll_body">You\'ll lose all your progress in this course. This can\'t be undone.</string>
 
     <!-- Studying a module (step 8b). Questions, options, explanations and titles are the author's: they are
          data and are never translated (decision R). -->
@@ -311,6 +323,7 @@
     <string name="tab_search">Search</string>
     <string name="tab_my_courses">My courses</string>
     <string name="tab_settings">Settings</string>
+    <string name="home_hello">Hello!</string>
     <string name="placeholder_note">Placeholder screen</string>
 
     <!-- Course card and course page (step 9a). Title, author and tags are written by people: passed as data. -->
@@ -377,31 +390,168 @@
     <string name="published_last_month_inline">last month</string>
     <string name="published_last_year_inline">last year</string>
 
-    <!-- Home: header (inicio.md, step 4a). The pattern is java.time's (DateTimeFormatter). -->
-    <string name="home_date_pattern" translatable="false">EEEE, MMMM d</string>
-    <string name="home_greeting">Hello, %1$s</string>
-    <string name="home_greeting_no_name">Hello</string>
-
-    <!-- Home: «Your courses» (step 4b). Title and author are written by people: passed as data. -->
-    <string name="home_your_courses">Your courses</string>
-    <string name="home_course_count">%1$d of %2$d</string>
-    <string name="home_course_detail">%1$s · %2$s</string>
-    <string name="home_percent">%1$d%%</string>
-    <plurals name="home_mastered_of">
-        <item quantity="one">%1$d of %2$d concept mastered</item>
-        <item quantity="other">%1$d of %2$d concepts mastered</item>
+    <!-- My courses: upload, filter, cards and report (subida-cursos, step 4a) -->
+    <string name="my_courses_subtitle">Courses you\'ve created</string>
+    <string name="my_courses_upload_intro">Generate the course with your AI assistant following the guide and upload it as JSON. We check it before publishing.</string>
+    <string name="my_courses_upload_action">Upload course</string>
+    <string name="my_courses_guide_link">See the guide to create courses with AI</string>
+    <string name="course_guide_title">Guide to create courses with AI</string>
+    <string name="my_courses_section_title">YOUR COURSES</string>
+    <string name="my_courses_filter_all">All</string>
+    <string name="my_courses_filter_published">Published</string>
+    <string name="my_courses_filter_accepted">Accepted</string>
+    <string name="my_courses_filter_pending">Pending</string>
+    <string name="my_courses_filter_rejected">Rejected</string>
+    <string name="my_courses_filter_label">%1$s · %2$d</string>
+    <string name="my_courses_filter_description">Filter courses: %1$s, %2$d</string>
+    <string name="my_courses_status_published">Published</string>
+    <string name="my_courses_status_accepted">Accepted</string>
+    <string name="my_courses_status_pending">Pending</string>
+    <string name="my_courses_status_rejected">Rejected</string>
+    <string name="my_courses_published_version">Published: version %1$d</string>
+    <string name="my_courses_ready_to_publish">Ready to publish</string>
+    <string name="my_courses_ready_with_modules">Ready to publish · %1$s</string>
+    <string name="my_courses_pending_validating">Will be validated when back online.</string>
+    <string name="my_courses_pending_publishing">Will be published when back online.</string>
+    <string name="my_courses_pending_notice_network">Offline. Will retry automatically when back online.</string>
+    <string name="my_courses_pending_notice_session">Your session has expired. Log in to continue.</string>
+    <string name="my_courses_pending_notice_server">The server didn\'t respond properly. Retrying…</string>
+    <string name="my_courses_rejected_validation">It didn\'t pass validation. Fix the issues and upload a new version.</string>
+    <string name="my_courses_rejected_identical">This version is identical to the latest published one.</string>
+    <string name="my_courses_rejected_not_author">Only the course author can publish a new version.</string>
+    <string name="my_courses_rejected_not_found">The original course no longer exists on the server.</string>
+    <string name="my_courses_rejected_too_large">The file exceeds the 2 MiB limit.</string>
+    <string name="my_courses_rejected_file_missing">The local file is no longer on the phone. Upload it again.</string>
+    <string name="my_courses_untitled_draft">Untitled course</string>
+    <string name="my_courses_upload_new_version">Upload new version</string>
+    <string name="my_courses_publish">Publish</string>
+    <string name="my_courses_see_reasons">See reasons</string>
+    <string name="my_courses_see_warnings">See warnings (%1$d)</string>
+    <string name="my_courses_discard_description">Discard draft of %1$s</string>
+    <string name="my_courses_discard_draft_title">Discard draft?</string>
+    <string name="my_courses_discard_draft_body">The draft “%1$s” will be removed from your phone.</string>
+    <string name="my_courses_discard_version_title">Discard new version?</string>
+    <string name="my_courses_discard_version_body">The new version draft of “%1$s” will be removed. The published version stays unchanged.</string>
+    <string name="my_courses_discard_confirm">Discard</string>
+    <string name="my_courses_report_reasons_title">Rejection reasons</string>
+    <string name="my_courses_report_warnings_title">Warnings before publishing</string>
+    <string name="my_courses_report_close">Close report</string>
+    <string name="my_courses_report_errors_heading">Errors</string>
+    <string name="my_courses_report_warnings_heading">Warnings</string>
+    <string name="my_courses_report_section_count">%1$s (%2$d)</string>
+    <string name="my_courses_report_root_path">root</string>
+    <string name="my_courses_report_empty">No errors or warnings.</string>
+    <string name="my_courses_report_copy">Copy report</string>
+    <string name="my_courses_report_copied">Report copied</string>
+    <string name="my_courses_loading">Loading your courses</string>
+    <string name="my_courses_empty_title">You haven\'t created any courses yet</string>
+    <string name="my_courses_empty_body">Follow the AI guide and upload your first JSON to get started.</string>
+    <string name="my_courses_filter_empty_title">No courses in this status</string>
+    <string name="my_courses_filter_empty_body">Try choosing another filter.</string>
+    <string name="my_courses_notice_unreachable">Offline. Showing your local drafts.</string>
+    <string name="my_courses_notice_server">Couldn\'t load your published courses. You can retry.</string>
+    <string name="my_courses_notice_file_too_large">The file exceeds the 2 MiB limit and couldn\'t be uploaded.</string>
+    <string name="my_courses_notice_file_unreadable">The chosen file couldn\'t be read. Try another JSON.</string>
+    <string name="my_courses_notice_dismiss">Dismiss notice</string>
+    <!-- Course ratings and opinions (step 6): summary, histogram and opinion item -->
+    <plurals name="opinion_ratings_count">
+        <item quantity="one">%1$d rating</item>
+        <item quantity="other">%1$d ratings</item>
+    </plurals>
+    <string name="opinion_no_ratings">No ratings yet</string>
+    <string name="opinion_average_value">%1$.1f</string>
+    <string name="opinion_stars_description">%1$.1f out of 5 stars</string>
+    <string name="opinion_stars_description_whole">%1$d out of 5 stars</string>
+    <plurals name="opinion_bar_stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
+    <plurals name="opinion_bar_votes">
+        <item quantity="one">%1$d vote</item>
+        <item quantity="other">%1$d votes</item>
+    </plurals>
+    <string name="opinion_bar_description">%1$s: %2$s</string>
+    <string name="opinion_age_today">today</string>
+    <plurals name="opinion_age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="opinion_age_weeks">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="opinion_age_months">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <plurals name="opinion_age_years">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
     </plurals>
 
-    <!-- Home: «Pick up where you left off» (step 4c). The module title is written by the author. -->
-    <string name="home_continue_title">Pick up where you left off</string>
-    <string name="home_next_module">Next: %1$s</string>
-
-    <!-- Home: the whole screen (step 4d) -->
-    <string name="home_loading">Loading your courses</string>
-    <string name="home_empty_title">You\'re not in any course yet</string>
-    <string name="home_empty_body">Find one you like and start learning.</string>
-    <plurals name="home_unavailable">
-        <item quantity="one">%d course couldn\'t be loaded. Check your connection.</item>
-        <item quantity="other">%d courses couldn\'t be loaded. Check your connection.</item>
+    <!-- «About» / «Reviews» tabs of the course detail and the tab content -->
+    <string name="detail_tab_about">About</string>
+    <string name="detail_tab_opinions">Reviews</string>
+    <string name="detail_tab_opinions_count">Reviews (%1$d)</string>
+    <string name="opinions_section_title">Reviews</string>
+    <string name="opinions_sort_recent">Most recent</string>
+    <string name="opinions_sort_highest">Highest rated</string>
+    <string name="opinions_sort_lowest">Lowest rated</string>
+    <string name="opinions_sort_description">Sort reviews: %1$s</string>
+    <string name="opinions_empty_no_ratings_invite">Be the first to rate this course</string>
+    <string name="opinions_empty_no_text">Nobody has written a review yet</string>
+    <string name="opinions_not_found">This course no longer exists</string>
+    <string name="opinions_load_more_failed">Couldn\'t load more reviews</string>
+    <string name="rate_card_title">How are you finding the course?</string>
+    <string name="rate_card_hint">Tap a star to rate it</string>
+    <plurals name="rate_star_description">
+        <item quantity="one">Rate with %1$d star</item>
+        <item quantity="other">Rate with %1$d stars</item>
     </plurals>
+    <string name="my_review_title">Your rating</string>
+    <string name="my_review_edit">Edit</string>
+    <!-- «★ 4.5 (18)» line in the course detail header -->
+    <string name="detail_header_rating_count">(%1$d)</string>
+    <!-- Separator between the rating and «Published in…»; the quotes keep the spaces -->
+    <string name="detail_header_rating_published">"  ·  %1$s"</string>
+    <string name="detail_header_rating_description">%1$s, %2$s. See reviews</string>
+    <!-- «Rate this course» sheet -->
+    <string name="review_sheet_title">Rate this course</string>
+    <string name="review_sheet_pick_hint">Pick a rating</string>
+    <string name="review_sheet_opinion_label">Your review</string>
+    <string name="review_sheet_opinion_optional">(optional)</string>
+    <string name="review_sheet_cancel">Cancel</string>
+    <string name="review_sheet_publish">Publish</string>
+    <string name="review_sheet_publishing">Publishing…</string>
+    <string name="review_label_very_bad">Very bad</string>
+    <string name="review_label_bad">Bad</string>
+    <string name="review_label_okay">Okay</string>
+    <string name="review_label_good">Good</string>
+    <string name="review_label_excellent">Excellent</string>
+    <plurals name="review_star_description">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
+    <!-- Visible counter: «69 / 500» -->
+    <string name="review_counter">%1$d / %2$d</string>
+    <plurals name="review_counter_description">
+        <item quantity="one">You have written %1$d character of %2$d</item>
+        <item quantity="other">You have written %1$d characters of %2$d</item>
+    </plurals>
+    <string name="review_text_error_empty">The review can\'t be empty</string>
+    <string name="review_text_error_too_long">It can\'t be longer than %1$d characters</string>
+    <string name="review_text_error_forbidden">It contains characters that aren\'t allowed</string>
+    <string name="review_failure_rating_rejected">Your rating couldn\'t be saved.</string>
+    <string name="review_failure_opinion_rejected">Your review wasn\'t accepted. Check the text.</string>
+    <string name="review_failure_own_course">You can\'t rate your own course.</string>
+    <string name="review_failure_not_enrolled">Your enrollment is still syncing. Try again in a moment.</string>
+    <string name="review_partial_saved">Your rating was saved, but your review wasn\'t.</string>
+    <string name="review_partial_with_reason">Your rating was saved, but your review wasn\'t. %1$s</string>
+    <string name="review_sheet_remove">Delete rating</string>
+    <string name="review_sheet_removing">Deleting…</string>
+    <string name="review_remove_title">Delete your rating?</string>
+    <string name="review_remove_message">Your rating and review will be deleted. This can\'t be undone.</string>
+    <string name="review_remove_message_rating_only">Your rating will be deleted. This can\'t be undone.</string>
+    <string name="review_remove_confirm">Delete</string>
+    <string name="review_removed_partial_with_reason">Your review was deleted, but your rating wasn\'t. %1$s</string>
 </resources>

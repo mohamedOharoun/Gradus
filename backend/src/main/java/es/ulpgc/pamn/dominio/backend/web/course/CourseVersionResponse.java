@@ -2,7 +2,7 @@ package es.ulpgc.pamn.dominio.backend.web.course;
 
 import com.fasterxml.jackson.annotation.JsonRawValue;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersion;
+import es.ulpgc.pamn.dominio.backend.application.course.RatedCourseVersion;
 
 /**
  * Una versión con su contenido (§4.4): los metadatos y {@code "content": {…el JSON del autor…}}.
@@ -12,7 +12,8 @@ import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersion;
  */
 public record CourseVersionResponse(@JsonUnwrapped CourseResponse course, @JsonRawValue String content) {
 
-    public static CourseVersionResponse from(CourseVersion version) {
-        return new CourseVersionResponse(CourseResponse.from(version.summary()), version.content().text());
+    public static CourseVersionResponse from(RatedCourseVersion version) {
+        return new CourseVersionResponse(CourseResponse.from(version.version().summary(), version.rating()),
+                version.version().content().text());
     }
 }

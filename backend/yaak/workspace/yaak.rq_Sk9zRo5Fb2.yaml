@@ -1,0 +1,41 @@
+type: http_request
+model: http_request
+id: rq_Sk9zRo5Fb2
+createdAt: 2026-11-24T09:51:12.000000000
+updatedAt: 2026-11-24T09:51:12.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_vR4kLm2QxN
+authentication: {}
+authenticationType: null
+body:
+  text: '{"stars": 4.5}'
+bodyType: application/json
+description: 'Sin cabecera Authorization: 401 UNAUTHENTICATED, antes de mirar el curso o el cuerpo.'
+headers:
+- enabled: true
+  name: Content-Type
+  value: application/json
+  id: null
+method: PUT
+name: Valorar sin token (401)
+sortPriority: 11.0
+url: ${[ baseUrl ]}/api/courses/${[ response.body.path(request='rq_jAYMWnPgxc', path='$.course.id') ]}/ratings/me
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto
