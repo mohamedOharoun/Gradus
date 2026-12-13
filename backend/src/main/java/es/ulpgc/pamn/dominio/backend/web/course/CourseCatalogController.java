@@ -27,13 +27,13 @@ public final class CourseCatalogController {
     }
 
     /**
-     * {@code GET /api/courses?q=&tag=&language=&author=&published=&page=&size=}: 200 o 400. {@code tag}
-     * puede repetirse.
+     * {@code GET /api/courses?q=&tag=&language=&author=&published=&sort=&dir=&page=&size=}: 200 o 400.
+     * {@code tag} puede repetirse.
      */
     public void search(Context ctx) {
         SearchCoursesQuery query = new SearchCoursesQuery(ctx.queryParam("q"), ctx.queryParams("tag"),
                 ctx.queryParam("language"), ctx.queryParam("author"), ctx.queryParam("published"),
-                null, null, ctx.queryParam("page"), ctx.queryParam("size")); // sort y dir: se conectan en el 5b
+                ctx.queryParam("sort"), ctx.queryParam("dir"), ctx.queryParam("page"), ctx.queryParam("size"));
         switch (searchCourses.search(query)) {
             case SearchResult.Found found -> ctx.json(CoursePageResponse.from(found.page()));
             case SearchResult.Rejected rejected -> ctx.status(HttpStatus.BAD_REQUEST)
