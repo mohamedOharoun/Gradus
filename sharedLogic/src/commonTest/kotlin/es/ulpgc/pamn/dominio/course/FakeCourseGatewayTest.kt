@@ -30,6 +30,28 @@ class FakeCourseGatewayTest {
     }
 
     @Test
+    fun `each result has no rating by default`() = runTest {
+        assertEquals(listOf(CourseRating.NONE, CourseRating.NONE), found(gateway.search("")).map { it.rating })
+    }
+
+    @Test
+    fun `each result has the rating given for its course`() = runTest {
+        val rated = FakeCourseGateway(listOf(graphs, trees), ratings = mapOf("g" to CourseRating(4.5, 2)))
+        assertEquals(listOf(CourseRating(4.5, 2), CourseRating.NONE), found(rated.search("")).map { it.rating })
+    }
+
+    // `ratings` solo vale para la búsqueda por defecto: un `searchAnswer` propio manda.
+    @Test
+    fun `a given search answer takes precedence over the ratings`() = runTest {
+        val custom = FakeCourseGateway(
+            courses = listOf(graphs, trees),
+            ratings = mapOf("g" to CourseRating(4.5, 2)),
+            searchAnswer = { _, _ -> SearchOutcome.Unreachable },
+        )
+        assertEquals(SearchOutcome.Unreachable, custom.search(""))
+    }
+
+    @Test
     fun `it gives a course by its id, or not found`() = runTest {
         assertEquals(CourseOutcome.Found(trees), gateway.course("t"))
         assertEquals(CourseOutcome.NotFound, gateway.course("no-existe"))

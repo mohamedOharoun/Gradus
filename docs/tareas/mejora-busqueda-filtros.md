@@ -1,0 +1,151 @@
+# Mejora de búsqueda y filtros
+
+Rama: `dev/improve-search-filter`. Módulos: `backend/` (Java 25 + Javalin + PostgreSQL), `sharedLogic/` (KMP) y `app/` (Compose + Material 3).
+
+Contrato del servidor: [`backend/docs/api-cursos.md`](../../backend/docs/api-cursos.md).
+Especificación: [`docs/especificacion.md`](../especificacion.md) («Con sesión → Buscar»).
+Base anterior: [`docs/tareas/buscar-cursos.md`](buscar-cursos.md) (terminada), [`docs/tareas/valoraciones-app.md`](valoraciones-app.md) (terminada), [`docs/tareas/etiquetas-preferidas-buscar.md`](etiquetas-preferidas-buscar.md) (sustituida por el Bloque C).
+Deuda técnica revisada: [`docs/analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md).
+
+Mockups de referencia (no se suben a commits):
+- `assets/mockups/search-v2.png` — pantalla **Buscar cursos** (ordenación, valoraciones y badge «Inscrito»).
+- `assets/mockups/filter-sheet-with-favorite-tags-v2.png` — hoja **Filtros** con búsqueda de etiquetas y «Tus etiquetas».
+- `assets/mockups/filter-sheet-with-no-favorite-tags-v2.png` — hoja **Filtros** sin etiquetas guardadas («Personalizar mis etiquetas ›»).
+
+## Relevo
+
+- **Dónde estamos (2026-12-13):** documento de tarea creado y decisiones iniciales acordadas; **no se ha tocado código todavía**.
+- **Pendiente de confirmar antes de implementar:** los matices menores señalados en la revisión de decisiones (en especial los parámetros `(m, C)` de la media bayesiana en el Bloque B y si el recuento de `GET /api/courses/tags` es global del catálogo en el Bloque C).
+- **Siguiente paso:** empezar por el **Bloque A (Paso 1)** cuando los estudiantes den luz verde.
+
+## Acuerdos de flujo (Bloques A, B y C)
+
+- **Prompts *just-in-time* (un paso cada vez):** el Planificador del bloque emite los prompts de Implementador y Revisor **de uno en uno**, nunca varios pasos por adelantado, para incluir los nombres exactos de clases, funciones y recursos creados en el paso anterior.
+- **Eficiencia de tokens en Implementador y Revisor:**
+  - El Implementador recibe la **lista cerrada de ficheros** a leer y tocar (sin explorar el resto del repo salvo bloqueo real), decisiones cerradas, lista mínima de tests y comando exacto de comprobación.
+  - El Revisor inspecciona **`git status` y `git diff`** primero en lugar de releer ficheros completos que no hayan cambiado, valida el checklist del paso, ejecuta los comandos con `--rerun` y responde con veredicto breve (`APROBADO` o lista concreta `fichero:línea`).
+- **Revisión cruzada entre familias de modelos (*cross-model review*):** siempre que sea posible, alternar familia entre Implementador y Revisor (si implementa `Sonnet 5.5` o `Claude Opus`, revisa `Gemini Neon` o `Gemini Hydrogen`, y viceversa).
+  - Modelos disponibles y esfuerzo (`bajo` | `medio` | `alto`):
+    - **`Gemini Hydrogen` (bajo/medio):** pasos o revisiones acotadas y mecánicas (textos, ajustes menores, pasos simples).
+    - **`Sonnet 5.5` (medio/alto):** implementación estándar de TDD, Room/DAO, backend y Compose (`alto` con `Flow`/concurrencia o coordinación entre ViewModels).
+    - **`Gemini Neon` (medio/alto):** revisión cruzada, diseño/implementación de estado o UI Compose.
+    - **`Claude Opus` (medio/alto):** solo para pasos o revisiones con mayor riesgo arquitectónico o de concurrencia.
+- **Tests filtrados en pasos intermedios, cierre agrupado por bloque:** durante cada paso se lanzan solo las clases de test afectadas (`--tests '…'`); los tests instrumentados de emulador del bloque se ejecutan en un solo pase al cerrar el bloque (y la batería completa en el Paso 11).
+- **Relevo reescribible al cerrar cada bloque (≤ 10 líneas):** al aprobar el último paso de un bloque, el Planificador sobrescribe la sección *Relevo* en un máximo de 10 líneas con los nombres clave creados y el estado actual, para que el siguiente bloque arranque limpio.
+- **Reglas generales:** ningún agente hace commits; el Implementador propone y espera OK antes de editar y no marca `[x]` (lo marca el Planificador tras la revisión); en `sharedLogic`, nombres de test sin comas `,` ni paréntesis `()`; textos visibles siempre en `values/strings.xml` y `values-en/strings.xml` (`UiText`/`stringResource`/`pluralStringResource`).
+
+## Objetivo
+
+1. Mostrar en las tarjetas de Buscar la **valoración del curso** (`★ 4,8 (3)` o `Sin valoraciones`) y si el alumno ya está **inscrito** (`✓ Inscrito`), manteniendo la valoración actualizada al volver desde la ficha.
+2. Permitir **ordenar resultados** por **Fecha** o **Valoraciones** y cambiar la **dirección** (`↓` / `↑`), resuelto en el servidor con media bayesiana y cursos sin valoraciones al final.
+3. Renovar la sección **Etiquetas** de la hoja de filtros: chips seleccionados arriba, **autocompletado contra el backend** con número de cursos (solo etiquetas existentes) y acceso rápido a **«Tus etiquetas»** (o tarjeta vacía hacia `Route.PreferredTags` conservando la hoja abierta al volver).
+
+## Alcance
+
+- **Bloque A — Tarjetas y frescura:**
+  - `rating` (`average`, `count`) en `CourseSummary` y tarjetas `CourseCard` (`★ 4,8 (3)` o `Sin valoraciones`).
+  - `enrolledCourseIds()` en `EnrollmentStore` / Room y badge `✓ Inscrito` en `CourseCard`.
+  - Refresco/propagación de cambios de valoración al volver desde la ficha a Buscar (deuda `II.2.2`).
+- **Bloque B — Ordenación en backend y app:**
+  - `GET /api/courses` acepta `sort=date|rating` y `dir=desc|asc` (por defecto `date` y `desc`).
+  - Ordenación por valoración en PostgreSQL con `LEFT JOIN` agregado y media bayesiana (deuda `II.1.5`), con cursos sin valoraciones al final (`NULLS LAST`) en ambos sentidos y desempate determinista.
+  - Cabecera de resultados con `N resultados`, selector `Ordenar: Fecha ⌄` y botón `↓`/`↑`.
+- **Bloque C — Nueva sección de Etiquetas en Filtros:**
+  - Endpoint `GET /api/courses/tags?q=…` en backend con etiquetas existentes y recuento de cursos.
+  - En la hoja de filtros: chips seleccionados con `×`, campo `# Escribe una etiqueta` con desplegable (`+ etiqueta` · `N cursos`) que solo permite elegir etiquetas devueltas por el servidor, y sección «Tus etiquetas» (o tarjeta «Personalizar mis etiquetas ›» que abre `Route.PreferredTags` y vuelve con la hoja abierta).
+  - Actualizar el texto «Pronto…» de Ajustes (`R.string.tags_soon`) para reflejar el nuevo comportamiento.
+- Textos en `values/strings.xml` y `values-en/strings.xml`, accesibilidad (TalkBack y zonas táctiles ≥ 48 dp), previews claro/oscuro y tests TDD (`kotlin.test` sin comas ni paréntesis en nombres; JUnit en backend; JVM/emulador en `app`).
+
+## Fuera de alcance
+
+- Priorización silenciosa de resultados por etiquetas preferidas (manda siempre el selector de ordenación).
+- Filtro por idioma, historial de búsquedas o búsqueda sin conexión.
+- Deuda técnica no ligada a esta funcionalidad: mover `account/http/` a `dominio/http/` (`II.2.1`), extraer `App.main` / tests de integración JDBC (`II.1.3`), handler global 413 (`II.1.4`), unificar `GradusDatabase`/`ProgressDatabase` (`II.3.1`), partir `AuthorCourseCard`/`CourseDetailHeader` (`II.3.2`), «Pausar curso» (`II.3.4`), limpiar plantilla `gradus/` (`II.2.3`) y renombrar los 34 tests antiguos de `sharedLogic` para iOS.
+
+## Decisiones acordadas (2026-12-13)
+
+- **D1. Ordenación con dos parámetros:** `sort=date|rating` y `dir=desc|asc` (por defecto `date` y `desc`). Refleja directamente los dos controles de la pantalla y es extensible. Valores inválidos devuelven `400 INVALID_PARAMETER` en `sort` y/o `dir`.
+- **D2. Ranking por valoraciones:** media bayesiana para evitar que un curso con 1 voto de 5★ supere a uno con muchos votos de 4,7★. Los cursos sin valoraciones (`count == 0`) van **siempre al final**, tanto en `desc` como en `asc`. Desempate final determinista (`v.published_at DESC, c.id ASC`).
+  - *Detalle por confirmar en Paso 5:* constantes del prior bayesiano (propuesta: prior fijo `m = 5` y `C = 3.5` —o `3.0`— frente a `C` dinámico como media global de la base).
+- **D3. Manda el selector:** no se aplica reordenación silenciosa por etiquetas preferidas; las preferencias del usuario viven en «Tus etiquetas» dentro de la hoja de filtros.
+- **D4. Sugerencias de etiquetas desde el backend:** `GET /api/courses/tags?q=…` devuelve etiquetas existentes con su número de cursos. Desde el campo `#` no se pueden añadir etiquetas inexistentes (el usuario selecciona de la lista). En «Tus etiquetas» siguen apareciendo las guardadas por el usuario en Ajustes (salvo las ya seleccionadas).
+  - *Detalle por confirmar en Paso 8:* recuento global sobre las últimas versiones del catálogo (propuesta) frente a recuento filtrado por el resto del borrador.
+- **D5. Volver desde «Personalizar mis etiquetas ›»:** navegar a `Route.PreferredTags` **sin cerrar** `SearchViewModel.filters`; al pulsar «atrás», la hoja sigue abierta con el borrador intacto y refleja al instante las nuevas etiquetas preferidas desde `SettingsStore`.
+- **D6. Restablecer filtros:** «Restablecer» sigue limpiando etiquetas, creador y fecha, conservando el texto de búsqueda **y el orden elegido** (la ordenación vive fuera de la hoja).
+- **D7. Deuda técnica incluida:**
+  - `II.1.5`: resolver el orden por valoración en SQL en `JdbcCourseRepository` (Paso 5).
+  - `II.2.2`: refrescar/propagar valoraciones en Buscar al volver desde la ficha (Paso 4).
+  - `II.3.2` / `II.3.3`: mantener `SearchViewModel` fino (hoy 216 líneas) llevando toda la lógica nueva de ordenación y autocompletado a `sharedLogic`.
+
+## Tareas
+
+Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implementar (TDD en lógica pura y backend) → comprobar → explicar.
+
+### Bloque A — Tarjetas (`CourseCard`): valoraciones, «Inscrito» y frescura
+
+- [x] **1. `sharedLogic`: valoración en `CourseSummary` y DTOs**
+  - Añadir un resumen ligero de valoración (`average: Double?`, `count: Int`, valor por defecto vacío) a `CourseSummary`, `CourseSummaryDto` y `CourseDtoMappers` (tolerante si falta en JSON antiguos o fakes).
+  - Reutilizar `VisibleAverage` para el redondeo visible; actualizar `DemoSearchResults` / `FakeCourseGateway` con cursos valorados y sin valorar.
+  - **Aceptación:** tests TDD en `sharedLogic` (parseo con valoración, con `average: null` / `count: 0`, campo ausente, decimales sin redondear) en verde y sin comas ni paréntesis en nombres.
+- [ ] **2. `app`: valoración en `CourseCard`**
+  - Mostrar `★ 4,8 (3) · 8 módulos · nov 2026` si tiene valoraciones y `Sin valoraciones · 6 módulos · dic 2026` si `count == 0` (reutilizando `ic_star` y `MaterialTheme.colorScheme.tertiary`).
+  - Actualizar `CourseTexts.kt` para TalkBack (lectura natural sin leer el símbolo `★`, plurales correctos).
+  - Textos en `values/strings.xml` y `values-en/strings.xml`; previews claro/oscuro (con valoraciones, 1 valoración, sin valoraciones).
+  - **Aceptación:** `:app:testDebugUnitTest` (incluyendo `CourseTextsTest`), previews claro/oscuro y verificación visual/TalkBack.
+- [ ] **3. `sharedLogic` + `app`: badge `✓ Inscrito` en `CourseCard`**
+  - Añadir `enrolledCourseIds(): Flow<Set<String>>` a `EnrollmentStore` (`InMemoryProgressStore`, `ProgressDao`, `RoomProgressStore`).
+  - Pasar el conjunto de IDs inscritos desde `SearchViewModel` (inyectando `EnrollmentStore`) hasta `CourseCard` (`enrolled: Boolean = false`).
+  - Pintar `✓ Inscrito` en la esquina superior derecha cuando `enrolled == true` (usando colores del tema y texto en `strings.xml` + mención en `spokenText()` para TalkBack).
+  - **Aceptación:** tests de `InMemoryProgressStore`, `ProgressDao`/`RoomProgressStore`, `SearchViewModel`, `CourseTextsTest` y previews claro/oscuro con y sin «Inscrito».
+- [ ] **4. `sharedLogic` + `app`: frescura de valoraciones al volver de la ficha (deuda `II.2.2`)**
+  - Propagar o refrescar la valoración de un curso en `SearchViewModel` cuando el usuario publica, edita o elimina su valoración en `ScreenCourseDetail` y vuelve atrás a Buscar (sin perder posición ni filtros).
+  - **Aceptación:** test JVM que verifica que al actualizarse una valoración, la tarjeta en `SearchViewModel` refleja la nueva media/conteo sin necesidad de relanzar manualmente la búsqueda.
+
+### Bloque B — Ordenación por Fecha y Valoraciones (`↓` / `↑`)
+
+- [ ] **5. `backend`: `sort` y `dir` con media bayesiana en `GET /api/courses` (deuda `II.1.5`)**
+  - Añadir enum de criterio (`DATE`, `RATING`) y dirección (`DESC`, `ASC`) en dominio/aplicación; validar `sort` y `dir` en `SearchCourses` devolviendo `400 INVALID_PARAMETER` si no son válidos.
+  - Actualizar `CourseRepository` / `JdbcCourseRepository` (`LEFT JOIN` agregado sobre `course_ratings`, media bayesiana, `NULLS LAST` en ambos sentidos, desempate `v.published_at DESC, c.id ASC`) y `InMemoryCourseRepository` con la misma especificación exacta.
+  - Actualizar `backend/docs/api-cursos.md`.
+  - **Aceptación:** `mvn test` en verde cubriendo los 4 órdenes, cursos sin valoraciones al final en `asc` y `desc`, caso bayesiano (pocos votos de 5★ vs muchos de 4,7★), desempates, paginación estable y `400` con parámetros inválidos.
+- [ ] **6. `sharedLogic`: ordenación en `CourseQuery`, HTTP y fake**
+  - Añadir `CourseSort` (`DATE`, `RATING`) y `SortDirection` (`DESC`, `ASC`) a `CourseQuery` (por defecto `DATE` + `DESC`); actualizar `asksTheSameAs` y asegurar que `withoutFilters()` conserva el orden.
+  - Enviar `sort` y `dir` en `HttpCourseGateway` (omitiendo o enviando según contrato acordado) y soportar los 4 órdenes en `FakeCourseGateway`.
+  - **Aceptación:** tests TDD en `sharedLogic` (`CourseQueryTest`, `HttpCourseGatewayTest`, `FakeCourseGatewayTest`) en verde.
+- [ ] **7. `app`: controles de ordenación en Buscar**
+  - En `SearchResultsContent` (cabecera sobre la lista): `N resultados` a la izquierda; `Ordenar: Fecha ⌄` (desplegable con Fecha / Valoraciones) y botón de dirección `↓` / `↑` (48 dp) a la derecha.
+  - Conectar `onSortChange` y `onToggleSortDirection` en `SearchViewModel` y `SearchActions` (reseteando a página 0 y subiendo scroll al cambiar orden).
+  - Textos es/en, accesibilidad (anuncio claro de criterio y dirección actual en TalkBack) y previews claro/oscuro.
+  - **Aceptación:** tests JVM de `SearchViewModel` + textos + previews claro/oscuro + prueba en emulador.
+
+### Bloque C — Nueva sección «Etiquetas» en la hoja de filtros
+
+- [ ] **8. `backend`: endpoint `GET /api/courses/tags?q=…`**
+  - Exponer etiquetas presentes en las últimas versiones de los cursos con su recuento de cursos, filtrables por subcadena `q` (normalizada con `TextNormalizer` y escapada con `LikePattern`), ordenadas por recuento descendente y alfabético, con límite de resultados.
+  - Actualizar `backend/docs/api-cursos.md`.
+  - **Aceptación:** `mvn test` en verde cubriendo búsqueda vacía, subcadena, mayúsculas/espacios, caracteres `%`/`_`, recuento solo sobre última versión, orden y límite.
+- [ ] **9. `sharedLogic`: puerto de etiquetas y nuevo estado de `FilterSheetState`**
+  - Añadir consulta de sugerencias de etiquetas (`suggestTags(query: String)`) al puerto correspondiente (`CourseGateway` o `CourseTagGateway`), adaptador HTTP (`MockEngine`) y fake.
+  - Rediseñar `FilterSheetState` para gestionar: texto del campo `#`, estado de sugerencias (`Idle` / `Loading` / `Loaded(List<TagOption>)` / `Failed`), selección solo desde sugerencias o «Tus etiquetas», y lista de «Tus etiquetas» ocultando las ya seleccionadas.
+  - **Aceptación:** tests TDD en `sharedLogic` cubriendo cada estado y transición sin comas ni paréntesis en nombres.
+- [ ] **10. `app`: nueva `TagsSection`, «Tus etiquetas» y navegación a Ajustes**
+  - Reescribir `TagsSection` según los dos mockups v2: chips seleccionados morados con `×`, campo `# Escribe una etiqueta`, lista desplegable (`+ etiqueta` · `N cursos`), y debajo «Tus etiquetas» (`+ chip`) o la tarjeta vacía con «Personalizar mis etiquetas ›».
+  - Conectar `SettingsStore` y el debounce de búsqueda de etiquetas en `SearchViewModel` (manteniendo la clase contenida); cablear `onOpenPreferredTags` en `MainNavGraph` navegando a `Route.PreferredTags` sin cerrar la hoja.
+  - Actualizar `R.string.tags_soon` (es/en) en Ajustes para quitar el «Pronto» y explicar su uso en los filtros de Buscar.
+  - **Aceptación:** tests JVM de `SearchViewModel` y textos, previews claro/oscuro (con favoritas, sin favoritas, escribiendo con sugerencias, con chips seleccionados) y prueba en emulador (incluyendo teclado e ir y volver desde `Route.PreferredTags`).
+
+### Cierre
+
+- [ ] **11. Batería completa, prueba manual y documentación**
+  - Ejecutar `mvn test`, `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`, `./gradlew :app:testDebugUnitTest :app:lintDebug` y tests instrumentados relevantes.
+  - Prueba manual en emulador contra backend real (valoraciones, «Inscrito», refresco al volver de la ficha, los 4 órdenes, buscador de etiquetas, «Tus etiquetas» y enlace a «Personalizar mis etiquetas»).
+  - Actualizar `docs/especificacion.md` (§5 Buscar) y marcar `docs/tareas/etiquetas-preferidas-buscar.md` como sustituida.
+
+## Progreso
+
+- **2026-12-13:** Definido el alcance, decisiones iniciales y desglose en 3 bloques (11 pasos) tras revisar las 3 capturas v2 y la deuda técnica vigente. Sin cambios en código.
+- **2026-12-13:** Paso 1 implementado (CourseRating, CourseSummary.rating, CourseRatingDto, FakeCourseGateway.ratings). Revisión cruzada aprobada; `DemoSearchResults` pasa al Paso 2 (está en `app`).
+
+## Siguiente paso
+
+Confirmar los dos detalles menores pendientes (parámetros de la media bayesiana en D2 y recuento global en D4) y aprobar el arranque del **Bloque A — Paso 1**.

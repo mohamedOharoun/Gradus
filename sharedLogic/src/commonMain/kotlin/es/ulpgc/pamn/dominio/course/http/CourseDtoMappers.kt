@@ -3,6 +3,7 @@ package es.ulpgc.pamn.dominio.course.http
 import es.ulpgc.pamn.dominio.course.Author
 import es.ulpgc.pamn.dominio.course.Course
 import es.ulpgc.pamn.dominio.course.CoursePage
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.Mastery
 import es.ulpgc.pamn.dominio.course.Module
@@ -74,7 +75,11 @@ internal fun CourseSummaryDto.toCourseSummary() = CourseSummary(
     language = language,
     tags = tags,
     moduleCount = moduleCount,
+    rating = rating?.toCourseRating() ?: CourseRating.NONE,
 )
+
+// Un count negativo lanza IllegalArgumentException (el require de CourseRating): decodeCoursePage la captura.
+internal fun CourseRatingDto.toCourseRating() = CourseRating(average = average, count = count)
 
 // ── Contenido ──
 

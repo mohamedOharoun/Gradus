@@ -25,7 +25,12 @@ internal data class CourseSummaryDto(
     val language: String,
     val tags: List<String>,
     val moduleCount: Int,
+    val rating: CourseRatingDto? = null,
 )
+
+// La valoración de un resultado. Si falta `count`, se lee 0; si falta `rating`, el mapper usa «sin valoración».
+@Serializable
+internal data class CourseRatingDto(val average: Double? = null, val count: Int = 0)
 
 // «Página de la búsqueda».
 @Serializable

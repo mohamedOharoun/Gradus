@@ -7,7 +7,9 @@ import es.ulpgc.pamn.dominio.course.search.searchKey
 // Por defecto busca y devuelve los cursos que recibe; también se le puede decir qué responder.
 class FakeCourseGateway(
     private val courses: List<Course> = emptyList(),
-    private val searchAnswer: (query: CourseQuery, page: Int) -> SearchOutcome = { query, page -> searchIn(courses, query, page) },
+    // Solo afecta a la búsqueda por defecto: si se pasa `searchAnswer`, la respuesta es la que diga ese lambda.
+    private val ratings: Map<String, CourseRating> = emptyMap(),
+    private val searchAnswer: (query: CourseQuery, page: Int) -> SearchOutcome = { query, page -> searchIn(courses, ratings, query, page) },
     private val courseAnswer: (id: String) -> CourseOutcome = { id ->
         courses.firstOrNull { it.id == id }?.let(CourseOutcome::Found) ?: CourseOutcome.NotFound
     },
@@ -37,10 +39,10 @@ private const val FAKE_AUTHOR_NAME = "Autor de prueba"
 
 // Filtra por texto, etiquetas y creador. La fecha (`query.published`) se ignora (decisión G): sin reloj
 // en commonMain, filtrarla exigiría kotlinx-datetime, una dependencia nueva.
-private fun searchIn(courses: List<Course>, query: CourseQuery, page: Int): SearchOutcome {
+private fun searchIn(courses: List<Course>, ratings: Map<String, CourseRating>, query: CourseQuery, page: Int): SearchOutcome {
     val matches = courses
         .filter { it.matchesText(query) && it.hasAllTagsOf(query) && matchesAuthor(query) }
-        .map { it.toFakeSummary() }
+        .map { it.toFakeSummary(ratings[it.id] ?: CourseRating.NONE) }
     val items = matches.drop(page * FAKE_PAGE_SIZE).take(FAKE_PAGE_SIZE)
     return SearchOutcome.Found(CoursePage(items = items, page = page, size = FAKE_PAGE_SIZE, total = matches.size))
 }
@@ -62,7 +64,7 @@ private fun Course.hasAllTagsOf(query: CourseQuery): Boolean {
 private fun matchesAuthor(query: CourseQuery): Boolean =
     !query.hasAuthor || FAKE_AUTHOR_NAME.searchKey().contains(query.author.searchKey())
 
-private fun Course.toFakeSummary() = CourseSummary(
+private fun Course.toFakeSummary(rating: CourseRating) = CourseSummary(
     id = id,
     version = 1,
     author = Author(id = "fake-author", name = FAKE_AUTHOR_NAME),
@@ -72,4 +74,5 @@ private fun Course.toFakeSummary() = CourseSummary(
     language = language,
     tags = tags,
     moduleCount = modules.size,
+    rating = rating,
 )

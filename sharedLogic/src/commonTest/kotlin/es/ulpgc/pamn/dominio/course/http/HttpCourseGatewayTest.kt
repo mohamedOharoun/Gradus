@@ -147,6 +147,13 @@ class HttpCourseGatewayTest {
     }
 
     @Test
+    fun `a found page keeps the rating of each result`() = runTest {
+        val outcome = gatewayAnswering { json(HttpStatusCode.OK, ONE_RESULT_PAGE) }.search("grafos")
+        assertIs<SearchOutcome.Found>(outcome)
+        assertEquals(CourseRating(average = 4.5, count = 2), outcome.page.items.single().rating)
+    }
+
+    @Test
     fun `an empty page is found with no results`() = runTest {
         val outcome = gatewayAnswering { json(HttpStatusCode.OK, EMPTY_PAGE) }.search("nada")
         assertIs<SearchOutcome.Found>(outcome)
@@ -235,7 +242,8 @@ class HttpCourseGatewayTest {
             {"items": [{"id": "c1", "version": 1, "author": {"id": "u1", "name": "Ana"},
                         "publishedAt": "2026-11-18T08:35:00Z", "formatVersion": 1,
                         "title": "Introducción a los grafos", "description": "…", "language": "es",
-                        "tags": ["grafos"], "moduleCount": 2, "sha256": "9c1e"}],
+                        "tags": ["grafos"], "moduleCount": 2, "sha256": "9c1e",
+                        "rating": {"average": 4.5, "count": 2}}],
              "page": 0, "size": 20, "total": 1}
         """
     }
