@@ -20,7 +20,7 @@ Mockups de referencia (no se suben a commits):
 - **app:** `SearchSortControls.kt` (`SearchResultsHeader` con el `Layout` propio `CountAndControls`, `SortMenu`, `SortDirectionButton`), `SearchActions.onSortChange`/`onToggleSortDirection`, textos `search_sort_*`, `ic_arrow_downward` (de `ic_arrow_back` girado). La posición de la lista se guarda con `rememberSaveable(search.query, status is Loading)`.
 - **Bloque A (base):** `CourseRating`, `EnrolledCourses`, `CourseRatingUpdates` y `SearchViewModel.factory(gateway, enrolledCourses, ratingUpdates)`.
 - **Deuda:** `SearchViewModel` en 262 líneas (II.3.3): lo nuevo del Bloque C va a `FilterSheetState` en `sharedLogic`. `:app:lintDebug` sigue fallando por el `NewApi` previo de `LanguageSetting.kt:39`.
-- **Siguiente:** Bloque C, Paso 8b (SQL, ruta HTTP y `api-cursos.md` de `GET /api/courses/tags?q=…`). 8a aprobado: `TagQuery`, `TagCount.RANKING`, `CourseTagRepository`, `SuggestCourseTags`.
+- **Siguiente:** Bloque C, Paso 9b (`sharedLogic`: estado del buscador de etiquetas en `FilterSheetState`). 9a aprobado: `course.tag` con `CourseTagGateway.suggestTags`, `TagSuggestionsOutcome`, `TagOption`, `CourseTagGateways.http` y `FakeCourseTagGateway` (supone nombres ya normalizados). Paso 8 aprobado: `GET /api/courses/tags?q=` responde `{"tags":[{"name","courseCount"}]}` (forma normalizada, máximo 10, nunca 400). La base de desarrollo tiene 5 cursos «Prueba 8b» permanentes (etiquetas `p8b …`).
 
 ## Acuerdos de flujo (Bloques A, B y C)
 
@@ -133,16 +133,19 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 
 ### Bloque C — Nueva sección «Etiquetas» en la hoja de filtros
 
-- [ ] **8. `backend`: endpoint `GET /api/courses/tags?q=…`**
+- [x] **8. `backend`: endpoint `GET /api/courses/tags?q=…`**
   - Exponer etiquetas presentes en las últimas versiones de los cursos con su recuento de cursos, filtrables por subcadena `q` (normalizada con `TextNormalizer` y escapada con `LikePattern`), ordenadas por recuento descendente y alfabético, con límite de resultados.
   - Actualizar `backend/docs/api-cursos.md`.
   - **División (2026-12-13):**
     - [x] **8a. Dominio y aplicación** (revisión aprobada 2026-12-13; implementa `Sonnet 5.5` medio; revisa `Gemini Neon` medio): `TagQuery` (Specification con `LIMIT = 10`), `TagCount` (con `RANKING`), puerto segregado `CourseTagRepository`, caso de uso `SuggestCourseTags` e `InMemoryCourseRepository implements CourseTagRepository`.
-    - [ ] **8b. SQL, HTTP y documentación** (implementa `Sonnet 5.5` alto; revisa `Gemini Neon` alto): `JdbcCourseTagRepository` (`unnest(v.tags, v.search_tags)` sobre la última versión), ruta en `CourseCatalogController` y `App.java` antes de `/{id}`, `api-cursos.md`, prueba en vivo contra PostgreSQL.
+    - [x] **8b. SQL, HTTP y documentación** (revisión aprobada 2026-12-13; implementa `Sonnet 5.5` alto; revisa `Gemini Neon` alto): `JdbcCourseTagRepository` (`unnest(v.search_tags)` sobre `CourseRows.FROM_LATEST`: se devuelve la forma normalizada, `v.tags` no hace falta), ruta en `CourseCatalogController` y `App.java` antes de `/{id}`, `api-cursos.md`, prueba en vivo contra PostgreSQL.
   - **Aceptación:** `mvn test` en verde cubriendo búsqueda vacía, subcadena, mayúsculas/espacios, caracteres `%`/`_`, recuento solo sobre última versión, orden y límite.
 - [ ] **9. `sharedLogic`: puerto de etiquetas y nuevo estado de `FilterSheetState`**
   - Añadir consulta de sugerencias de etiquetas (`suggestTags(query: String)`) al puerto correspondiente (`CourseGateway` o `CourseTagGateway`), adaptador HTTP (`MockEngine`) y fake.
   - Rediseñar `FilterSheetState` para gestionar: texto del campo `#`, estado de sugerencias (`Idle` / `Loading` / `Loaded(List<TagOption>)` / `Failed`), selección solo desde sugerencias o «Tus etiquetas», y lista de «Tus etiquetas» ocultando las ya seleccionadas.
+  - **División (2026-12-13):**
+    - [x] **9a. Puerto de etiquetas** (revisión aprobada 2026-12-13; implementa `Sonnet 5.5` medio; revisa `Gemini Neon` medio): subpaquete `course.tag` con `TagOption`, `CourseTagGateway` + `TagSuggestionsOutcome`, `CourseTagGateways.http`, `HttpCourseTagGateway` + DTOs y `FakeCourseTagGateway` (imita al servidor: subcadena con `searchKey`, orden por recuento y punto de código, máximo 10).
+    - [ ] **9b. Buscador de etiquetas en `FilterSheetState`** (implementa `Sonnet 5.5` alto; revisa `Gemini Neon` alto): solo **añade** lo nuevo; `suggestions`, `showingAll` y `TagSuggestions` se quedan hasta el Paso 10 (la app los usa) y se quitan allí con permiso.
   - **Aceptación:** tests TDD en `sharedLogic` cubriendo cada estado y transición sin comas ni paréntesis en nombres.
 - [ ] **10. `app`: nueva `TagsSection`, «Tus etiquetas» y navegación a Ajustes**
   - Reescribir `TagsSection` según los dos mockups v2: chips seleccionados morados con `×`, campo `# Escribe una etiqueta`, lista desplegable (`+ etiqueta` · `N cursos`), y debajo «Tus etiquetas» (`+ chip`) o la tarjeta vacía con «Personalizar mis etiquetas ›».
@@ -176,7 +179,11 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Decisiones del Bloque C aprobadas (detalle en D4): recuento global, límite fijo 10, forma normalizada, `CourseTagGateway` segregado, estados del desplegable. Paso 8 dividido en 8a y 8b.
 - **2026-12-13:** Paso 8a implementado, pendiente de revisión (TagQuery con `LIMIT = 10` y `of`/`matches` literales, TagCount con `RANKING` por punto de código, puerto segregado CourseTagRepository con el contrato en el javadoc, SuggestCourseTags, `InMemoryCourseRepository.countTags` con streams; rojo con 35 de 37 fallos, 37 tests nuevos, `mvn test` 1522 en verde). Ajuste: un curso admite como mucho 10 etiquetas y sin espacios en los extremos, así que el test del límite usa dos cursos.
 - **2026-12-13:** Paso 8a aprobado en la revisión cruzada (37 tests nuevos, `mvn test` 1522 en verde, sin avisos de compilación).
+- **2026-12-13:** Paso 8b implementado, pendiente de revisión (JdbcCourseTagRepository con `unnest(v.search_tags)` sobre `FROM_LATEST`, `COUNT(DISTINCT c.id)` y `COLLATE "C"`, CourseTagListResponse.Tag, `CourseCatalogController.tags`, ruta `/api/courses/tags` antes de `/{id}`, api-cursos.md; rojo sin compilar con 10 tests nuevos, `mvn test` 1532 en verde). Prueba en vivo contra PostgreSQL local con 5 cursos de prueba (autor «Prueba 8b», títulos «Prueba 8b · C1…C5»; los cursos no se pueden borrar): las llamadas dan lo esperado (orden, recuento, mayúsculas, tildes, `%`, `_` y `#` literales, solo la última versión, sin `q` las 10 más frecuentes), `GET /api/courses/{id}` sigue en 200 y la consulta de `psql` con `COUNT(DISTINCT)` coincide.
+- **2026-12-13:** Paso 8b aprobado en la revisión cruzada (`mvn test` 1532 en verde, prueba en vivo repetida por el revisor). **Paso 8 terminado.** La ejecución real del SQL solo la cubre la prueba en vivo (sin tests de integración JDBC: deuda `II.1.3`, fuera de alcance).
+- **2026-12-13:** Paso 9a implementado, pendiente de revisión (puerto segregado `CourseTagGateway` en `course.tag` con `TagSuggestionsOutcome` y `TagOption`, `HttpCourseTagGateway` que manda `q` recortado solo si no está en blanco y sin tocar la `#`, DTOs con Mapper y `decodeTagList`, `CourseTagGateways.http`, `FakeCourseTagGateway` que imita al servidor con límite 10 y guarda `requests`; rojo sin compilar, 22 tests nuevos en verde (21 + 1 tras la revisión), `testAndroidHostTest` completo (1913) e iOS sin fallos ni avisos).
+- **2026-12-13:** Paso 9a aprobado en la segunda revisión cruzada, tras tres correcciones menores (comentario de nombres normalizados en el fake, texto con mayúsculas y doble espacio en el test literal de HTTP, test de copia de `requests`): 22 tests en `course.tag`, 1913 en total, iOS compila sin avisos.
 
 ## Siguiente paso
 
-**Bloque C — Paso 8b** (`backend`: SQL, HTTP y documentación de las sugerencias de etiquetas).
+**Bloque C — Paso 9b** (`sharedLogic`: estado del buscador de etiquetas en `FilterSheetState`).
