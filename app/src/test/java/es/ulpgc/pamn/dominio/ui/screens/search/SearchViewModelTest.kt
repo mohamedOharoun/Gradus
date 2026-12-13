@@ -3,6 +3,7 @@ package es.ulpgc.pamn.dominio.ui.screens.search
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import es.ulpgc.pamn.dominio.course.Author
 import es.ulpgc.pamn.dominio.course.CoursePage
+import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.FakeCourseGateway
 import es.ulpgc.pamn.dominio.course.SearchOutcome
@@ -90,7 +91,7 @@ class SearchViewModelTest {
     @Test
     fun `the factory builds a view model that uses the given gateway`() = runTest {
         val gateway = FakeCourseGateway(searchAnswer = catalog())
-        val viewModel = SearchViewModel.factory(gateway, EnrolledCourses.NONE)
+        val viewModel = SearchViewModel.factory(gateway, EnrolledCourses.NONE, CourseRatingUpdates())
             .create(SearchViewModel::class.java, MutableCreationExtras())
         runCurrent()
         assertEquals(listOf(CourseQuery.EMPTY to 0), gateway.searches)

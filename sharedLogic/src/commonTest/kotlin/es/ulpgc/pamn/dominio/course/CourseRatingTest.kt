@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.course
 
+import es.ulpgc.pamn.dominio.course.opinion.RatingSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -63,6 +64,17 @@ class CourseRatingTest {
     @Test
     fun `a negative count is rejected`() {
         assertFailsWith<IllegalArgumentException> { CourseRating(average = 4.0, count = -1) }
+    }
+
+    @Test
+    fun `a rating summary becomes a course rating with its average and count`() {
+        val summary = RatingSummary.of(average = 4.5, count = 2, distribution = mapOf(4 to 1, 5 to 1))
+        assertEquals(CourseRating(average = 4.5, count = 2), summary.toCourseRating())
+    }
+
+    @Test
+    fun `an empty rating summary becomes none`() {
+        assertEquals(CourseRating.NONE, RatingSummary.EMPTY.toCourseRating())
     }
 
     @Test

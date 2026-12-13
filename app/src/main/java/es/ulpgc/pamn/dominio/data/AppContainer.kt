@@ -8,6 +8,7 @@ import es.ulpgc.pamn.dominio.account.AccountGateways
 import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.course.CachingCourseGateway
 import es.ulpgc.pamn.dominio.course.CourseGateways
+import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.OfflineCourseGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateways
@@ -80,6 +81,9 @@ object AppContainer {
 
     // Valoraciones y opiniones de un curso (leer y escribir), por HTTP.
     val courseOpinionGateway: CourseOpinionGateway by lazy { CourseOpinionGateways.http(BASE_URL) }
+
+    // Una sola instancia: la comparten la ficha (que publica la valoración) y Buscar (que la escucha).
+    val courseRatingUpdates = CourseRatingUpdates()
 
     private var appContext: Context? = null
 

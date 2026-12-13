@@ -1,5 +1,7 @@
 package es.ulpgc.pamn.dominio.course.opinion
 
+import es.ulpgc.pamn.dominio.course.CourseRating
+
 // Resumen de las valoraciones de un curso: la media (null si nadie ha valorado), cuántas valoraciones
 // hay y cuántas de cada nota entera. `distribution` siempre tiene las claves 1 a 5, así el histograma
 // no necesita casos especiales: una barra sin votos vale 0.
@@ -19,6 +21,9 @@ data class RatingSummary(
         require(distribution.keys == STARS) { "distribution debe tener las claves 1 a 5: ${distribution.keys}" }
         require(distribution.values.all { it >= 0 }) { "distribution no puede tener negativos: $distribution" }
     }
+
+    // Lo que necesita la tarjeta de Buscar: la media y el número, sin la distribución.
+    fun toCourseRating(): CourseRating = CourseRating(average, count)
 
     companion object {
         private val STARS = (1..5).toSet()

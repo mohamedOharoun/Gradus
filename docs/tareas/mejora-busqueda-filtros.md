@@ -14,9 +14,13 @@ Mockups de referencia (no se suben a commits):
 
 ## Relevo
 
-- **Dónde estamos (2026-12-13):** documento de tarea creado y decisiones iniciales acordadas; **no se ha tocado código todavía**.
-- **Pendiente de confirmar antes de implementar:** los matices menores señalados en la revisión de decisiones (en especial los parámetros `(m, C)` de la media bayesiana en el Bloque B y si el recuento de `GET /api/courses/tags` es global del catálogo en el Bloque C).
-- **Siguiente paso:** empezar por el **Bloque A (Paso 1)** cuando los estudiantes den luz verde.
+- **Dónde estamos (2026-12-13):** Bloque A (Pasos 1–4) terminado y revisado; falta el pase único de tests instrumentados del bloque en el emulador.
+- **Valoración en Buscar:** `CourseRating(average, count)` con `NONE`, `visibleAverage` e `isRated` en `course/`; `CourseSummary.rating`, `CourseRatingDto` y `FakeCourseGateway(ratings = …)`. En `app`, `CourseMetaLine` y `unratedMetaText`/`metaAfterRatingText`/`courseRatingCountText`.
+- **Inscrito:** puerto `EnrolledCourses.enrolledCourseIds(): Flow<Set<String>>` (con `NONE`), en `InMemoryProgressStore`, `RoomProgressStore` (`ProgressDao.watchEnrolledCourseIds`) y `ProgressModule.enrolledCourses`; `SearchViewModel.enrolledIds` → `CourseCard(enrolled)` con `EnrolledBadge`.
+- **Frescura (II.2.2):** canal de eventos `CourseRatingUpdates` (SharedFlow sin replay), instancia única `AppContainer.courseRatingUpdates`; publica `CourseOpinionsViewModel` en cada página 0 (`RatingSummary.toCourseRating()`), aplica `SearchViewModel` con `CourseSearchState.withRating`.
+- **`SearchViewModel.factory(gateway, enrolledCourses, ratingUpdates)`** exige todos los puertos; el constructor los tiene por defecto para los tests. `SearchViewModel` tiene 244 líneas (deuda II.3.3): lo nuevo del Bloque B va a `sharedLogic`.
+- **Lint:** `:app:lintDebug` falla por el `NewApi` previo de `LanguageSetting.kt:39`; cada paso solo comprueba que no hay avisos nuevos en sus ficheros.
+- **Siguiente:** Bloque B, Paso 5 (backend `sort`/`dir`). Antes, confirmar los parámetros `(m, C)` de la media bayesiana (D2).
 
 ## Acuerdos de flujo (Bloques A, B y C)
 
@@ -98,7 +102,7 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
   - [x] **3b:** pasar el conjunto de IDs inscritos desde `SearchViewModel` (inyectando `EnrolledCourses`) hasta `CourseCard` (`enrolled: Boolean = false`).
   - Pintar `✓ Inscrito` en la esquina superior derecha cuando `enrolled == true` (usando colores del tema y texto en `strings.xml` + mención en `spokenText()` para TalkBack).
   - **Aceptación:** `EnrolledCoursesTest` (sharedLogic), `RoomEnrolledCoursesTest` y `ProgressModuleTest` (emulador, al cerrar el bloque), tests de `SearchViewModel`, `CourseTextsTest` y previews claro/oscuro con y sin «Inscrito».
-- [ ] **4. `sharedLogic` + `app`: frescura de valoraciones al volver de la ficha (deuda `II.2.2`)**
+- [x] **4. `sharedLogic` + `app`: frescura de valoraciones al volver de la ficha (deuda `II.2.2`)**
   - Propagar o refrescar la valoración de un curso en `SearchViewModel` cuando el usuario publica, edita o elimina su valoración en `ScreenCourseDetail` y vuelve atrás a Buscar (sin perder posición ni filtros).
   - **Aceptación:** test JVM que verifica que al actualizarse una valoración, la tarjeta en `SearchViewModel` refleja la nueva media/conteo sin necesidad de relanzar manualmente la búsqueda.
 
@@ -149,7 +153,8 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Paso 2 implementado (CourseMetaLine, unratedMetaText, metaAfterRatingText, courseRatingCountText, course_no_ratings, course_meta_after_rating). Revisión cruzada aprobada. `:app:lintDebug` falla por un error previo ajeno (`NewApi` de `LocaleManager` en `LanguageSetting.kt`): hasta arreglarlo, cada paso comprueba solo que no hay avisos nuevos en sus ficheros.
 - **2026-12-13:** Paso 3a implementado (EnrolledCourses.enrolledCourseIds, ProgressDao.watchEnrolledCourseIds, ProgressModule.enrolledCourses). Revisión cruzada aprobada (11 tests por almacén, incluido «la sesión se lee al empezar a escuchar»; `the_four_ports_are_the_same_object`).
 - **2026-12-13:** Paso 3b implementado (EnrolledCourses.NONE, SearchViewModel.enrolledIds, EnrolledBadge, CourseCard.enrolled, spokenText(enrolled), course_enrolled). Revisión cruzada aprobada. Desvío aceptado: `modifier` va antes de `enrolled`/`enrolledIds` (lint `ModifierParameter`); `SearchViewModel.factory` exige el puerto sin valor por defecto.
+- **2026-12-13:** Paso 4 implementado (CourseRatingUpdates, RatingSummary.toCourseRating, CourseSearchState.withRating, publicación en CourseOpinionsViewModel.loadFirstPage). Revisión cruzada aprobada (casos de concurrencia a–d correctos; `SearchViewModel` queda en 244 líneas). **Bloque A terminado**, a falta del pase único de tests instrumentados en el emulador.
 
 ## Siguiente paso
 
-Confirmar los dos detalles menores pendientes (parámetros de la media bayesiana en D2 y recuento global en D4) y aprobar el arranque del **Bloque A — Paso 1**.
+Ejecutar el pase único de tests instrumentados del Bloque A en el emulador. Después, confirmar los parámetros `(m, C)` de la media bayesiana (D2) y arrancar el **Bloque B — Paso 5**. El recuento global de etiquetas (D4) se confirma antes del Bloque C.

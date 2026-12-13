@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import es.ulpgc.pamn.dominio.account.Session
 import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.account.clearIfCurrent
+import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.OpinionSort
 import es.ulpgc.pamn.dominio.course.opinion.OpinionsOutcome
@@ -38,6 +39,9 @@ class CourseOpinionsViewModel(
     private val enrollment: EnrollmentStore,
     private val sessions: SessionStore,
     private val clock: Clock,
+    // Avisa a Buscar de la valoración del curso (deuda II.2.2). Con valor por defecto para no cambiar los
+    // tests; la producción lo pasa siempre por la factoría.
+    private val ratingUpdates: CourseRatingUpdates = CourseRatingUpdates(),
 ) : ViewModel() {
 
     companion object {
@@ -50,9 +54,12 @@ class CourseOpinionsViewModel(
             gateway: CourseOpinionGateway,
             enrollment: EnrollmentStore,
             sessions: SessionStore,
+            ratingUpdates: CourseRatingUpdates,
             clock: Clock = Clock.System,
         ) = viewModelFactory {
-            initializer { CourseOpinionsViewModel(courseId, authorId, gateway, enrollment, sessions, clock) }
+            initializer {
+                CourseOpinionsViewModel(courseId, authorId, gateway, enrollment, sessions, clock, ratingUpdates)
+            }
         }
     }
 
@@ -116,13 +123,18 @@ class CourseOpinionsViewModel(
         if (state.eligibility.canReview) loadMine()
     }
 
+    // La página 0 (primera carga, cambio de orden y `refresh()`) trae el resumen de valoraciones más
+    // reciente: se publica para que la tarjeta de Buscar lo enseñe. «Cargar más» y los fallos no publican.
     private fun loadFirstPage(showLoading: Boolean) {
         listJob?.cancel()
         state = state.copy(content = if (showLoading) OpinionsContent.Loading else state.content.withoutPendingMore())
         val sort = state.sort
         listJob = viewModelScope.launch {
             when (val outcome = gateway.opinions(courseId, sort, FIRST_PAGE)) {
-                is OpinionsOutcome.Found -> state = state.copy(content = outcome.opinions.toReady(clock.now()))
+                is OpinionsOutcome.Found -> {
+                    state = state.copy(content = outcome.opinions.toReady(clock.now()))
+                    ratingUpdates.publish(courseId, outcome.opinions.summary.toCourseRating())
+                }
                 OpinionsOutcome.NotFound -> showProblem(OpinionsContent.NotFound)
                 OpinionsOutcome.Unreachable -> showProblem(OpinionsContent.Problem(FailureReason.UNREACHABLE))
                 OpinionsOutcome.ServerFailure -> showProblem(OpinionsContent.Problem(FailureReason.SERVER_FAILURE))

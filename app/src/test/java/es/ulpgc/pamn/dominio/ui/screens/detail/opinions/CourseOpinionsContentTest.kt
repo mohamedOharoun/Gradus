@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.ui.screens.detail.opinions
 
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import es.ulpgc.pamn.dominio.account.InMemorySessionStore
+import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.opinion.FakeCourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.OpinionSort
 import es.ulpgc.pamn.dominio.course.opinion.OpinionsOutcome
@@ -97,6 +98,7 @@ class CourseOpinionsContentTest {
             gateway = gateway,
             enrollment = FakeEnrollmentStore(),
             sessions = InMemorySessionStore(),
+            ratingUpdates = CourseRatingUpdates(),
         ).create(CourseOpinionsViewModel::class.java, MutableCreationExtras())
 
         runCurrent()

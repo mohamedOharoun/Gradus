@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import es.ulpgc.pamn.dominio.course.CourseGateway
+import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
 import es.ulpgc.pamn.dominio.course.search.CourseSearchState
@@ -25,16 +26,21 @@ import kotlin.time.Duration.Companion.milliseconds
 class SearchViewModel(
     private val gateway: CourseGateway,
     enrolledCourses: EnrolledCourses = EnrolledCourses.NONE,
+    ratingUpdates: CourseRatingUpdates = CourseRatingUpdates(),
 ) : ViewModel() {
 
     companion object {
         // Tras esta pausa sin teclear se busca (decisión 4).
         val TYPING_PAUSE = 300.milliseconds
 
-        // Factory method, como CourseViewModel.factory. Sin valor por defecto en `enrolledCourses`
-        // para que la producción no pueda olvidar pasar el almacén.
-        fun factory(gateway: CourseGateway, enrolledCourses: EnrolledCourses) = viewModelFactory {
-            initializer { SearchViewModel(gateway, enrolledCourses) }
+        // Factory method, como CourseViewModel.factory. Sin valor por defecto en `enrolledCourses` ni en
+        // `ratingUpdates` para que la producción no pueda olvidar pasarlos.
+        fun factory(
+            gateway: CourseGateway,
+            enrolledCourses: EnrolledCourses,
+            ratingUpdates: CourseRatingUpdates,
+        ) = viewModelFactory {
+            initializer { SearchViewModel(gateway, enrolledCourses, ratingUpdates) }
         }
     }
 
@@ -72,6 +78,11 @@ class SearchViewModel(
             enrolledCourses.enrolledCourseIds()
                 .catch { }
                 .collect { enrolledIds = it }
+        }
+        // La ficha avisa de una valoración nueva: solo cambia esa tarjeta, sin buscar otra vez ni tocar
+        // la consulta, los filtros o el recuento de la hoja.
+        viewModelScope.launch {
+            ratingUpdates.updates.collect { search = search.withRating(it.courseId, it.rating) }
         }
     }
 
