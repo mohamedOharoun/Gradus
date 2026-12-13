@@ -127,7 +127,7 @@ fun CourseReviewSheetContent(
 ) {
     val draft = open.draft
     val selected = draft.selected
-    val banner = reviewBannerText(open.failure, open.partial, open.opinionRemoved)?.asString()
+    val banner = reviewBannerText(open.failure, open.partial)?.asString()
     Column(
         modifier = modifier
             .fillMaxWidth()

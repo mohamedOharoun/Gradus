@@ -6,6 +6,7 @@ import es.ulpgc.pamn.dominio.course.opinion.DeleteRatingOutcome
 import es.ulpgc.pamn.dominio.course.opinion.RateOutcome
 import es.ulpgc.pamn.dominio.course.opinion.ReviewDraft
 import es.ulpgc.pamn.dominio.course.opinion.ReviewFailure
+import es.ulpgc.pamn.dominio.course.opinion.SaveOpinionOutcome
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.MainDispatcherRule
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.ownOpinion
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.stars
@@ -365,8 +366,7 @@ class CourseReviewSheetViewModelRemovalTest {
 
         val open = h.open
         assertEquals(ReviewFailure.SERVER_FAILURE, open.failure)
-        assertTrue(open.opinionRemoved)
-        assertFalse(open.partial)
+        assertEquals(PartialKind.OPINION_DELETED, open.partial)
         assertFalse(open.sending)
         assertFalse(open.removing)
         assertFalse(open.confirmingRemoval)
@@ -423,7 +423,7 @@ class CourseReviewSheetViewModelRemovalTest {
         runCurrent()
 
         assertEquals(ReviewFailure.UNREACHABLE, h.open.failure)
-        assertTrue(h.open.opinionRemoved)
+        assertEquals(PartialKind.OPINION_DELETED, h.open.partial)
         assertFalse(h.open.sending)
         assertEquals(1, h.removed)
     }
@@ -451,7 +451,7 @@ class CourseReviewSheetViewModelRemovalTest {
         runCurrent()
 
         assertEquals(ReviewFailure.SERVER_FAILURE, h.open.failure)
-        assertFalse(h.open.opinionRemoved)
+        assertNull(h.open.partial)
         assertFalse(h.open.sending)
         assertFalse(h.open.removing)
         assertEquals(0, h.removed)
@@ -566,7 +566,7 @@ class CourseReviewSheetViewModelRemovalTest {
         h.viewModel.onStars(2)
 
         assertNull(h.open.failure)
-        assertFalse(h.open.opinionRemoved)
+        assertNull(h.open.partial)
         assertEquals(2, h.open.draft.selected)
     }
 
@@ -600,6 +600,29 @@ class CourseReviewSheetViewModelRemovalTest {
         assertEquals(Closed, h.state)
         h.openSaved()
         assertFalse(h.open.confirmingRemoval)
+    }
+
+    @Test
+    fun `the last partial replaces the previous one`() = runTest {
+        val h = harness()
+        h.openSaved()
+        h.viewModel.onStars(2)
+        h.viewModel.onText("Otro texto")
+        h.publish()
+        runCurrent()
+        h.gateway.rates.single().answer.complete(RateOutcome.Rated)
+        runCurrent()
+        h.gateway.saves.single().answer.complete(SaveOpinionOutcome.ServerFailure)
+        runCurrent()
+        assertEquals(PartialKind.RATING_SAVED, h.open.partial)
+
+        retryRemoval(h)
+        h.gateway.deletes.single().answer.complete(DeleteOpinionOutcome.Deleted)
+        runCurrent()
+        h.gateway.ratingDeletes.single().answer.complete(DeleteRatingOutcome.ServerFailure)
+        runCurrent()
+
+        assertEquals(PartialKind.OPINION_DELETED, h.open.partial)
     }
 
     @Test

@@ -98,11 +98,11 @@ class ReviewSheetTextsTest {
     fun banner_shows_not_enrolled_alone_or_after_the_partial_sentence() {
         assertEquals(
             ReviewFailure.NOT_ENROLLED.text(),
-            reviewBannerText(ReviewFailure.NOT_ENROLLED, partial = false),
+            reviewBannerText(ReviewFailure.NOT_ENROLLED, partial = null),
         )
         assertEquals(
             UiText.of(R.string.review_partial_with_reason, ReviewFailure.NOT_ENROLLED.text()),
-            reviewBannerText(ReviewFailure.NOT_ENROLLED, partial = true),
+            reviewBannerText(ReviewFailure.NOT_ENROLLED, partial = PartialKind.RATING_SAVED),
         )
     }
 
@@ -160,36 +160,36 @@ class ReviewSheetTextsTest {
 
     @Test
     fun banner_is_null_without_failure() {
-        assertNull(reviewBannerText(failure = null, partial = false))
+        assertNull(reviewBannerText(failure = null, partial = null))
     }
 
     @Test
     fun banner_is_null_without_failure_even_if_partial() {
-        assertNull(reviewBannerText(failure = null, partial = true))
+        assertNull(reviewBannerText(failure = null, partial = PartialKind.RATING_SAVED))
     }
 
     @Test
     fun banner_shows_the_failure_text() {
         assertEquals(
             ReviewFailure.UNREACHABLE.text(),
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = false),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = null),
         )
         assertEquals(
             ReviewFailure.OWN_COURSE.text(),
-            reviewBannerText(ReviewFailure.OWN_COURSE, partial = false),
+            reviewBannerText(ReviewFailure.OWN_COURSE, partial = null),
         )
     }
 
     @Test
     fun banner_leaves_the_opinion_rejection_to_the_field() {
-        assertNull(reviewBannerText(ReviewFailure.OPINION_REJECTED, partial = false))
+        assertNull(reviewBannerText(ReviewFailure.OPINION_REJECTED, partial = null))
     }
 
     @Test
     fun partial_banner_with_opinion_rejection_is_only_the_sentence() {
         assertEquals(
             UiText.of(R.string.review_partial_saved),
-            reviewBannerText(ReviewFailure.OPINION_REJECTED, partial = true),
+            reviewBannerText(ReviewFailure.OPINION_REJECTED, partial = PartialKind.RATING_SAVED),
         )
     }
 
@@ -197,19 +197,19 @@ class ReviewSheetTextsTest {
     fun partial_banner_with_another_reason_adds_the_reason() {
         assertEquals(
             UiText.of(R.string.review_partial_with_reason, ReviewFailure.UNREACHABLE.text()),
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = PartialKind.RATING_SAVED),
         )
         assertEquals(
             UiText.of(R.string.review_partial_with_reason, ReviewFailure.SERVER_FAILURE.text()),
-            reviewBannerText(ReviewFailure.SERVER_FAILURE, partial = true),
+            reviewBannerText(ReviewFailure.SERVER_FAILURE, partial = PartialKind.RATING_SAVED),
         )
     }
 
     @Test
     fun partial_banner_is_different_from_the_plain_failure() {
         assertNotEquals(
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = false),
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = null),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = PartialKind.RATING_SAVED),
         )
     }
 
@@ -242,40 +242,38 @@ class ReviewSheetTextsTest {
     fun removal_banner_is_the_sentence_with_the_reason() {
         assertEquals(
             UiText.of(R.string.review_removed_partial_with_reason, ReviewFailure.UNREACHABLE.text()),
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = false, opinionRemoved = true),
+            reviewBannerText(ReviewFailure.UNREACHABLE, partial = PartialKind.OPINION_DELETED),
         )
         assertEquals(
             UiText.of(R.string.review_removed_partial_with_reason, ReviewFailure.SERVER_FAILURE.text()),
-            reviewBannerText(ReviewFailure.SERVER_FAILURE, partial = false, opinionRemoved = true),
+            reviewBannerText(ReviewFailure.SERVER_FAILURE, partial = PartialKind.OPINION_DELETED),
         )
     }
 
     @Test
     fun removal_banner_is_null_without_failure() {
-        assertNull(reviewBannerText(failure = null, partial = false, opinionRemoved = true))
-    }
-
-    @Test
-    fun removal_banner_wins_over_the_publication_notice() {
-        assertEquals(
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = false, opinionRemoved = true),
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true, opinionRemoved = true),
-        )
+        assertNull(reviewBannerText(failure = null, partial = PartialKind.OPINION_DELETED))
     }
 
     @Test
     fun removal_banner_is_different_from_the_plain_failure_and_the_publication_notice() {
-        val removal = reviewBannerText(ReviewFailure.UNREACHABLE, partial = false, opinionRemoved = true)
-        assertNotEquals(reviewBannerText(ReviewFailure.UNREACHABLE, partial = false), removal)
-        assertNotEquals(reviewBannerText(ReviewFailure.UNREACHABLE, partial = true), removal)
+        val removal = reviewBannerText(ReviewFailure.UNREACHABLE, partial = PartialKind.OPINION_DELETED)
+        assertNotEquals(reviewBannerText(ReviewFailure.UNREACHABLE, partial = null), removal)
+        assertNotEquals(reviewBannerText(ReviewFailure.UNREACHABLE, partial = PartialKind.RATING_SAVED), removal)
     }
 
     @Test
-    fun banner_without_the_removal_flag_is_the_same_as_before() {
+    fun the_same_failure_gives_a_different_notice_for_each_partial_kind() {
+        val failure = ReviewFailure.UNREACHABLE
         assertEquals(
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true),
-            reviewBannerText(ReviewFailure.UNREACHABLE, partial = true, opinionRemoved = false),
+            UiText.of(R.string.review_partial_with_reason, failure.text()),
+            reviewBannerText(failure, PartialKind.RATING_SAVED),
         )
+        assertEquals(
+            UiText.of(R.string.review_removed_partial_with_reason, failure.text()),
+            reviewBannerText(failure, PartialKind.OPINION_DELETED),
+        )
+        assertEquals(failure.text(), reviewBannerText(failure, null))
     }
 
     // --- Textos fijos ---

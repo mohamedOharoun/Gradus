@@ -76,7 +76,7 @@ class CourseReviewSheetViewModelTest {
         assertEquals("Hola", h.open.draft.text)
         assertFalse(h.open.sending)
         assertNull(h.open.failure)
-        assertFalse(h.open.partial)
+        assertNull(h.open.partial)
     }
 
     @Test
@@ -127,7 +127,7 @@ class CourseReviewSheetViewModelTest {
 
         h.viewModel.open(rating = null, opinion = null, preselected = 1)
 
-        assertFalse(h.open.partial)
+        assertNull(h.open.partial)
         assertNull(h.open.failure)
     }
 
@@ -236,7 +236,7 @@ class CourseReviewSheetViewModelTest {
         h.viewModel.onText("Muy bueno, de verdad")
 
         assertNull(h.open.failure)
-        assertFalse(h.open.partial)
+        assertNull(h.open.partial)
     }
 
     @Test
@@ -376,7 +376,7 @@ class CourseReviewSheetViewModelTest {
         partiallyPublish(h)
 
         assertEquals(ReviewFailure.SERVER_FAILURE, h.open.failure)
-        assertTrue(h.open.partial)
+        assertEquals(PartialKind.RATING_SAVED, h.open.partial)
         assertFalse(h.open.sending)
         assertEquals(stars(4), h.open.draft.initialRating)
         assertEquals("Muy bueno", h.open.draft.text)
@@ -430,7 +430,7 @@ class CourseReviewSheetViewModelTest {
         runCurrent()
 
         assertEquals(ReviewFailure.UNREACHABLE, h.open.failure)
-        assertTrue(h.open.partial)
+        assertEquals(PartialKind.RATING_SAVED, h.open.partial)
         assertEquals(1, h.published)
     }
 
@@ -455,7 +455,7 @@ class CourseReviewSheetViewModelTest {
         )
 
         assertEquals(ReviewFailure.OPINION_REJECTED, h.open.failure)
-        assertTrue(h.open.partial)
+        assertEquals(PartialKind.RATING_SAVED, h.open.partial)
     }
 
     @Test
@@ -471,7 +471,7 @@ class CourseReviewSheetViewModelTest {
         runCurrent()
 
         assertEquals(ReviewFailure.UNREACHABLE, h.open.failure)
-        assertTrue(h.open.partial)
+        assertEquals(PartialKind.RATING_SAVED, h.open.partial)
     }
 
     // --- Fallos ---
@@ -487,7 +487,7 @@ class CourseReviewSheetViewModelTest {
         h.gateway.rates.single().answer.complete(RateOutcome.Unreachable)
         runCurrent()
 
-        assertEquals(Open(draft, sending = false, failure = ReviewFailure.UNREACHABLE, partial = false), h.state)
+        assertEquals(Open(draft, sending = false, failure = ReviewFailure.UNREACHABLE, partial = null), h.state)
     }
 
     @Test
@@ -519,7 +519,7 @@ class CourseReviewSheetViewModelTest {
         h.gateway.rates.single().answer.complete(RateOutcome.NotEnrolled)
         runCurrent()
 
-        assertEquals(Open(draft, sending = false, failure = ReviewFailure.NOT_ENROLLED, partial = false), h.state)
+        assertEquals(Open(draft, sending = false, failure = ReviewFailure.NOT_ENROLLED, partial = null), h.state)
         assertEquals(0, h.published)
     }
 
@@ -555,7 +555,7 @@ class CourseReviewSheetViewModelTest {
         partiallyPublish(h, SaveOpinionOutcome.NotEnrolled)
 
         assertEquals(ReviewFailure.NOT_ENROLLED, h.open.failure)
-        assertTrue(h.open.partial)
+        assertEquals(PartialKind.RATING_SAVED, h.open.partial)
         assertEquals(1, h.syncRequests)
     }
 
@@ -671,7 +671,7 @@ class CourseReviewSheetViewModelTest {
         runCurrent()
 
         assertEquals(ReviewFailure.OPINION_REJECTED, h.open.failure)
-        assertFalse(h.open.partial)
+        assertNull(h.open.partial)
         assertEquals("texto", h.open.draft.text)
     }
 

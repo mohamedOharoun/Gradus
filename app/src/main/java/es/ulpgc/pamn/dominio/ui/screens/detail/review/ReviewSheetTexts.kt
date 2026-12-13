@@ -88,14 +88,18 @@ fun reviewFieldError(textError: OpinionTextError?, failure: ReviewFailure?): UiT
 }
 
 // Aviso sobre los botones. El rechazo de la opinión se explica bajo el campo, no aquí: sin parcial no hay
-// aviso, y con parcial solo va la frase (sin repetir el motivo). Con otro motivo, la frase lleva el motivo.
-// `opinionRemoved` (eliminar a medias: la opinión se borró y la nota no) manda sobre `partial` y siempre
-// lleva el motivo.
-fun reviewBannerText(failure: ReviewFailure?, partial: Boolean, opinionRemoved: Boolean = false): UiText? = when {
+// aviso, y con `RATING_SAVED` solo va la frase (sin repetir el motivo). Con otro motivo, la frase lleva el motivo.
+// `OPINION_DELETED` (eliminar a medias: la opinión se borró y la nota no) siempre lleva el motivo.
+fun reviewBannerText(failure: ReviewFailure?, partial: PartialKind?): UiText? = when {
     failure == null -> null
-    opinionRemoved -> UiText.of(R.string.review_removed_partial_with_reason, failure.text())
-    partial && failure == ReviewFailure.OPINION_REJECTED -> UiText.of(R.string.review_partial_saved)
-    partial -> UiText.of(R.string.review_partial_with_reason, failure.text())
-    failure == ReviewFailure.OPINION_REJECTED -> null
-    else -> failure.text()
+    else -> when (partial) {
+        PartialKind.OPINION_DELETED -> UiText.of(R.string.review_removed_partial_with_reason, failure.text())
+        PartialKind.RATING_SAVED ->
+            if (failure == ReviewFailure.OPINION_REJECTED) {
+                UiText.of(R.string.review_partial_saved)
+            } else {
+                UiText.of(R.string.review_partial_with_reason, failure.text())
+            }
+        null -> if (failure == ReviewFailure.OPINION_REJECTED) null else failure.text()
+    }
 }

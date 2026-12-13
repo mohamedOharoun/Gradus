@@ -73,7 +73,7 @@ private fun CourseReviewSheetPartialPreview() {
         CourseReviewSheetState.Open(
             draftWith(stars = 4, text = SAMPLE_TEXT),
             failure = ReviewFailure.UNREACHABLE,
-            partial = true,
+            partial = PartialKind.RATING_SAVED,
         ),
     )
 }

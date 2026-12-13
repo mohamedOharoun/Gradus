@@ -106,7 +106,7 @@ class CourseReviewSheetViewModel(
                         state = CourseReviewSheetState.Open(
                             draft = open.draft.withSavedRating(),
                             failure = result.failure,
-                            partial = true,
+                            partial = PartialKind.RATING_SAVED,
                         )
                         onPublished()
                     }
@@ -161,7 +161,7 @@ class CourseReviewSheetViewModel(
                         state = CourseReviewSheetState.Open(
                             draft = open.draft.withDeletedOpinion(),
                             failure = result.failure,
-                            opinionRemoved = true,
+                            partial = PartialKind.OPINION_DELETED,
                         )
                     }
                     onRemoved()
@@ -170,7 +170,7 @@ class CourseReviewSheetViewModel(
                     if (result.failure == ReviewFailure.SESSION_EXPIRED) {
                         expire(session)
                     } else {
-                        // `opinionRemoved` se conserva: si antes hubo un parcial, la opinión sigue borrada.
+                        // `partial` se conserva: si antes hubo un parcial, la opinión sigue borrada.
                         state = open.copy(
                             sending = false,
                             removing = false,
@@ -198,7 +198,7 @@ class CourseReviewSheetViewModel(
     private fun edit(change: (ReviewDraft) -> ReviewDraft) {
         val open = state as? CourseReviewSheetState.Open ?: return
         if (open.sending) return
-        state = open.copy(draft = change(open.draft), failure = null, partial = false, opinionRemoved = false)
+        state = open.copy(draft = change(open.draft), failure = null, partial = null)
     }
 
     private fun isSending(): Boolean = (state as? CourseReviewSheetState.Open)?.sending == true

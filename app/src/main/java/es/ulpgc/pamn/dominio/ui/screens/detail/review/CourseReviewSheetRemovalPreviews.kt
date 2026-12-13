@@ -47,7 +47,7 @@ private fun CourseReviewSheetRemovalPartialPreview() {
         CourseReviewSheetState.Open(
             draft = savedDraft().withDeletedOpinion(),
             failure = ReviewFailure.UNREACHABLE,
-            opinionRemoved = true,
+            partial = PartialKind.OPINION_DELETED,
         ),
     )
 }

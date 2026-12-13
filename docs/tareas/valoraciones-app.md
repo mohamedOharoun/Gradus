@@ -471,6 +471,23 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   - Emulador (con permiso de los estudiantes para la cuenta de prueba): valorar y opinar, eliminar → la tarjeta vuelve a
     «Valora este curso», el recuento baja y la opinión desaparece de la lista; primera valoración → sin botón.
 
+- [x] **17. Refactor: `PartialKind` en la hoja** (`app/.../detail/review/`). Sonnet · esfuerzo bajo.
+  Añadido el 2026-12-13 por decisión de los estudiantes. **Sin cambio de comportamiento visible.**
+  - `CourseReviewSheetState.Open`: `partial: Boolean` y `opinionRemoved: Boolean` pasan a un solo
+    `partial: PartialKind? = null`, con `enum class PartialKind { RATING_SAVED, OPINION_DELETED }` (la nota se guardó y la
+    opinión no; la opinión se borró y la nota no). En el mismo fichero o en uno propio pequeño.
+  - ViewModel: publicar a medias → `RATING_SAVED`; eliminar a medias → `OPINION_DELETED`; un `Failed` conserva el
+    `partial` que hubiera; editar lo pone a `null`. **Gana el último parcial**: en los estados alcanzables equivale a
+    la prioridad actual de `opinionRemoved` (tras eliminar a medias no se puede publicar sin editar, y editar lo borra).
+  - `reviewBannerText(failure, partial: PartialKind?)` con `when` exhaustivo sobre `partial`, sin el parámetro por
+    defecto. Mismos textos y mismas reglas (OPINION_REJECTED con `RATING_SAVED` → solo la frase).
+  - Hoja y previews: solo adaptar los argumentos.
+  - Tests: los mismos nombres y la misma cantidad; solo se reescriben aserciones y construcciones. Única excepción:
+    el test «`opinionRemoved` manda sobre `partial`» ya no se puede expresar y pasa a «el último parcial sustituye al
+    anterior» (ViewModel: publicar a medias y después eliminar a medias → `OPINION_DELETED`).
+  - No se toca `sharedLogic`, ni textos, ni el emulador. `./gradlew -q :app:testDebugUnitTest :app:compileDebugKotlin`
+    y, si algún test instrumentado construye `Open`, `:app:compileDebugAndroidTestKotlin`.
+
 ## Progreso
 
 - **Paso 1 — revisado (2026-12-12).** Seis tipos en `sharedLogic/.../course/opinion/`, con sus tests
@@ -938,14 +955,17 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   `half_stars` = 6) en el curso `2c57fa5b-…`, del 2026-11-24 (anterior a este trabajo). Es la única fila de
   `course_ratings` además de las de arriba ya borradas. Se queda; si los estudiantes la quieren fuera, que decidan
   ellos cómo (hoy solo borrando la cuenta).
+- **Progreso · Paso 17 — revisado (2026-12-13).** `PartialKind { RATING_SAVED, OPINION_DELETED }` en `PartialKind.kt`; `Open.partial: PartialKind?` y `reviewBannerText(failure, partial)` exhaustivo. 142 tests, sin cambio de cantidad; Gradle (tests, `compileDebugKotlin`, `compileDebugAndroidTestKotlin`) en verde.
+  Renombrados: `removal_banner_wins_over_the_publication_notice` → `the last partial replaces the previous one` (pasa al ViewModel) y `banner_without_the_removal_flag_is_the_same_as_before` → `the_same_failure_gives_a_different_notice_for_each_partial_kind` (snake_case, como el resto de ese fichero).
 
 ## Relevo
 
-- **Funcionalidad cerrada (2026-12-13).** Pasos 1 a 16 revisados y aprobados. La app enseña la pestaña «Opiniones»
+- **Funcionalidad cerrada (2026-12-13).** Pasos 1 a 17 revisados y aprobados. La app enseña la pestaña «Opiniones»
   (cabecera con la media, lista paginada, la propia opinión), deja valorar y opinar desde la hoja «Valora el curso»
   (con el 403 `NOT_ENROLLED` traducido) y, desde el paso 16, eliminar la propia valoración con confirmación: borra la
   opinión y la nota (`RemoveCourseReview`), avisa si solo se borró la opinión y refresca la pestaña una vez por acción.
-  El backend exige inscripción para escribir (D1) y tiene `DELETE ratings/me`.
+  El backend exige inscripción para escribir (D1) y tiene `DELETE ratings/me`. El paso 17 (refactor) deja un solo
+  `partial: PartialKind?` en la hoja, sin cambio de comportamiento.
 - **Para los estudiantes (ver «Pendiente»):**
   - Emulador: volver a entrar con la cuenta `moha` y poner la app otra vez en español (los tests de interfaz la
     reinstalan).
@@ -957,7 +977,5 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   - Curl en vivo de los pasos 12 y 14 tras reiniciar el servidor: `DELETE ratings/me` sin sesión → 401 y, con una
     sesión vuestra, sobre un curso inexistente → 404.
   - Datos que quedan en la base: `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta».
-- **Mejoras futuras (no bloquean):** sustituir `partial` y `opinionRemoved` de `CourseReviewSheetState.Open` por un
-  `enum PartialKind`.
 - **Acuerdos de proceso:** los commits los hacen los estudiantes. Los pasos 1 a 13 están en `dev/frontend-course-opinions` y en `develop`;
-  los pasos 14 a 16 solo en `develop` (local, sin subir). El cambio de `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.
+  los pasos 14 a 17 solo en `develop` (local, sin subir). El cambio de `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.
