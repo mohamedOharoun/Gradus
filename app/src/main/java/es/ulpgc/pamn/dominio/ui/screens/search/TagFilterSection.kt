@@ -29,7 +29,6 @@ import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.FilterSheetState
 import es.ulpgc.pamn.dominio.course.search.TagSearch
 import es.ulpgc.pamn.dominio.course.search.TagSearchStatus
-import es.ulpgc.pamn.dominio.course.search.TagSuggestions
 import es.ulpgc.pamn.dominio.course.tag.TagOption
 import es.ulpgc.pamn.dominio.ui.components.AddTagChip
 import es.ulpgc.pamn.dominio.ui.components.LightDarkPreviews
@@ -128,10 +127,9 @@ private fun TagFilterSectionPreview() {
     val options = listOf(TagOption("estructuras de datos", 1), TagOption("bases de datos", 1))
     val withSuggestions = FilterSheetState(
         draft = CourseQuery(tags = listOf("grafos")),
-        suggestions = TagSuggestions(emptyList(), emptyList()),
         tagSearch = TagSearch(text = "datos", status = TagSearchStatus.Loaded("datos", options)),
     )
-    val empty = FilterSheetState(draft = CourseQuery.EMPTY, suggestions = TagSuggestions(emptyList(), emptyList()))
+    val empty = FilterSheetState(draft = CourseQuery.EMPTY)
     GradusTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {

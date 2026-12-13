@@ -122,7 +122,7 @@
     <string name="delete_author_body">Has publicado cursos que otras personas están estudiando, así que tu cuenta no se puede eliminar.</string>
 
     <!-- Etiquetas preferidas -->
-    <string name="tags_soon">Pronto verás antes los cursos con estas etiquetas en Inicio y en Buscar.</string>
+    <string name="tags_shown_in_search">Aparecerán a un toque en los filtros de Buscar.</string>
     <string name="tags_none">Aún no has elegido ninguna.</string>
     <string name="tags_new">Nueva etiqueta</string>
     <string name="tags_yours">Tus etiquetas</string>
