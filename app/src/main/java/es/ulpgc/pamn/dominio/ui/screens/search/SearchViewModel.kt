@@ -11,7 +11,9 @@ import es.ulpgc.pamn.dominio.course.CourseGateway
 import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
+import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.CourseSearchState
+import es.ulpgc.pamn.dominio.course.search.CourseSort
 import es.ulpgc.pamn.dominio.course.search.FilterSheetState
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 import kotlinx.coroutines.Job
@@ -150,15 +152,29 @@ class SearchViewModel(
 
     // Chip de la fila (decisión B): quita el filtro y busca al momento, con el texto de la caja.
     // El creador se quita entero y la fecha vuelve a «Cualquiera» (tarea 11a-2).
-    fun onRemoveFilter(filter: ActiveFilter) {
-        typing?.cancel()
-        val query = when (filter) {
+    fun onRemoveFilter(filter: ActiveFilter) = searchNow(
+        when (filter) {
             is ActiveFilter.Tag -> search.query.withoutTag(filter.name)
             is ActiveFilter.Author -> search.query.withoutAuthor()
             is ActiveFilter.Published -> search.query.withPublished(PublishedWithin.ANY)
-        }
+        },
+    )
+
+    // Busca ya con esta consulta y el texto de la caja; la espera del teclado ya va incluida.
+    private fun searchNow(query: CourseQuery) {
+        typing?.cancel()
         moveTo(search.search(query.withText(text)))
     }
+
+    // Orden de los resultados (Paso 7). Elegir el criterio que ya está no busca otra vez (y no toca la
+    // espera del teclado): se mira antes de `withText`, que sí cambiaría la consulta.
+    fun onSortChange(sort: CourseSort) {
+        val query = search.query.withSort(sort)
+        if (query === search.query) return
+        searchNow(query)
+    }
+
+    fun onToggleSortDirection() = searchNow(search.query.withReversedDirection())
 
     // Cambia la hoja solo si está abierta; cerrada, no hace nada.
     private fun editFilters(change: (FilterSheetState) -> FilterSheetState) {
@@ -241,4 +257,6 @@ fun SearchViewModel.actions(onCourseClick: (String) -> Unit): SearchActions = Se
     onApplyFilters = this::onApplyFilters,
     onCloseFilters = this::onCloseFilters,
     onRemoveFilter = this::onRemoveFilter,
+    onSortChange = this::onSortChange,
+    onToggleSortDirection = this::onToggleSortDirection,
 )

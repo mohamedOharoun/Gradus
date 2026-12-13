@@ -78,9 +78,14 @@ private fun ResultsList(
 ) {
     val status = search.status
     val hasFooter = search.canLoadMore || status is SearchStatus.LoadingMore || status is SearchStatus.MoreFailed
-    // Una posición de lista por consulta: con otra consulta empieza arriba; al volver de un curso
-    // (misma consulta) se recupera donde estaba. rememberSaveable la guarda al salir de la pantalla.
-    val listState = rememberSaveable(search.query, saver = LazyListState.Saver) { LazyListState() }
+    // Una posición de lista por cada primera página que llega: con otra consulta, o al repetir la misma
+    // búsqueda, empieza arriba. Mientras carga (`Loading`) se sigue viendo la lista vieja; si la posición se
+    // creara entonces, LazyColumn la ataría al antiguo primer curso (key = id) y lo perseguiría al llegar
+    // los resultados nuevos. Al volver de un curso o al cargar más (`LoadingMore`), las dos claves no cambian
+    // y se recupera donde estaba. rememberSaveable la guarda al salir de la pantalla.
+    val listState = rememberSaveable(search.query, status is SearchStatus.Loading, saver = LazyListState.Saver) {
+        LazyListState()
+    }
     val searching = stringResource(R.string.search_searching)
     Column(modifier) {
         // Hueco fijo de 4 dp (con 8 dp de aire encima): la barra aparece y desaparece sin empujar la lista.
@@ -89,12 +94,12 @@ private fun ResultsList(
                 LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = searching })
             }
         }
-        Text(
-            text = resultsCountText(search.total).asString(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            // liveRegion: TalkBack anuncia el número cuando cambia (al acabar cada búsqueda).
-            modifier = Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        SearchResultsHeader(
+            total = search.total,
+            sort = search.query.sort,
+            direction = search.query.direction,
+            onSortChange = actions.onSortChange,
+            onToggleSortDirection = actions.onToggleSortDirection,
         )
         LazyColumn(
             state = listState,

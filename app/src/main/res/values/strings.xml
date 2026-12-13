@@ -367,6 +367,16 @@
     <string name="search_searching">Buscando cursos</string>
     <string name="search_loading_more">Cargando más cursos</string>
     <string name="search_more_failed">No se han podido cargar más cursos.</string>
+    <!-- Orden de los resultados (Paso 7 de mejora-busqueda-filtros.md) -->
+    <string name="search_sort_date">Fecha</string>
+    <string name="search_sort_rating">Valoraciones</string>
+    <string name="search_sort_button">Ordenar: %1$s</string>
+    <string name="search_sort_menu_description">Ordenar por %1$s</string>
+    <string name="search_sort_date_desc">Más recientes primero</string>
+    <string name="search_sort_date_asc">Más antiguos primero</string>
+    <string name="search_sort_rating_desc">Mejor valorados primero</string>
+    <string name="search_sort_rating_asc">Peor valorados primero</string>
+    <string name="search_sort_reverse">Invertir el orden</string>
     <string name="search_load_more">Cargar más</string>
 
     <!-- Buscar: filtros (paso 9c). Etiquetas y nombre del creador los escribe la persona: van como dato. -->
