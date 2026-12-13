@@ -14,8 +14,10 @@ import es.ulpgc.pamn.dominio.course.search.CourseSearchState
 import es.ulpgc.pamn.dominio.course.search.SearchProblem
 import es.ulpgc.pamn.dominio.course.search.SearchRequest
 import es.ulpgc.pamn.dominio.course.search.SearchStatus
+import es.ulpgc.pamn.dominio.course.tag.FakeCourseTagGateway
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -91,7 +93,9 @@ class SearchViewModelTest {
     @Test
     fun `the factory builds a view model that uses the given gateway`() = runTest {
         val gateway = FakeCourseGateway(searchAnswer = catalog())
-        val viewModel = SearchViewModel.factory(gateway, EnrolledCourses.NONE, CourseRatingUpdates())
+        val viewModel = SearchViewModel.factory(
+            gateway, EnrolledCourses.NONE, CourseRatingUpdates(), FakeCourseTagGateway(), emptyFlow(),
+        )
             .create(SearchViewModel::class.java, MutableCreationExtras())
         runCurrent()
         assertEquals(listOf(CourseQuery.EMPTY to 0), gateway.searches)
