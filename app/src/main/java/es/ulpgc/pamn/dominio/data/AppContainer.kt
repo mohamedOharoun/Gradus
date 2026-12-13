@@ -11,6 +11,7 @@ import es.ulpgc.pamn.dominio.course.CourseGateways
 import es.ulpgc.pamn.dominio.course.OfflineCourseGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateways
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressGateways
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
@@ -103,6 +104,7 @@ object AppContainer {
     }
     val progressStore: ProgressStore get() = progress.progressStore
     val enrollmentStore: EnrollmentStore get() = progress.enrollmentStore
+    val enrolledCourses: EnrolledCourses get() = progress.enrolledCourses
     val sessionProgressSync: SessionProgressSync get() = progress.sessionSync
     val unenrollFromCourse: UnenrollFromCourse get() = progress.unenroll
 

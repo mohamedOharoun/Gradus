@@ -337,6 +337,7 @@
     <string name="course_no_ratings">No ratings</string>
     <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">published in %1$s</string>
+    <string name="course_enrolled">Enrolled</string>
     <string name="course_open">Open course</string>
 
     <!-- Search: results (step 9b) -->

@@ -51,12 +51,16 @@ private fun CourseRating.spokenParts(): List<UiText> = when (val average = visib
     else -> listOf(average.starsDescription(), ratingsCountText(count))
 }
 
-// Lo que lee TalkBack al enfocar la tarjeta: «Estructuras de datos, por Ana Ruiz, grafos, árboles,
-// 4,8 de 5 estrellas, 3 valoraciones, 20 módulos, publicado en octubre de 2026» (o «Sin valoraciones»
-// en lugar de la nota). Lee todas las etiquetas, también las que la tarjeta esconde tras el «+N»,
-// y nunca lee el símbolo ★.
-fun CourseSummary.spokenText(): UiText = joinedWithCommas(
-    listOf(title, UiText.of(R.string.detail_by_author, author.name)) +
+// Lo que lee TalkBack al enfocar la tarjeta: «Estructuras de datos, Inscrito, por Ana Ruiz, grafos,
+// árboles, 4,8 de 5 estrellas, 3 valoraciones, 20 módulos, publicado en octubre de 2026» (sin
+// «Inscrito» si no lo está, y «Sin valoraciones» en lugar de la nota si no tiene). Lee todas las
+// etiquetas, también las que la tarjeta esconde tras el «+N», y nunca lee el símbolo ★.
+fun CourseSummary.spokenText(enrolled: Boolean = false): UiText = joinedWithCommas(
+    listOfNotNull(
+        title,
+        if (enrolled) UiText.of(R.string.course_enrolled) else null,
+        UiText.of(R.string.detail_by_author, author.name),
+    ) +
         tags +
         rating.spokenParts() +
         listOfNotNull(moduleCountText(moduleCount), publishedMonth?.publishedText()),

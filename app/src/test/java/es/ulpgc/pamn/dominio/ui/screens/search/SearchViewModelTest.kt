@@ -6,6 +6,7 @@ import es.ulpgc.pamn.dominio.course.CoursePage
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.FakeCourseGateway
 import es.ulpgc.pamn.dominio.course.SearchOutcome
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.CourseSearchState
@@ -89,7 +90,8 @@ class SearchViewModelTest {
     @Test
     fun `the factory builds a view model that uses the given gateway`() = runTest {
         val gateway = FakeCourseGateway(searchAnswer = catalog())
-        val viewModel = SearchViewModel.factory(gateway).create(SearchViewModel::class.java, MutableCreationExtras())
+        val viewModel = SearchViewModel.factory(gateway, EnrolledCourses.NONE)
+            .create(SearchViewModel::class.java, MutableCreationExtras())
         runCurrent()
         assertEquals(listOf(CourseQuery.EMPTY to 0), gateway.searches)
         assertEquals(SearchStatus.Ready, viewModel.search.status)

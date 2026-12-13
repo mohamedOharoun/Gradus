@@ -72,8 +72,17 @@ class ScreenSearchTest {
         text: String = "",
         actions: SearchActions = SearchActions(),
         filters: FilterSheetState? = null,
+        enrolledIds: Set<String> = emptySet(),
     ) = composeRule.setContentInSpanish {
-        GradusTheme { ScreenSearch(text = text, search = search, filters = filters, actions = actions) }
+        GradusTheme {
+            ScreenSearch(
+                text = text,
+                search = search,
+                filters = filters,
+                actions = actions,
+                enrolledIds = enrolledIds,
+            )
+        }
     }
 
     private fun card(index: Int) = composeRule.onNodeWithContentDescription(demoSearchResults[index].spokenText().inSpanish())
@@ -593,5 +602,26 @@ class ScreenSearchTest {
         composeRule.onAllNodes(
             hasClickAction() and hasSetTextAction().not() and hasContentDescription("Filtros").not(),
         ).assertCountEquals(0)
+    }
+
+    // --- Cursos inscritos ---
+
+    @Test
+    fun only_the_enrolled_courses_show_the_badge() {
+        show(demoSearchState(), enrolledIds = setOf(demoSearchResults.first().id))
+
+        composeRule.onAllNodes(hasText("Inscrito"), useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNodeWithText("Inscrito", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun by_default_no_course_shows_the_enrolled_badge() {
+        composeRule.setContentInSpanish {
+            GradusTheme {
+                ScreenSearch(text = "", search = demoSearchState(), filters = null, actions = SearchActions())
+            }
+        }
+
+        composeRule.onAllNodes(hasText("Inscrito"), useUnmergedTree = true).assertCountEquals(0)
     }
 }

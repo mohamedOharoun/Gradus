@@ -8,27 +8,33 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import es.ulpgc.pamn.dominio.course.CourseGateway
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
 import es.ulpgc.pamn.dominio.course.search.CourseSearchState
 import es.ulpgc.pamn.dominio.course.search.FilterSheetState
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 // La pestaña Buscar: lo que hay escrito en la caja y la lista de resultados. La lógica de la lista
 // (páginas, fallos, respuestas que llegan tarde) es de CourseSearchState, en sharedLogic; aquí solo
 // se decide CUÁNDO pedir y se habla con el gateway, que llega por constructor.
-class SearchViewModel(private val gateway: CourseGateway) : ViewModel() {
+class SearchViewModel(
+    private val gateway: CourseGateway,
+    enrolledCourses: EnrolledCourses = EnrolledCourses.NONE,
+) : ViewModel() {
 
     companion object {
         // Tras esta pausa sin teclear se busca (decisión 4).
         val TYPING_PAUSE = 300.milliseconds
 
-        // Factory method, como CourseViewModel.factory.
-        fun factory(gateway: CourseGateway) = viewModelFactory {
-            initializer { SearchViewModel(gateway) }
+        // Factory method, como CourseViewModel.factory. Sin valor por defecto en `enrolledCourses`
+        // para que la producción no pueda olvidar pasar el almacén.
+        fun factory(gateway: CourseGateway, enrolledCourses: EnrolledCourses) = viewModelFactory {
+            initializer { SearchViewModel(gateway, enrolledCourses) }
         }
     }
 
@@ -38,6 +44,11 @@ class SearchViewModel(private val gateway: CourseGateway) : ViewModel() {
 
     // La consulta aplicada y sus resultados.
     var search by mutableStateOf(CourseSearchState.start())
+        private set
+
+    // Ids de los cursos en los que está inscrito el estudiante: se actualiza en vivo al inscribirse
+    // o darse de baja sin relanzar la búsqueda ni tocar `search`.
+    var enrolledIds by mutableStateOf(emptySet<String>())
         private set
 
     // La hoja de filtros abierta, con su borrador; `null` = cerrada. Vive aquí (y no en la pantalla)
@@ -56,6 +67,12 @@ class SearchViewModel(private val gateway: CourseGateway) : ViewModel() {
 
     init {
         fetch()  // al abrir Buscar: todos los cursos, sin esperar
+        viewModelScope.launch {
+            // El badge es informativo: un fallo al leer inscripciones no debe tumbar la pantalla Buscar.
+            enrolledCourses.enrolledCourseIds()
+                .catch { }
+                .collect { enrolledIds = it }
+        }
     }
 
     fun onTextChange(text: String) {

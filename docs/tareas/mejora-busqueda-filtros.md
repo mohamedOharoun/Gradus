@@ -92,10 +92,10 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
   - Actualizar `CourseTexts.kt` para TalkBack (lectura natural sin leer el símbolo `★`, plurales correctos).
   - Textos en `values/strings.xml` y `values-en/strings.xml`; previews claro/oscuro (con valoraciones, 1 valoración, sin valoraciones).
   - **Aceptación:** `:app:testDebugUnitTest` (incluyendo `CourseTextsTest`), previews claro/oscuro y verificación visual/TalkBack.
-- [ ] **3. `sharedLogic` + `app`: badge `✓ Inscrito` en `CourseCard`**
+- [x] **3. `sharedLogic` + `app`: badge `✓ Inscrito` en `CourseCard`**
   - Dividido en **3a** (datos) y **3b** (`SearchViewModel` e interfaz), acordado el 2026-12-13.
   - [x] **3a:** puerto nuevo `EnrolledCourses.enrolledCourseIds(): Flow<Set<String>>` (segregación de interfaces: `EnrollmentStore` no cambia y sus 4 dobles de test no se tocan), implementado por `InMemoryProgressStore` y `RoomProgressStore` (`ProgressDao.watchEnrolledCourseIds`) y expuesto en `ProgressModule.enrolledCourses`.
-  - **3b:** pasar el conjunto de IDs inscritos desde `SearchViewModel` (inyectando `EnrolledCourses`) hasta `CourseCard` (`enrolled: Boolean = false`).
+  - [x] **3b:** pasar el conjunto de IDs inscritos desde `SearchViewModel` (inyectando `EnrolledCourses`) hasta `CourseCard` (`enrolled: Boolean = false`).
   - Pintar `✓ Inscrito` en la esquina superior derecha cuando `enrolled == true` (usando colores del tema y texto en `strings.xml` + mención en `spokenText()` para TalkBack).
   - **Aceptación:** `EnrolledCoursesTest` (sharedLogic), `RoomEnrolledCoursesTest` y `ProgressModuleTest` (emulador, al cerrar el bloque), tests de `SearchViewModel`, `CourseTextsTest` y previews claro/oscuro con y sin «Inscrito».
 - [ ] **4. `sharedLogic` + `app`: frescura de valoraciones al volver de la ficha (deuda `II.2.2`)**
@@ -148,6 +148,7 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Paso 1 implementado (CourseRating, CourseSummary.rating, CourseRatingDto, FakeCourseGateway.ratings). Revisión cruzada aprobada; `DemoSearchResults` pasa al Paso 2 (está en `app`).
 - **2026-12-13:** Paso 2 implementado (CourseMetaLine, unratedMetaText, metaAfterRatingText, courseRatingCountText, course_no_ratings, course_meta_after_rating). Revisión cruzada aprobada. `:app:lintDebug` falla por un error previo ajeno (`NewApi` de `LocaleManager` en `LanguageSetting.kt`): hasta arreglarlo, cada paso comprueba solo que no hay avisos nuevos en sus ficheros.
 - **2026-12-13:** Paso 3a implementado (EnrolledCourses.enrolledCourseIds, ProgressDao.watchEnrolledCourseIds, ProgressModule.enrolledCourses). Revisión cruzada aprobada (11 tests por almacén, incluido «la sesión se lee al empezar a escuchar»; `the_four_ports_are_the_same_object`).
+- **2026-12-13:** Paso 3b implementado (EnrolledCourses.NONE, SearchViewModel.enrolledIds, EnrolledBadge, CourseCard.enrolled, spokenText(enrolled), course_enrolled). Revisión cruzada aprobada. Desvío aceptado: `modifier` va antes de `enrolled`/`enrolledIds` (lint `ModifierParameter`); `SearchViewModel.factory` exige el puerto sin valor por defecto.
 
 ## Siguiente paso
 

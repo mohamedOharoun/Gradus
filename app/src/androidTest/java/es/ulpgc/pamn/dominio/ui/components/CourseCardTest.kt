@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -39,8 +40,11 @@ class CourseCardTest {
 
     private val course = demoSearchResults.first()
 
-    private fun show(course: CourseSummary, onClick: () -> Unit = {}) =
-        composeRule.setContentInSpanish { GradusTheme { CourseCard(course, onClick) } }
+    private fun show(
+        course: CourseSummary,
+        enrolled: Boolean = false,
+        onClick: () -> Unit = {},
+    ) = composeRule.setContentInSpanish { GradusTheme { CourseCard(course, onClick, enrolled = enrolled) } }
 
     // La tarjeta es la única cosa pulsable. Se busca en el árbol «fusionado», el que ve TalkBack.
     private fun card() = composeRule.onNode(hasClickAction())
@@ -184,5 +188,42 @@ class CourseCardTest {
         show(course.copy(rating = CourseRating(4.75, 3)))
 
         card().assert(hasContentDescription("4,8 de 5 estrellas, 3 valoraciones", substring = true))
+    }
+
+    @Test
+    fun enrolled_card_shows_the_enrolled_badge() {
+        show(course, enrolled = true)
+
+        visibleText("Inscrito").assertIsDisplayed()
+    }
+
+    @Test
+    fun card_not_enrolled_has_no_badge() {
+        show(course, enrolled = false)
+
+        visibleText("Inscrito").assertDoesNotExist()
+    }
+
+    @Test
+    fun by_default_the_card_has_no_enrolled_badge() {
+        composeRule.setContentInSpanish { GradusTheme { CourseCard(course, {}) } }
+
+        visibleText("Inscrito").assertDoesNotExist()
+    }
+
+    @Test
+    fun talkback_reads_enrolled_right_after_the_title() {
+        show(course, enrolled = true)
+
+        card().assert(hasContentDescription("Estructuras de datos, Inscrito, por Ana Ruiz", substring = true))
+    }
+
+    @Test
+    fun a_long_title_and_the_badge_are_both_displayed() {
+        val longTitle = "Estructuras de datos y algoritmos fundamentales en Java"
+        show(course.copy(title = longTitle), enrolled = true)
+
+        visibleText(longTitle).assertIsDisplayed()
+        visibleText("Inscrito").assertIsDisplayed()
     }
 }

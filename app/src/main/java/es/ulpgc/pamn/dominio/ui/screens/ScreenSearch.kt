@@ -38,6 +38,7 @@ fun ScreenSearch(
     filters: FilterSheetState?,
     actions: SearchActions,
     modifier: Modifier = Modifier,
+    enrolledIds: Set<String> = emptySet(),
 ) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // El margen de los lados no va en la columna sino en cada hijo: la fila de filtros ocupa todo el
@@ -56,7 +57,12 @@ fun ScreenSearch(
                 actions = actions,
                 contentPadding = PaddingValues(horizontal = ScreenMargin),
             )
-            SearchResultsContent(search = search, actions = actions, modifier = margin.weight(1f).fillMaxWidth())
+            SearchResultsContent(
+                search = search,
+                actions = actions,
+                enrolledIds = enrolledIds,
+                modifier = margin.weight(1f).fillMaxWidth(),
+            )
         }
         // La hoja es una ventana aparte que se dibuja encima: da igual en qué sitio del árbol se ponga.
         filters?.let { FilterSheet(state = it, count = it.count(text, search), actions = actions) }

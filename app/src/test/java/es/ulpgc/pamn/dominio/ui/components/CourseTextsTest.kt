@@ -245,6 +245,45 @@ class CourseTextsTest {
         )
     }
 
+    @Test
+    fun `spoken text of an enrolled course says enrolled right after the title`() {
+        assertEquals(
+            joinedWithCommas(
+                listOf(
+                    "Estructuras de datos",
+                    UiText.of(R.string.course_enrolled),
+                    byAna,
+                    "grafos",
+                    "árboles",
+                    "algoritmos",
+                    noRatings,
+                    modules20,
+                    publishedOct2026,
+                ),
+            ),
+            course().spokenText(enrolled = true),
+        )
+    }
+
+    @Test
+    fun `spoken text of a course not enrolled does not say enrolled`() {
+        assertEquals(
+            joinedWithCommas(
+                listOf(
+                    "Estructuras de datos",
+                    byAna,
+                    "grafos",
+                    "árboles",
+                    "algoritmos",
+                    noRatings,
+                    modules20,
+                    publishedOct2026,
+                ),
+            ),
+            course().spokenText(enrolled = false),
+        )
+    }
+
     // --- CourseSummary.tagsPreview ---
 
     @Test

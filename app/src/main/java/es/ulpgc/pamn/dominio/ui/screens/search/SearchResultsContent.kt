@@ -43,6 +43,7 @@ fun SearchResultsContent(
     search: CourseSearchState,
     actions: SearchActions,
     modifier: Modifier = Modifier,
+    enrolledIds: Set<String> = emptySet(),
 ) {
     val status = search.status
     val searching = stringResource(R.string.search_searching)
@@ -59,7 +60,7 @@ fun SearchResultsContent(
             val message = emptyResultsText(search.query)
             ProblemMessage(message.title.asString(), body = message.body?.asString().orEmpty())
         }
-        else -> ResultsList(search, actions, modifier)
+        else -> ResultsList(search, actions, enrolledIds, modifier)
     }
 }
 
@@ -69,7 +70,12 @@ private fun Centered(modifier: Modifier, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ResultsList(search: CourseSearchState, actions: SearchActions, modifier: Modifier) {
+private fun ResultsList(
+    search: CourseSearchState,
+    actions: SearchActions,
+    enrolledIds: Set<String>,
+    modifier: Modifier,
+) {
     val status = search.status
     val hasFooter = search.canLoadMore || status is SearchStatus.LoadingMore || status is SearchStatus.MoreFailed
     // Una posición de lista por consulta: con otra consulta empieza arriba; al volver de un curso
@@ -99,7 +105,11 @@ private fun ResultsList(search: CourseSearchState, actions: SearchActions, modif
             // key = id: Compose reconoce cada tarjeta aunque cambie de puesto (por eso
             // CourseSearchState no deja repetir cursos).
             items(search.results, key = { it.id }) { course ->
-                CourseCard(course = course, onClick = { actions.onCourseClick(course.id) })
+                CourseCard(
+                    course = course,
+                    onClick = { actions.onCourseClick(course.id) },
+                    enrolled = course.id in enrolledIds,
+                )
             }
             // Sin clave propia: en Android las claves deben poder guardarse en un Bundle (un
             // objeto propio no vale) y el pie, que va siempre el último, no la necesita.

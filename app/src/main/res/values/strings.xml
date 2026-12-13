@@ -346,6 +346,7 @@
     <string name="course_no_ratings">Sin valoraciones</string>
     <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">publicado en %1$s</string>
+    <string name="course_enrolled">Inscrito</string>
     <string name="course_open">Abrir curso</string>
 
     <!-- Buscar: resultados (paso 9b) -->

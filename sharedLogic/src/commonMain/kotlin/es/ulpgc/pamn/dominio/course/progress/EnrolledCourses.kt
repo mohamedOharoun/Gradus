@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.course.progress
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 // Puerto (patrón Strategy): qué cursos tienen al estudiante inscrito, todos de golpe. Va aparte de
 // EnrollmentStore (segregación de interfaces): quien solo pinta «Inscrito» en una lista no necesita
@@ -18,4 +19,12 @@ interface EnrolledCourses {
     // - No repite el valor si cambia otra cosa (un módulo dominado, o un settle que deja el conjunto
     //   igual).
     fun enrolledCourseIds(): Flow<Set<String>>
+
+    companion object {
+        // Patrón Null Object: valor por defecto donde no hay almacén (previews y tests). Emite
+        // emptySet() y termina, como cuando no hay sesión.
+        val NONE: EnrolledCourses = object : EnrolledCourses {
+            override fun enrolledCourseIds(): Flow<Set<String>> = flowOf(emptySet())
+        }
+    }
 }

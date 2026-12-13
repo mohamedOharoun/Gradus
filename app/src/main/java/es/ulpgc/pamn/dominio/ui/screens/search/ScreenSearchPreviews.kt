@@ -25,7 +25,15 @@ private val nextPage = SearchStatus.LoadingMore(SearchRequest(CourseQuery.EMPTY,
 
 @Composable
 private fun Preview(text: String = "grafos", state: CourseSearchState) {
-    GradusTheme { ScreenSearch(text = text, search = state, filters = null, actions = SearchActions()) }
+    GradusTheme {
+        ScreenSearch(
+            text = text,
+            search = state,
+            filters = null,
+            actions = SearchActions(),
+            enrolledIds = setOf("estructuras-de-datos"),
+        )
+    }
 }
 
 @LightDarkPreviews

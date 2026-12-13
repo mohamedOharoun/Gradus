@@ -115,6 +115,11 @@ class EnrolledCoursesTest {
         assertEquals(listOf(emptySet(), setOf("arboles")), seen)
     }
 
+    @Test
+    fun `none has no enrolled courses and the flow ends`() = runTest {
+        assertEquals(listOf(emptySet()), EnrolledCourses.NONE.enrolledCourseIds().toList())
+    }
+
     // Escucha en segundo plano y deja cada valor en la lista. backgroundScope se cancela solo al
     // terminar el test. Devuelve la lista viva: se lee después de advance().
     private fun TestScope.listenTo(flow: Flow<Set<String>>): List<Set<String>> {

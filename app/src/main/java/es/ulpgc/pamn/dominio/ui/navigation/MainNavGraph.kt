@@ -49,7 +49,9 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
         // El ViewModel vive con la entrada de Buscar: al abrir un curso y volver, o al cambiar de
         // pestaña y volver (saveState/restoreState), la búsqueda sigue igual.
         tab<Route.Search>(TopLevelDestination.SEARCH, navController) { modifier ->
-            val searchViewModel: SearchViewModel = viewModel(factory = SearchViewModel.factory(AppContainer.courseGateway))
+            val searchViewModel: SearchViewModel = viewModel(
+                factory = SearchViewModel.factory(AppContainer.courseGateway, AppContainer.enrolledCourses),
+            )
             // Solo con la pantalla activa: dos toques rápidos no abren el curso dos veces.
             // Se recuerda para que sea la misma función en cada recomposición: si no, SearchActions
             // cambiaría con cada tecla y la lista y las tarjetas se volverían a dibujar.
@@ -62,6 +64,7 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
                 search = searchViewModel.search,
                 filters = searchViewModel.filters,
                 actions = searchViewModel.actions(onCourseClick = openCourse),
+                enrolledIds = searchViewModel.enrolledIds,
                 modifier = modifier,
             )
         }
