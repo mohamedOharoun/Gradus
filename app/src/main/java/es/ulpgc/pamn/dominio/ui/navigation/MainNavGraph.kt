@@ -54,6 +54,8 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
                     AppContainer.courseGateway,
                     AppContainer.enrolledCourses,
                     AppContainer.courseRatingUpdates,
+                    AppContainer.courseTagGateway,
+                    AppContainer.preferredTagValues,
                 ),
             )
             // Solo con la pantalla activa: dos toques rápidos no abren el curso dos veces.

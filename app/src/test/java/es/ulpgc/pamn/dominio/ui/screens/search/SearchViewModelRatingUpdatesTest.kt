@@ -7,6 +7,7 @@ import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.FakeCourseGateway
 import es.ulpgc.pamn.dominio.course.opinion.FakeCourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
+import es.ulpgc.pamn.dominio.course.tag.FakeCourseTagGateway
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.COURSE_AUTHOR_ID
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.COURSE_ID
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsViewModel
@@ -20,6 +21,7 @@ import es.ulpgc.pamn.dominio.ui.screens.search.SearchTestCatalog.catalogOf
 import es.ulpgc.pamn.dominio.ui.screens.search.SearchTestCatalog.course
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -104,7 +106,9 @@ class SearchViewModelRatingUpdatesTest {
     @Test
     fun `the factory wires the given rating updates`() = runTest {
         val updates = CourseRatingUpdates()
-        val viewModel = SearchViewModel.factory(FakeCourseGateway(searchAnswer = catalog()), EnrolledCourses.NONE, updates)
+        val viewModel = SearchViewModel.factory(
+            FakeCourseGateway(searchAnswer = catalog()), EnrolledCourses.NONE, updates, FakeCourseTagGateway(), emptyFlow(),
+        )
             .create(SearchViewModel::class.java, MutableCreationExtras())
         runCurrent()
 

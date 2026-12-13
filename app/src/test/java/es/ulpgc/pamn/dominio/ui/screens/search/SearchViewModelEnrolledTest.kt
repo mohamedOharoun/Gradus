@@ -4,11 +4,13 @@ import androidx.lifecycle.viewmodel.MutableCreationExtras
 import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.FakeCourseGateway
 import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
+import es.ulpgc.pamn.dominio.course.tag.FakeCourseTagGateway
 import es.ulpgc.pamn.dominio.ui.screens.search.SearchTestCatalog.catalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -102,7 +104,9 @@ class SearchViewModelEnrolledTest {
     fun `the factory wires the given enrolled courses`() = runTest {
         val gateway = FakeCourseGateway(searchAnswer = catalog())
         val enrolled = FakeEnrolledCourses(setOf("grafos-1"))
-        val viewModel = SearchViewModel.factory(gateway, enrolled, CourseRatingUpdates())
+        val viewModel = SearchViewModel.factory(
+            gateway, enrolled, CourseRatingUpdates(), FakeCourseTagGateway(), emptyFlow(),
+        )
             .create(SearchViewModel::class.java, MutableCreationExtras())
         runCurrent()
 

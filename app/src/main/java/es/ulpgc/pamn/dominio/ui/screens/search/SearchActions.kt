@@ -30,4 +30,10 @@ data class SearchActions(
     // «↓» y elegir el actual no cambia nada; el botón de dirección solo invierte.
     val onSortChange: (CourseSort) -> Unit = {},
     val onToggleSortDirection: () -> Unit = {},
+    // Campo «#» de la hoja (tarea 10a): el texto tal como se escribe, la sugerencia elegida del
+    // desplegable, una de «Tus etiquetas» y «Reintentar» tras un fallo.
+    val onTagTextChange: (String) -> Unit = {},
+    val onChooseSuggestion: (String) -> Unit = {},
+    val onChoosePreferred: (String) -> Unit = {},
+    val onRetryTagSearch: () -> Unit = {},
 )
