@@ -47,6 +47,10 @@ class ReviewDraft private constructor(
     fun withSavedRating(): ReviewDraft =
         selected?.let { StarRating.fromWhole(it) }?.let { copy(initialRating = it) } ?: this
 
+    // Tras quitar la valoración con un fallo parcial (opinión borrada, nota no): ya no hay opinión inicial ni
+    // texto, así el siguiente plan no vuelve a guardar la opinión borrada. La nota y las estrellas no cambian.
+    fun withDeletedOpinion(): ReviewDraft = copy(initialOpinion = null, text = "")
+
     // El texto se compara ya recortado: añadir espacios en los extremos no es un cambio.
     private fun opinionAction(): OpinionAction = when (val parsed = OpinionText.parse(text)) {
         is OpinionTextParse.Valid ->
@@ -58,6 +62,7 @@ class ReviewDraft private constructor(
 
     private fun copy(
         initialRating: StarRating? = this.initialRating,
+        initialOpinion: OwnOpinion? = this.initialOpinion,
         selected: Int? = this.selected,
         text: String = this.text,
     ) = ReviewDraft(initialRating, initialOpinion, selected, text)

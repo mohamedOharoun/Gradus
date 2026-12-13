@@ -18,6 +18,7 @@ class FakeCourseOpinionGateway(
     private val saveOpinionAnswer: (courseId: String, text: OpinionText) -> SaveOpinionOutcome =
         { _, _ -> SaveOpinionOutcome.Saved },
     private val deleteOpinionAnswer: (courseId: String) -> DeleteOpinionOutcome = { DeleteOpinionOutcome.Deleted },
+    private val deleteRatingAnswer: (courseId: String) -> DeleteRatingOutcome = { DeleteRatingOutcome.Deleted },
 ) : CourseOpinionGateway {
 
     // Lo que le han pedido, en orden (para comprobarlo en los tests).
@@ -27,12 +28,14 @@ class FakeCourseOpinionGateway(
     val rateRequests: List<RatedRequest> get() = rateLog.toList()
     val saveOpinionRequests: List<SavedOpinionRequest> get() = saveOpinionLog.toList()
     val deleteOpinionRequests: List<String> get() = deleteOpinionLog.toList()
+    val deleteRatingRequests: List<String> get() = deleteRatingLog.toList()
     private val opinionsLog = mutableListOf<OpinionsRequest>()
     private val myRatingLog = mutableListOf<String>()
     private val myOpinionLog = mutableListOf<String>()
     private val rateLog = mutableListOf<RatedRequest>()
     private val saveOpinionLog = mutableListOf<SavedOpinionRequest>()
     private val deleteOpinionLog = mutableListOf<String>()
+    private val deleteRatingLog = mutableListOf<String>()
 
     override suspend fun opinions(courseId: String, sort: OpinionSort, page: Int): OpinionsOutcome {
         opinionsLog += OpinionsRequest(courseId, sort, page)
@@ -62,6 +65,11 @@ class FakeCourseOpinionGateway(
     override suspend fun deleteOpinion(session: Session, courseId: String): DeleteOpinionOutcome {
         deleteOpinionLog += courseId
         return deleteOpinionAnswer(courseId)
+    }
+
+    override suspend fun deleteRating(session: Session, courseId: String): DeleteRatingOutcome {
+        deleteRatingLog += courseId
+        return deleteRatingAnswer(courseId)
     }
 }
 

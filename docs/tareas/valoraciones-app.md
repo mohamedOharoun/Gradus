@@ -440,7 +440,7 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
     `RatingEndpointsTest` (204, 204 sin nota, 204 sin inscripción, 404, id no UUID, 401).
   - Comprobación en vivo solo sin datos: curl sin sesión (401) y con un curso inexistente (404), tras reiniciar el
     servidor (permiso de los estudiantes).
-- [ ] **15. sharedLogic: quitar la valoración** (`sharedLogic`). Sonnet · esfuerzo medio.
+- [x] **15. sharedLogic: quitar la valoración** (`sharedLogic`). Sonnet · esfuerzo medio.
   - Gateway: `deleteRating(session, courseId): DeleteRatingOutcome` (`Deleted`, `NotFound`, `SessionExpired`,
     `Unreachable`, `ServerFailure`), mismo mapeo que `deleteOpinion` (200/204 → `Deleted`, 400/403 →
     `ServerFailure`). Falsa con lambda y registro.
@@ -865,6 +865,19 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   Falta, tras reiniciarlo: sin sesión → 401, y con sesión y un curso inexistente → 404. El 404 necesita un token, así
   que lo hacen los estudiantes con una sesión suya.
 
+## Progreso · Paso 15 — revisado (2026-12-13)
+
+- Nuevos: `RemoveCourseReview.kt`, `ReviewRemoval.kt` y seis ficheros de test. Tocados: `CourseOpinionGateway.kt`
+  (`deleteRating` y `DeleteRatingOutcome`), `HttpCourseOpinionGateway.kt`, `FakeCourseOpinionGateway.kt`,
+  `ReviewFailureMapping.kt` y `ReviewDraft.kt`. `deleteOpinion` y `SubmitCourseReview` no se han tocado.
+- `deleteRating` copia `deleteOpinion` sobre `ratings/me` (cualquier 2xx → `Deleted`; 400, 403 y 5xx → `ServerFailure`).
+- El orden de las llamadas se prueba con un `Recorder` compartido entre las lambdas de la falsa, como en
+  `SubmitCourseReviewTest`; la falsa solo suma su propio registro `deleteRatingRequests`.
+- `NOT_ENROLLED` no sale de ninguna combinación de desenlaces: lo fija un test que las recorre todas.
+- El `copy` privado de `ReviewDraft` ahora también recibe `initialOpinion`; no cambia el comportamiento anterior.
+- **Tests:** `./gradlew -q :sharedLogic:testAndroidHostTest` en verde, 1813 tests y 0 fallos (47 nuevos), sin avisos.
+  `:app:compileDebugUnitTestKotlin` compila: los dobles de `app/src/test` delegan con `by fake`. `app/` sin tocar.
+
 ## Pendiente
 
 - D1 en el backend: hecho (pasos 12 y 13, revisados el 2026-12-12).
@@ -884,22 +897,30 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
 
 ## Relevo
 
-- **Siguiente: paso 15** (`sharedLogic`: gateway `deleteRating` y caso de uso `RemoveCourseReview`), luego el 16.
-  Pasos 1 a 14 revisados y aprobados. El 14 añade `DELETE /api/courses/{id}/ratings/me`: 204 sin cuerpo e idempotente,
-  404 si el curso no existe o el id no es un UUID, 401 sin sesión; no exige inscripción, no mira al autor y solo borra
-  la nota (la opinión se queda).
-- **Riesgos del paso 15:**
-  - Mapeo del adaptador: copiar `deleteOpinion` sin cambiar nada (200/204 → `Deleted`, 404 → `NotFound`, 401 →
-    `SessionExpired`, 400/403 → `ServerFailure`, sin red → `Unreachable`). El backend nunca da 403 en esta ruta, pero se
-    mapea igual. Sin cuerpo en la petición y con `Bearer`.
-  - Orden: **primero `deleteOpinion` (solo si `hasOpinion`), después `deleteRating`.** Si falla `deleteOpinion`, no se
-    llama a `deleteRating` (`Failed`). `PartiallyRemoved` solo existe si hubo dos llamadas: con `hasOpinion = false`
-    un fallo de `deleteRating` es `Failed`, nunca parcial. Que la falsa registre el orden y que haya un test que lo fije.
-  - `NotFound` de cualquiera de las dos llamadas → `COURSE_NOT_FOUND`; `NOT_ENROLLED` no puede salir aquí.
-  - `withDeletedOpinion()`: comprobar con un test que el plan siguiente ya no vuelve a guardar la opinión borrada y que
-    la nota del borrador no cambia.
-  - No refactorizar `deleteOpinion` ni `SubmitCourseReview` para compartir código salvo que se proponga antes.
-  - TDD en `commonTest` con `kotlin.test`, nombres **sin comas**; en `commonMain`, nada de `java.*`/`android.*`.
+- **Siguiente: paso 16** (`app`: «Eliminar valoración» en la hoja «Valora el curso»). Pasos 1 a 15 revisados y
+  aprobados. El 15 deja en `sharedLogic`: `CourseOpinionGateway.deleteRating` (`DeleteRatingOutcome`), el caso de uso
+  `RemoveCourseReview(gateway)(session, courseId, hasOpinion): ReviewRemoval` (`Removed` · `PartiallyRemoved(failure)`
+  · `Failed(failure)`, con `failure: ReviewFailure`) y `ReviewDraft.withDeletedOpinion()`. La falsa tiene
+  `deleteRatingAnswer` y `deleteRatingRequests`; los dobles de `app/src/test` ya delegan `deleteRating` con `by fake`.
+- **Riesgos del paso 16:**
+  - **Diseño:** no hay diseño del botón. Partir de la captura `hoja-para-valorar.png` y **proponer sitio y estilo
+    antes de pintar** (botón de texto en `error`, a la izquierda; Cancelar/Publicar a la derecha; 48 dp). Solo si
+    `draft.initialRating != null`.
+  - **Confirmación en el ViewModel:** el diálogo vive en el estado (`Open.confirmingRemoval`), no en un `remember`,
+    para que sobreviva al giro. `onRemoveDismiss` lo cierra sin llamar a nada; solo `onRemoveConfirm` llama al caso de uso.
+  - **`sending` bloquea:** mientras se elimina no se puede cerrar la hoja, editar, publicar ni volver a pedir eliminar
+    (ni dos `onRemoveConfirm` seguidos). Igual que al publicar.
+  - **`hasOpinion`:** sale del borrador (`draft.initialOpinion != null`), no del texto escrito.
+  - **Parcial:** `PartiallyRemoved` → hoja abierta, borrador con `withDeletedOpinion()` (la nota y las estrellas no
+    cambian), banner «Tu opinión se ha borrado, pero tu nota no.» + motivo, y `onRemoved` una vez (la lista ya cambió).
+    El botón sigue visible porque la nota sigue ahí; reintentar llama ya con `hasOpinion = false`.
+  - **Un refresco por acción:** `Removed` → `Closed` + `onRemoved` una vez; `PartiallyRemoved` → `onRemoved` una vez;
+    `Failed` → sin refresco, hoja abierta con el banner. Un test por cada uno que cuente las llamadas.
+  - **401:** `SESSION_EXPIRED` (en `Failed` o en `PartiallyRemoved`) → `clearIfCurrent` + `Closed`, como al publicar.
+    Decidir y fijar con test si el parcial con 401 refresca (la opinión sí se borró).
+  - `RemoveCourseReview` se crea en la factoría. Textos es/en en `strings.xml` (nada fijo en Kotlin), previews
+    claro/oscuro (botón visible, diálogo, eliminando, parcial) y tests JVM de cada regla (en `app` se aceptan comas).
+  - Emulador solo con permiso de los estudiantes para la cuenta de prueba.
 - **Queda en «Pendiente», para los estudiantes:**
   - TalkBack real en la hoja «Valora el curso» y ver en español el «4,5» de la cabecera.
   - Leer en el emulador, con la app en español, el aviso de `NOT_ENROLLED` (solo se vio en inglés).

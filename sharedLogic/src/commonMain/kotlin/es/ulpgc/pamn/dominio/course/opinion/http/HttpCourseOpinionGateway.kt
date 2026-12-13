@@ -7,6 +7,7 @@ import es.ulpgc.pamn.dominio.account.http.callServer
 import es.ulpgc.pamn.dominio.account.http.toServerFieldErrors
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.DeleteOpinionOutcome
+import es.ulpgc.pamn.dominio.course.opinion.DeleteRatingOutcome
 import es.ulpgc.pamn.dominio.course.opinion.MyOpinionOutcome
 import es.ulpgc.pamn.dominio.course.opinion.MyRatingOutcome
 import es.ulpgc.pamn.dominio.course.opinion.OpinionPage
@@ -119,6 +120,18 @@ internal class HttpCourseOpinionGateway(
                 response.status == HttpStatusCode.NotFound -> DeleteOpinionOutcome.NotFound
                 response.status == HttpStatusCode.Unauthorized -> DeleteOpinionOutcome.SessionExpired
                 else -> DeleteOpinionOutcome.ServerFailure
+            }
+        }
+
+    // Igual que deleteOpinion, sobre ratings/me: sin cuerpo y sin Content-Type; 400 y 403 son ServerFailure.
+    override suspend fun deleteRating(session: Session, courseId: String): DeleteRatingOutcome =
+        callServer(unreachable = DeleteRatingOutcome.Unreachable, failure = DeleteRatingOutcome.ServerFailure) {
+            val response = client.delete(baseUrl) { ownResource(session, courseId, "ratings", "me") }
+            when {
+                response.status.isSuccess() -> DeleteRatingOutcome.Deleted
+                response.status == HttpStatusCode.NotFound -> DeleteRatingOutcome.NotFound
+                response.status == HttpStatusCode.Unauthorized -> DeleteRatingOutcome.SessionExpired
+                else -> DeleteRatingOutcome.ServerFailure
             }
         }
 

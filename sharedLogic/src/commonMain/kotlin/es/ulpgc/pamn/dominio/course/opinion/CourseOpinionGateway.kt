@@ -32,6 +32,9 @@ interface CourseOpinionGateway {
 
     // Borra la opinión de texto (las estrellas se quedan). Sin opinión previa también es éxito.
     suspend fun deleteOpinion(session: Session, courseId: String): DeleteOpinionOutcome
+
+    // Borra la nota (la opinión de texto se queda). Sin nota previa también es éxito.
+    suspend fun deleteRating(session: Session, courseId: String): DeleteRatingOutcome
 }
 
 sealed interface OpinionsOutcome {
@@ -132,4 +135,19 @@ sealed interface DeleteOpinionOutcome {
 
     // Cualquier otra respuesta, incluidos un 400 o un 403: el backend no los devuelve en este DELETE.
     data object ServerFailure : DeleteOpinionOutcome
+}
+
+sealed interface DeleteRatingOutcome {
+    // Cualquier 2xx (el servidor responde 204 sin cuerpo, hubiera nota o no).
+    data object Deleted : DeleteRatingOutcome
+
+    // 404: solo para un curso que no existe.
+    data object NotFound : DeleteRatingOutcome
+
+    data object SessionExpired : DeleteRatingOutcome
+
+    data object Unreachable : DeleteRatingOutcome
+
+    // Cualquier otra respuesta, incluidos un 400 o un 403: el backend no los devuelve en este DELETE.
+    data object ServerFailure : DeleteRatingOutcome
 }

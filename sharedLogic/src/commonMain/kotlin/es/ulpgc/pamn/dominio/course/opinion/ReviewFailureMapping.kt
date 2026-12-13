@@ -38,6 +38,14 @@ internal fun DeleteOpinionOutcome.failure(): ReviewFailure? = when (this) {
     DeleteOpinionOutcome.ServerFailure -> ReviewFailure.SERVER_FAILURE
 }
 
+internal fun DeleteRatingOutcome.failure(): ReviewFailure? = when (this) {
+    DeleteRatingOutcome.Deleted -> null
+    DeleteRatingOutcome.NotFound -> ReviewFailure.COURSE_NOT_FOUND
+    DeleteRatingOutcome.SessionExpired -> ReviewFailure.SESSION_EXPIRED
+    DeleteRatingOutcome.Unreachable -> ReviewFailure.UNREACHABLE
+    DeleteRatingOutcome.ServerFailure -> ReviewFailure.SERVER_FAILURE
+}
+
 // El primer error que la tabla reconoce; si ninguno, es un fallo de la app o del servidor.
 private fun List<ServerFieldError>.rejectedBy(table: Map<Pair<String, ApiErrorCode>, ReviewFailure>): ReviewFailure =
     firstNotNullOfOrNull { table[it.field to it.apiCode] } ?: ReviewFailure.SERVER_FAILURE
