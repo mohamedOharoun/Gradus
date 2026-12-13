@@ -402,7 +402,7 @@ class ScreenSearchTest {
 
     // --- Hoja de filtros (su contenido se prueba en FilterSheetTest) ---
 
-    private val openSheet = FilterSheetState.open(CourseQuery.EMPTY, demoSearchResults)
+    private val openSheet = FilterSheetState.open(CourseQuery.EMPTY)
 
     @Test
     fun without_filters_state_there_is_no_sheet() {
@@ -421,9 +421,11 @@ class ScreenSearchTest {
     @Test
     fun the_sheet_reports_through_the_screen_actions() {
         val toggled = mutableListOf<String>()
-        show(demoSearchState(), filters = openSheet, actions = SearchActions(onToggleTag = { toggled += it }))
+        // La hoja ya no ofrece chips de los resultados (10c): la etiqueta se toca en su chip de elegida.
+        val withTag = FilterSheetState.open(CourseQuery(tags = listOf("grafos")))
+        show(demoSearchState(), filters = withTag, actions = SearchActions(onToggleTag = { toggled += it }))
 
-        composeRule.onNodeWithText("grafos").performClick()
+        composeRule.onNodeWithContentDescription("Quitar filtro grafos").performClick()
 
         assertEquals(listOf("grafos"), toggled)
     }

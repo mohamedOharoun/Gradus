@@ -18,7 +18,6 @@ data class SearchActions(
     val onOpenFilters: () -> Unit = {},
     val onToggleTag: (String) -> Unit = {},
     val onResetFilters: () -> Unit = {},
-    val onShowAllTags: () -> Unit = {},
     // Creador y fecha de la hoja (tarea 11). Reciben el texto tal como se escribe y la opción
     // elegida; cambian el borrador, como `onToggleTag`.
     val onAuthorChange: (String) -> Unit = {},
@@ -36,6 +35,6 @@ data class SearchActions(
     val onChooseSuggestion: (String) -> Unit = {},
     val onChoosePreferred: (String) -> Unit = {},
     val onRetryTagSearch: () -> Unit = {},
-    // Abre «Etiquetas preferidas» en Ajustes sin cerrar la hoja (D5); se conecta en el paso 10c.
+    // Abre «Etiquetas preferidas» en Ajustes sin cerrar la hoja (D5).
     val onOpenPreferredTags: () -> Unit = {},
 )

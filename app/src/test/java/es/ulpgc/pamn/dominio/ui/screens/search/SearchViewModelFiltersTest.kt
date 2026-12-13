@@ -7,7 +7,6 @@ import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 import es.ulpgc.pamn.dominio.ui.screens.search.SearchTestCatalog.applyTags
 import es.ulpgc.pamn.dominio.ui.screens.search.SearchTestCatalog.catalog
-import es.ulpgc.pamn.dominio.ui.screens.search.SearchTestCatalog.catalogOf
 import es.ulpgc.pamn.dominio.ui.screens.search.SearchTestCatalog.course
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,14 +54,6 @@ class SearchViewModelFiltersTest {
     }
 
     @Test
-    fun `opening suggests the tags of the loaded results, most repeated first`() = runTest {
-        val viewModel = SearchViewModel(FakeCourseGateway(searchAnswer = catalog()))
-        runCurrent()
-        viewModel.onOpenFilters()
-        assertEquals(listOf("grafos", "algoritmos", "redes", "árboles"), viewModel.filters?.visibleTags)
-    }
-
-    @Test
     fun `opening starts the draft from the applied query`() = runTest {
         val viewModel = SearchViewModel(FakeCourseGateway(searchAnswer = catalog()))
         runCurrent()
@@ -74,13 +65,11 @@ class SearchViewModelFiltersTest {
     }
 
     @Test
-    fun `opening with tags applied shows them first and selected`() = runTest {
+    fun `opening with tags applied has them selected`() = runTest {
         val viewModel = SearchViewModel(FakeCourseGateway(searchAnswer = catalog()))
         runCurrent()
         applyTags(viewModel, "redes")
         viewModel.onOpenFilters()
-        // Con «redes» aplicada solo quedan grafos-2 y redes-1: «grafos» es la única otra etiqueta.
-        assertEquals(listOf("redes", "grafos"), viewModel.filters?.visibleTags)
         assertTrue(viewModel.filters!!.isSelected("redes"))
     }
 
@@ -146,28 +135,12 @@ class SearchViewModelFiltersTest {
     }
 
     @Test
-    fun `show all shows every suggestion without searching`() = runTest {
-        val manyTags = (1..9).map { "etiqueta$it" }.toTypedArray()
-        val gateway = FakeCourseGateway(searchAnswer = catalogOf(course("muchas", *manyTags)))
-        val viewModel = SearchViewModel(gateway)
-        runCurrent()
-        viewModel.onOpenFilters()
-        assertTrue(viewModel.filters!!.canShowAll)
-        viewModel.onShowAllTags()
-        advanceUntilIdle()
-        assertEquals(9, viewModel.filters?.visibleTags?.size)
-        assertFalse(viewModel.filters!!.canShowAll)
-        assertEquals(listOf(CourseQuery.EMPTY to 0), gateway.searches)
-    }
-
-    @Test
-    fun `toggle, reset and show all do nothing with the sheet closed`() = runTest {
+    fun `toggle and reset do nothing with the sheet closed`() = runTest {
         val gateway = FakeCourseGateway(searchAnswer = catalog())
         val viewModel = SearchViewModel(gateway)
         runCurrent()
         viewModel.onToggleTag("grafos")
         viewModel.onResetFilters()
-        viewModel.onShowAllTags()
         advanceUntilIdle()
         assertNull(viewModel.filters)
         assertEquals(listOf(CourseQuery.EMPTY to 0), gateway.searches)

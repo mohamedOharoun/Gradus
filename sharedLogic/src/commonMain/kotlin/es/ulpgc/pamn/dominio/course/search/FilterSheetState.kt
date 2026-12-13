@@ -1,31 +1,22 @@
 package es.ulpgc.pamn.dominio.course.search
 
-import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.SearchOutcome
 import es.ulpgc.pamn.dominio.course.tag.TagOption
 import es.ulpgc.pamn.dominio.course.tag.TagSuggestionsOutcome
 
-// La hoja de filtros: el borrador que se edita, las etiquetas que se ofrecen y si se ha pulsado
-// «Ver todas». Todo lo que no es dibujar la hoja vive aquí, para que iOS solo rehaga las vistas.
+// La hoja de filtros: el borrador que se edita, el recuento del borrador y el campo «#» con sus
+// sugerencias. Todo lo que no es dibujar la hoja vive aquí, para que iOS solo rehaga las vistas.
 //
 // Es un valor inmutable: cada función devuelve un estado nuevo. Se crea con `open`, un *factory
 // method*, cuando se abre la hoja.
 data class FilterSheetState(
     // Empieza igual que la consulta aplicada; ✕ o «atrás» lo descartan sin aplicarlo.
     val draft: CourseQuery,
-    // Se calculan al abrir y no siguen al borrador: así los chips no se mueven bajo el dedo.
-    val suggestions: TagSuggestions,
-    val showingAll: Boolean = false,
     // El recuento del borrador; `null` = todavía no se ha pedido.
     val preview: CourseSearchState? = null,
     // El campo «#» y sus sugerencias del servidor (D4). Valor aparte: aquí solo se delega.
     val tagSearch: TagSearch = TagSearch(),
 ) {
-    // Las etiquetas que se dibujan: las 7 primeras o, tras «Ver todas», todas.
-    val visibleTags: List<String> get() = if (showingAll) suggestions.all else suggestions.shown
-
-    val canShowAll: Boolean get() = !showingAll && suggestions.hasHidden
-
     // «Restablecer» solo tiene sentido si hay algún filtro que quitar: etiquetas, creador o fecha
     // (decisiones D de la tarea 11 y D6 de mejora-busqueda-filtros). El texto y el orden no cuentan.
     val canReset: Boolean get() = draft.activeFilters.isNotEmpty()
@@ -39,11 +30,8 @@ data class FilterSheetState(
 
     fun withPublished(published: PublishedWithin): FilterSheetState = copy(draft = draft.withPublished(published))
 
-    // Vacía etiquetas, creador y fecha del borrador y el campo «#», y conserva el texto y el orden (D6);
-    // «Ver todas» sigue como estaba.
+    // Vacía etiquetas, creador y fecha del borrador y el campo «#», y conserva el texto y el orden (D6).
     fun reset(): FilterSheetState = copy(draft = draft.withoutFilters(), tagSearch = tagSearch.cleared())
-
-    fun showAll(): FilterSheetState = if (showingAll) this else copy(showingAll = true)
 
     // La consulta que hay que lanzar al pulsar «Mostrar N cursos», o `null` si no hay nada nuevo
     // que buscar. El texto es el de la caja, que puede haber cambiado desde que se abrió la hoja.
@@ -149,8 +137,7 @@ data class FilterSheetState(
         if (isSelected(tag)) this else copy(draft = draft.toggleTag(tag))
 
     companion object {
-        fun open(applied: CourseQuery, results: List<CourseSummary>): FilterSheetState =
-            FilterSheetState(draft = applied, suggestions = TagSuggestions.from(results, applied.tags))
+        fun open(applied: CourseQuery): FilterSheetState = FilterSheetState(draft = applied)
     }
 }
 

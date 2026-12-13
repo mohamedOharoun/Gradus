@@ -65,11 +65,17 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
             val openCourse = remember(lifecycleOwner, navController) {
                 lifecycleOwner.onlyWhenResumed { id: String -> navController.navigate(Route.CourseDetail(id)) }
             }
+            // «Personalizar mis etiquetas ›»: no cierra la hoja (D5), así que al volver sigue abierta; recordada por lo mismo.
+            val openPreferredTags = remember(lifecycleOwner, navController) {
+                val guarded = lifecycleOwner.onlyWhenResumed<Unit> { navController.navigate(Route.PreferredTags) }
+                val open: () -> Unit = { guarded(Unit) }
+                open
+            }
             ScreenSearch(
                 text = searchViewModel.text,
                 search = searchViewModel.search,
                 filters = searchViewModel.filters,
-                actions = searchViewModel.actions(onCourseClick = openCourse),
+                actions = searchViewModel.actions(onOpenPreferredTags = openPreferredTags, onCourseClick = openCourse),
                 enrolledIds = searchViewModel.enrolledIds,
                 preferredTags = searchViewModel.preferredTags,
                 modifier = modifier,

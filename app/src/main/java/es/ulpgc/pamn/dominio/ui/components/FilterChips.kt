@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -167,52 +164,6 @@ fun AddTagChip(
     }
 }
 
-// Una etiqueta de la hoja de filtros, que se marca o se desmarca (decisión E). Es un `FilterChip`
-// de Material, que TalkBack lee como una casilla («marcada» o «no marcada»).
-//
-// Los colores se ponen a mano desde el tema porque el tema no define `secondary`, que es el que
-// usa Material por defecto: marcada, relleno `primary` y ✓; sin marcar, borde `outline`.
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SelectableTagChip(
-    tag: String,
-    selected: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    FilterChip(
-        selected = selected,
-        onClick = onToggle,
-        label = { Text(tag) },
-        modifier = modifier.minimumInteractiveComponentSize(),
-        leadingIcon = if (selected) {
-            {
-                // Decorativa: el estado «marcada» ya lo dice la casilla.
-                Icon(
-                    painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                )
-            }
-        } else null,
-        shape = CircleShape,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.surface,
-            labelColor = colors.onSurface,
-            selectedContainerColor = colors.primary,
-            selectedLabelColor = colors.onPrimary,
-            selectedLeadingIconColor = colors.onPrimary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = colors.outline,
-            selectedBorderColor = colors.primary,
-        ),
-    )
-}
-
 @LightDarkPreviews
 @Composable
 private fun FilterChipsPreview() {
@@ -234,8 +185,6 @@ private fun FilterChipsPreview() {
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
                 AddTagChip(tag = "algoritmos", addDescription = "Añadir etiqueta algoritmos", onAdd = {})
-                SelectableTagChip(tag = "grafos", selected = true, onToggle = {})
-                SelectableTagChip(tag = "algoritmos", selected = false, onToggle = {})
             }
         }
     }

@@ -15,7 +15,6 @@ import es.ulpgc.pamn.dominio.course.search.SearchRequest
 import es.ulpgc.pamn.dominio.course.search.SearchStatus
 import es.ulpgc.pamn.dominio.course.search.TagSearch
 import es.ulpgc.pamn.dominio.course.search.TagSearchStatus
-import es.ulpgc.pamn.dominio.course.search.TagSuggestions
 import es.ulpgc.pamn.dominio.course.tag.TagOption
 import es.ulpgc.pamn.dominio.data.demoSearchState
 import es.ulpgc.pamn.dominio.ui.components.LightDarkPreviews
@@ -97,7 +96,6 @@ private fun sheetOf(
     tagSearch: TagSearch = TagSearch(),
 ) = FilterSheetState(
     draft = CourseQuery(tags = selected, author = author, published = published),
-    suggestions = TagSuggestions(emptyList(), emptyList()),
     tagSearch = tagSearch,
 )
 

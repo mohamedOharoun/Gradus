@@ -13,7 +13,7 @@ class FilterSheetTagSearchTest {
 
     private val applied = CourseQuery(text = "red", sort = CourseSort.RATING, direction = SortDirection.ASC)
 
-    private fun opened() = FilterSheetState.open(applied, emptyList())
+    private fun opened() = FilterSheetState.open(applied)
 
     private fun found(vararg names: String) =
         TagSuggestionsOutcome.Found(names.mapIndexed { index, name -> TagOption(name, 10 - index) })
@@ -227,6 +227,5 @@ class FilterSheetTagSearchTest {
             .retryTagSearch().cancelTagSearch("gr").withTagText("gra")
         assertEquals(base.preview, after.preview)
         assertEquals(base.draft, after.draft)
-        assertEquals(base.suggestions, after.suggestions)
     }
 }

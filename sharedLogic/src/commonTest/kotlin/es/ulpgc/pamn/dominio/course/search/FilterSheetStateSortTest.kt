@@ -1,7 +1,5 @@
 package es.ulpgc.pamn.dominio.course.search
 
-import es.ulpgc.pamn.dominio.course.Author
-import es.ulpgc.pamn.dominio.course.CourseSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,23 +9,9 @@ import kotlin.test.assertNull
 // Paso 6 de mejora-busqueda-filtros.md: la hoja de filtros no toca el orden, solo lo conserva (D6).
 class FilterSheetStateSortTest {
 
-    private val results = listOf(
-        CourseSummary(
-            id = "c1",
-            version = 1,
-            author = Author(id = "u1", name = "Ana Ruiz"),
-            publishedAt = "2026-10-03T08:35:00Z",
-            title = "Curso c1",
-            description = "",
-            language = "es",
-            tags = listOf("grafos"),
-            moduleCount = 10,
-        ),
-    )
-
     private val applied = CourseQuery(sort = CourseSort.RATING, direction = SortDirection.ASC)
 
-    private fun opened() = FilterSheetState.open(applied, results)
+    private fun opened() = FilterSheetState.open(applied)
 
     @Test
     fun `reset keeps the sort and the direction`() {

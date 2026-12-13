@@ -118,7 +118,7 @@
     <string name="delete_author_body">You have published courses that other people are studying, so your account can\'t be deleted.</string>
 
     <!-- Preferred tags -->
-    <string name="tags_soon">Soon you\'ll see courses with these tags first in Home and Search.</string>
+    <string name="tags_shown_in_search">They’ll show up one tap away in the Search filters.</string>
     <string name="tags_none">You haven\'t chosen any yet.</string>
     <string name="tags_new">New tag</string>
     <string name="tags_yours">Your tags</string>

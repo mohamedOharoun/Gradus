@@ -46,7 +46,6 @@ import es.ulpgc.pamn.dominio.course.search.FilterSheetState
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 import es.ulpgc.pamn.dominio.course.search.TagSearch
 import es.ulpgc.pamn.dominio.course.search.TagSearchStatus
-import es.ulpgc.pamn.dominio.course.search.TagSuggestions
 import es.ulpgc.pamn.dominio.course.tag.TagOption
 import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
@@ -72,7 +71,6 @@ class FilterSheetTest {
         tagSearch: TagSearch = TagSearch(),
     ) = FilterSheetState(
         draft = CourseQuery(tags = selected, author = author, published = published),
-        suggestions = TagSuggestions(emptyList(), emptyList()),
         tagSearch = tagSearch,
     )
 

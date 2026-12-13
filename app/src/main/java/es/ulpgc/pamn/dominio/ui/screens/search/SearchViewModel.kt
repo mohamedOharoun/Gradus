@@ -132,10 +132,9 @@ class SearchViewModel(
 
     // --- Hoja de filtros (decisión 7 del documento de la tarea) ---
 
-    // Las sugerencias salen de los resultados ya cargados. Si ya está abierta (doble toque rápido),
-    // no se vuelve a abrir: se perdería el borrador.
+    // Si ya está abierta (doble toque rápido), no se vuelve a abrir: se perdería el borrador.
     fun onOpenFilters() {
-        if (filters == null) filters = FilterSheetState.open(search.query, search.results)
+        if (filters == null) filters = FilterSheetState.open(search.query)
     }
 
     fun onToggleTag(tag: String) = editDraft { it.toggle(tag) }
@@ -150,8 +149,6 @@ class SearchViewModel(
         editDraft(FilterSheetState::reset)
         tagRunner.stop()
     }
-
-    fun onShowAllTags() = editFilters(FilterSheetState::showAll)
 
     // --- Campo «#» (tarea 10a de mejora-busqueda-filtros.md) ---
 
