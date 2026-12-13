@@ -20,7 +20,7 @@ Mockups de referencia (no se suben a commits):
 - **app:** `SearchSortControls.kt` (`SearchResultsHeader` con el `Layout` propio `CountAndControls`, `SortMenu`, `SortDirectionButton`), `SearchActions.onSortChange`/`onToggleSortDirection`, textos `search_sort_*`, `ic_arrow_downward` (de `ic_arrow_back` girado). La posición de la lista se guarda con `rememberSaveable(search.query, status is Loading)`.
 - **Bloque A (base):** `CourseRating`, `EnrolledCourses`, `CourseRatingUpdates` y `SearchViewModel.factory(gateway, enrolledCourses, ratingUpdates)`.
 - **Deuda:** `SearchViewModel` en 262 líneas (II.3.3): lo nuevo del Bloque C va a `FilterSheetState` en `sharedLogic`. `:app:lintDebug` sigue fallando por el `NewApi` previo de `LanguageSetting.kt:39`.
-- **Siguiente:** Bloque C, Paso 8 (`GET /api/courses/tags?q=…`). Antes, confirmar D4 (recuento global o filtrado).
+- **Siguiente:** Bloque C, Paso 8b (SQL, ruta HTTP y `api-cursos.md` de `GET /api/courses/tags?q=…`). 8a aprobado: `TagQuery`, `TagCount.RANKING`, `CourseTagRepository`, `SuggestCourseTags`.
 
 ## Acuerdos de flujo (Bloques A, B y C)
 
@@ -74,7 +74,10 @@ Mockups de referencia (no se suben a commits):
   - *Confirmado (2026-12-13):* `CourseRepository.search` devuelve `Page<RatedCourse>` en una sola consulta (`LEFT JOIN` del agregado de `course_ratings`); desaparece `SearchCourses.attachRatings` y `SearchCourses` deja de depender de `RatingRepository`.
 - **D3. Manda el selector:** no se aplica reordenación silenciosa por etiquetas preferidas; las preferencias del usuario viven en «Tus etiquetas» dentro de la hoja de filtros.
 - **D4. Sugerencias de etiquetas desde el backend:** `GET /api/courses/tags?q=…` devuelve etiquetas existentes con su número de cursos. Desde el campo `#` no se pueden añadir etiquetas inexistentes (el usuario selecciona de la lista). En «Tus etiquetas» siguen apareciendo las guardadas por el usuario en Ajustes (salvo las ya seleccionadas).
-  - *Detalle por confirmar en Paso 8:* recuento global sobre las últimas versiones del catálogo (propuesta) frente a recuento filtrado por el resto del borrador.
+  - *Confirmado (2026-12-13):* recuento **global** sobre las últimas versiones (`COUNT(DISTINCT c.id)`: una etiqueta repetida en un curso cuenta una vez), sin tener en cuenta el resto del borrador. Límite **fijo de 10** (constante de dominio, sin parámetro `limit`). `q` ausente o en blanco no da error: devuelve las 10 más frecuentes; la app solo consulta con al menos 1 carácter tras recortar y quita la `#` inicial (el servidor toma `q` literal).
+  - *Confirmado (2026-12-13):* se devuelve la **forma normalizada** (`search_tags`, `TextNormalizer`: minúsculas, conserva tildes), agrupando por ella; coincide con `PreferredTags` y `FilterSheetState.isSelected`. Orden: más cursos primero y, a igualdad, alfabético (`COLLATE "C"` en SQL = `String.compareTo` en memoria); sin prioridad por prefijo.
+  - *Confirmado (2026-12-13):* en `sharedLogic`, puerto segregado `CourseTagGateway` (`CourseTagGateways.http`, `FakeCourseTagGateway`); `CourseGateway` y sus 7 implementaciones no cambian. `TagSuggestions.kt`/`ShowAllChip` solo se borran tras el Paso 10 y con permiso explícito.
+  - *Confirmado (2026-12-13):* desplegable `#`: cargando (fila con progreso), sin coincidencias (fila no pulsable «Ninguna etiqueta coincide con «x»»), error (texto + «Reintentar» de 48 dp); las ya seleccionadas no se sugieren; elegir una vacía el campo; respuestas tardías descartadas; debounce ~300 ms en el ViewModel.
 - **D5. Volver desde «Personalizar mis etiquetas ›»:** navegar a `Route.PreferredTags` **sin cerrar** `SearchViewModel.filters`; al pulsar «atrás», la hoja sigue abierta con el borrador intacto y refleja al instante las nuevas etiquetas preferidas desde `SettingsStore`.
 - **D6. Restablecer filtros:** «Restablecer» sigue limpiando etiquetas, creador y fecha, conservando el texto de búsqueda **y el orden elegido** (la ordenación vive fuera de la hoja).
 - **D7. Deuda técnica incluida:**
@@ -133,6 +136,9 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - [ ] **8. `backend`: endpoint `GET /api/courses/tags?q=…`**
   - Exponer etiquetas presentes en las últimas versiones de los cursos con su recuento de cursos, filtrables por subcadena `q` (normalizada con `TextNormalizer` y escapada con `LikePattern`), ordenadas por recuento descendente y alfabético, con límite de resultados.
   - Actualizar `backend/docs/api-cursos.md`.
+  - **División (2026-12-13):**
+    - [x] **8a. Dominio y aplicación** (revisión aprobada 2026-12-13; implementa `Sonnet 5.5` medio; revisa `Gemini Neon` medio): `TagQuery` (Specification con `LIMIT = 10`), `TagCount` (con `RANKING`), puerto segregado `CourseTagRepository`, caso de uso `SuggestCourseTags` e `InMemoryCourseRepository implements CourseTagRepository`.
+    - [ ] **8b. SQL, HTTP y documentación** (implementa `Sonnet 5.5` alto; revisa `Gemini Neon` alto): `JdbcCourseTagRepository` (`unnest(v.tags, v.search_tags)` sobre la última versión), ruta en `CourseCatalogController` y `App.java` antes de `/{id}`, `api-cursos.md`, prueba en vivo contra PostgreSQL.
   - **Aceptación:** `mvn test` en verde cubriendo búsqueda vacía, subcadena, mayúsculas/espacios, caracteres `%`/`_`, recuento solo sobre última versión, orden y límite.
 - [ ] **9. `sharedLogic`: puerto de etiquetas y nuevo estado de `FilterSheetState`**
   - Añadir consulta de sugerencias de etiquetas (`suggestTags(query: String)`) al puerto correspondiente (`CourseGateway` o `CourseTagGateway`), adaptador HTTP (`MockEngine`) y fake.
@@ -167,7 +173,10 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Paso 7 implementado, pendiente de revisión (SearchSortControls con SearchResultsHeader, SortMenu y SortDirectionButton, SearchActions.onSortChange/onToggleSortDirection, SearchViewModel.onSortChange/onToggleSortDirection/searchNow, textos `search_sort_*` es/en, ic_arrow_downward; rojo con 15 fallos, 17 tests JVM nuevos y 4 de emulador compilados, `*.search.*` en verde, lint sin avisos nuevos salvo el `NewApi` previo).
 - **2026-12-13:** Paso 7, corrección tras la revisión, pendiente de revisión: la lista vuelve arriba al cambiar el orden o repetir la búsqueda (`rememberSaveable(search.query, status is Loading)` en `ResultsList`), con `a_new_order_shows_its_first_result_at_the_top` y `repeating_the_same_search_starts_at_the_top` (rojo con 2 fallos, `ScreenSearchTest` 55/55 en el emulador, `*.search.*` en verde); acción «Invertir el orden» comprobada en `SemanticsActions.OnClick`, y la fila del orden pasa a un `Layout` propio (`FlowRow` pierde los hijos con `weight`).
 - **2026-12-13:** Paso 7 aprobado en la segunda revisión (`ScreenSearchTest` 55/55 en el emulador, prueba manual contra el backend local superada: el curso valorado sube arriba, la lista vuelve arriba al cambiar el orden y conserva la posición al volver de un curso). **Bloque B terminado.**
+- **2026-12-13:** Decisiones del Bloque C aprobadas (detalle en D4): recuento global, límite fijo 10, forma normalizada, `CourseTagGateway` segregado, estados del desplegable. Paso 8 dividido en 8a y 8b.
+- **2026-12-13:** Paso 8a implementado, pendiente de revisión (TagQuery con `LIMIT = 10` y `of`/`matches` literales, TagCount con `RANKING` por punto de código, puerto segregado CourseTagRepository con el contrato en el javadoc, SuggestCourseTags, `InMemoryCourseRepository.countTags` con streams; rojo con 35 de 37 fallos, 37 tests nuevos, `mvn test` 1522 en verde). Ajuste: un curso admite como mucho 10 etiquetas y sin espacios en los extremos, así que el test del límite usa dos cursos.
+- **2026-12-13:** Paso 8a aprobado en la revisión cruzada (37 tests nuevos, `mvn test` 1522 en verde, sin avisos de compilación).
 
 ## Siguiente paso
 
-**Bloque C — Paso 8** (`backend`: `GET /api/courses/tags?q=…`), tras confirmar D4. El recuento global de etiquetas (D4) se confirma antes del Bloque C.
+**Bloque C — Paso 8b** (`backend`: SQL, HTTP y documentación de las sugerencias de etiquetas).
