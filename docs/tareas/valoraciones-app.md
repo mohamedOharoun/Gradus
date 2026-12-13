@@ -935,28 +935,22 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   la API (204), login y token dan 401, y la media del curso `b436d4a9-…` sigue en `null` con 0 votos. Sin comprobar
   en el emulador: el parcial, el fallo de red y el 401 al eliminar (solo con tests).
 
-## Pendiente
-
-- **Paso 16:** en el emulador, volver a entrar con vuestra cuenta `moha`: tuve que cerrar su sesión para probar y se
-  queda en la pantalla de bienvenida. La app aparece ahora en inglés (probablemente porque los tests de
-  interfaz reinstalan la app y se pierde el ajuste de idioma; no lo he comprobado): cambiarlo en Ajustes. Las previews de `CourseReviewSheetRemovalPreviews.kt` se ven en
-  Studio generando antes una de `CourseReviewSheetPreviews.kt` (caché del visor).
-- D1 en el backend: hecho (pasos 12 y 13, revisados el 2026-12-12).
-- TalkBack real sin comprobar en la hoja «Valora el curso»: oír el campo (vacío debería decir «Tu opinión»; con
-  texto, el texto), las estrellas y el contador. La semántica está comprobada con tests y con `uiautomator`.
-  También ver en español el «4,5» de la cabecera. El placeholder visible «Tu opinión» se queda: es el nombre accesible
-  del campo vacío (decisión de los estudiantes, 2026-12-12).
-- `DELETE ratings/me`: hecho (pasos 14 a 16, revisados el 2026-12-12 y el 2026-12-13; opción A: borra nota y opinión).
-- **Datos de prueba que quedan en la base de desarrollo:** el usuario `qa-autor` (`qa-autor@qa.test`) y el curso
-  «QA Opiniones» (`afcd4278-…`), que no se pueden borrar por la API porque un autor no se puede borrar (decisión de
-  los estudiantes: se quedan, sin SQL). Borrados: `qa-0`, `qa-401`, `qa-1`, `qa-2`, `qa-3` y `qa-lector`; la media de
-  «Introducción a los grafos» de `moha` vuelve a estar sin valoraciones.
-- **Otra valoración en la base, que no es de las pruebas de este trabajo:** la de la cuenta «Otra Cuenta» (3 estrellas,
-  `half_stars` = 6) en el curso `2c57fa5b-…`, del 2026-11-24 (anterior a este trabajo). Es la única fila de
-  `course_ratings` además de las de arriba ya borradas. Se queda; si los estudiantes la quieren fuera, que decidan
-  ellos cómo (hoy solo borrando la cuenta).
 - **Progreso · Paso 17 — revisado (2026-12-13).** `PartialKind { RATING_SAVED, OPINION_DELETED }` en `PartialKind.kt`; `Open.partial: PartialKind?` y `reviewBannerText(failure, partial)` exhaustivo. 142 tests, sin cambio de cantidad; Gradle (tests, `compileDebugKotlin`, `compileDebugAndroidTestKotlin`) en verde.
   Renombrados: `removal_banner_wins_over_the_publication_notice` → `the last partial replaces the previous one` (pasa al ViewModel) y `banner_without_the_removal_flag_is_the_same_as_before` → `the_same_failure_gives_a_different_notice_for_each_partial_kind` (snake_case, como el resto de ese fichero).
+
+## Pendiente
+
+- D1 en el backend: hecho (pasos 12 y 13, revisados el 2026-12-12).
+- `DELETE ratings/me`: hecho (pasos 14 a 16, revisados el 2026-12-12 y el 2026-12-13; opción A: borra nota y opinión).
+- Comprobaciones manuales: hechas por los estudiantes (2026-12-13). TalkBack real en la hoja «Valora el curso», el
+  «4,5» y el aviso de `NOT_ENROLLED` en español, eliminar a medias, el fallo de red y el 401 al eliminar, y el curl en
+  vivo de los pasos 12 y 14. El placeholder visible «Tu opinión» se queda: es el nombre accesible del campo vacío
+  (decisión de los estudiantes, 2026-12-12).
+- **Datos de prueba que quedan en la base de desarrollo:** el usuario `qa-autor` (`qa-autor@qa.test`) y el curso
+  «QA Opiniones» (`afcd4278-…`), que no se pueden borrar por la API porque un autor no se puede borrar (decisión de
+  los estudiantes: se quedan, sin SQL).
+- **Otra valoración en la base, que no es de las pruebas de este trabajo:** la de la cuenta «Otra Cuenta» (3 estrellas)
+  en el curso `2c57fa5b-…`, del 2026-11-24. Se queda; si la queréis fuera, hoy solo se puede borrando la cuenta.
 
 ## Relevo
 
@@ -966,16 +960,7 @@ Los tests de `sharedLogic` usan `kotlin.test`, sin comas en los nombres, y se ej
   opinión y la nota (`RemoveCourseReview`), avisa si solo se borró la opinión y refresca la pestaña una vez por acción.
   El backend exige inscripción para escribir (D1) y tiene `DELETE ratings/me`. El paso 17 (refactor) deja un solo
   `partial: PartialKind?` en la hoja, sin cambio de comportamiento.
-- **Para los estudiantes (ver «Pendiente»):**
-  - Emulador: volver a entrar con la cuenta `moha` y poner la app otra vez en español (los tests de interfaz la
-    reinstalan).
-  - Previews de `CourseReviewSheetRemovalPreviews.kt` en Studio: si salen con `IllegalAccessError` o con el aspecto
-    antiguo, es la caché del visor; generar antes una de `CourseReviewSheetPreviews.kt` o reconstruir el proyecto. El
-    diálogo no sale en las capturas de la herramienta de previews (se abre en otra ventana); se vio en el emulador.
-  - Sin probar en el emulador, solo con tests: eliminar a medias, el fallo de red y el 401 al eliminar.
-  - TalkBack real en la hoja «Valora el curso»; ver en español el «4,5» de la cabecera y el aviso de `NOT_ENROLLED`.
-  - Curl en vivo de los pasos 12 y 14 tras reiniciar el servidor: `DELETE ratings/me` sin sesión → 401 y, con una
-    sesión vuestra, sobre un curso inexistente → 404.
-  - Datos que quedan en la base: `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta».
+- **Para los estudiantes:** las comprobaciones manuales están hechas (2026-12-13). Solo quedan en la base los datos
+  de `qa-autor`, «QA Opiniones» y la valoración anterior de «Otra Cuenta» (ver «Pendiente»).
 - **Acuerdos de proceso:** los commits los hacen los estudiantes. Los pasos 1 a 13 están en `dev/frontend-course-opinions` y en `develop`;
   los pasos 14 a 17 solo en `develop` (local, sin subir). El cambio de `AGENTS.md` no es de este trabajo: dejarlo fuera del commit.
