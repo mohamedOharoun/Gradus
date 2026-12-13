@@ -5,6 +5,7 @@ import es.ulpgc.pamn.dominio.backend.application.course.RatedCourseVersion;
 import es.ulpgc.pamn.dominio.backend.application.course.SearchCourses;
 import es.ulpgc.pamn.dominio.backend.application.course.SearchCoursesQuery;
 import es.ulpgc.pamn.dominio.backend.application.course.SearchResult;
+import es.ulpgc.pamn.dominio.backend.application.course.SuggestCourseTags;
 import es.ulpgc.pamn.dominio.backend.web.ErrorResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
@@ -13,17 +14,25 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Traduce HTTP ↔ casos de uso de consulta (§4.3). Las tres rutas son públicas: buscar y descargar cursos no
+ * Traduce HTTP ↔ casos de uso de consulta (§4.3). Las cuatro rutas son públicas: buscar y descargar cursos no
  * necesita sesión. Sin reglas de negocio: los parámetros se pasan tal como llegan.
  */
 public final class CourseCatalogController {
 
     private final FindCourse findCourse;
     private final SearchCourses searchCourses;
+    private final SuggestCourseTags suggestCourseTags;
 
-    public CourseCatalogController(FindCourse findCourse, SearchCourses searchCourses) {
+    public CourseCatalogController(FindCourse findCourse, SearchCourses searchCourses,
+                                   SuggestCourseTags suggestCourseTags) {
         this.findCourse = Objects.requireNonNull(findCourse, "findCourse");
         this.searchCourses = Objects.requireNonNull(searchCourses, "searchCourses");
+        this.suggestCourseTags = Objects.requireNonNull(suggestCourseTags, "suggestCourseTags");
+    }
+
+    /** {@code GET /api/courses/tags?q=}: siempre 200; {@code q} ausente o en blanco da las más frecuentes. */
+    public void tags(Context ctx) {
+        ctx.json(CourseTagListResponse.from(suggestCourseTags.suggest(ctx.queryParam("q"))));
     }
 
     /**

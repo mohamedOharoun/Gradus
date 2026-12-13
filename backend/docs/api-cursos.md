@@ -16,6 +16,7 @@ No se usa `10.0.2.2`: con `targetSdk` 37 (Android 17), la red local exige el per
 | `POST /api/courses/{id}/versions` | sí | 201 · 400 · 401 · 403 · 404 · 409 · 413 · 422 |
 | `GET /api/users/me/courses` | sí | 200 cursos propios · 401 |
 | `GET /api/courses?q=&tag=&language=&author=&published=&sort=&dir=&page=&size=` | no | 200 página · 400 |
+| `GET /api/courses/tags?q=` | no | 200 lista |
 | `GET /api/courses/{id}` | no | 200 última versión con contenido · 404 |
 | `GET /api/courses/{id}/versions/{version}` | no | 200 versión con contenido · 404 |
 | `PUT /api/courses/{id}/ratings/me` | sí | 200 · 400 · 401 · 403 · 404 |
@@ -217,6 +218,27 @@ su histograma y una página de opiniones.
 - `q`, `tag`, `language`, `author` y `published` ausentes o en blanco no filtran; los presentes se combinan con Y.
 - `page` desde 0 (por defecto 0); `size` entre 1 y 100 (por defecto 20). Si no son válidos: 400
   `INVALID_PARAMETER` en `page` y/o `size`.
+
+## Etiquetas
+
+`GET /api/courses/tags?q=` sugiere etiquetas existentes para el campo `#` de los filtros.
+
+- Solo cuentan las últimas versiones. El recuento es global: no depende de los demás filtros de la búsqueda.
+- Cada curso cuenta una sola vez por etiqueta, aunque la repita.
+- Se devuelve la forma normalizada (minúsculas y espacios agrupados; las tildes se conservan), que es la que
+  usa `tag` en la búsqueda: «Grafos» y «grafos» son una sola.
+- `q` es una subcadena **literal** de la etiqueta: `%`, `_` y `#` no tienen significado especial (la app quita
+  la `#` inicial; el servidor no). Se normaliza igual que las etiquetas.
+- `q` ausente o en blanco no da error: devuelve las 10 más frecuentes.
+- Orden: más cursos primero y, a igualdad, alfabético por punto de código (`COLLATE "C"`). Máximo 10, sin
+  parámetro para cambiarlo.
+- Nunca da 400.
+
+```json
+{"tags": [{"name": "estructuras de datos", "courseCount": 1}]}
+```
+
+Sin coincidencias: `{"tags": []}`.
 
 ## Códigos de error nuevos (para `ApiErrorCode` de la app)
 
