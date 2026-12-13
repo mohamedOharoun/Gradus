@@ -358,6 +358,16 @@
     <string name="search_searching">Searching courses</string>
     <string name="search_loading_more">Loading more courses</string>
     <string name="search_more_failed">More courses couldn\'t be loaded.</string>
+    <!-- Result order (step 7 of mejora-busqueda-filtros.md) -->
+    <string name="search_sort_date">Date</string>
+    <string name="search_sort_rating">Ratings</string>
+    <string name="search_sort_button">Sort: %1$s</string>
+    <string name="search_sort_menu_description">Sort by %1$s</string>
+    <string name="search_sort_date_desc">Newest first</string>
+    <string name="search_sort_date_asc">Oldest first</string>
+    <string name="search_sort_rating_desc">Highest rated first</string>
+    <string name="search_sort_rating_asc">Lowest rated first</string>
+    <string name="search_sort_reverse">Reverse order</string>
     <string name="search_load_more">Load more</string>
 
     <!-- Search: filters (step 9c). Tags and the creator's name are written by people: passed as data. -->

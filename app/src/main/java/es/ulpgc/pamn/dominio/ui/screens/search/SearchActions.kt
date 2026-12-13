@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.ui.screens.search
 
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
+import es.ulpgc.pamn.dominio.course.search.CourseSort
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 
 // Todo lo que la pantalla Buscar puede avisar, junto en un objeto (patrón «objeto parámetro»),
@@ -25,4 +26,8 @@ data class SearchActions(
     val onApplyFilters: () -> Unit = {},
     val onCloseFilters: () -> Unit = {},
     val onRemoveFilter: (ActiveFilter) -> Unit = {},
+    // Orden de los resultados (Paso 7). Quien lo decide es CourseQuery: elegir otro criterio vuelve a
+    // «↓» y elegir el actual no cambia nada; el botón de dirección solo invierte.
+    val onSortChange: (CourseSort) -> Unit = {},
+    val onToggleSortDirection: () -> Unit = {},
 )
