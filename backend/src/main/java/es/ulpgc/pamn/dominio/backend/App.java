@@ -16,6 +16,7 @@ import es.ulpgc.pamn.dominio.backend.application.course.CourseRepository;
 import es.ulpgc.pamn.dominio.backend.application.course.FindCourse;
 import es.ulpgc.pamn.dominio.backend.application.course.ListMyCourses;
 import es.ulpgc.pamn.dominio.backend.application.course.SearchCourses;
+import es.ulpgc.pamn.dominio.backend.application.course.SuggestCourseTags;
 import es.ulpgc.pamn.dominio.backend.application.course.PublishCourse;
 import es.ulpgc.pamn.dominio.backend.application.course.PublishCourseVersion;
 import es.ulpgc.pamn.dominio.backend.application.course.ValidateCourse;
@@ -46,6 +47,7 @@ import es.ulpgc.pamn.dominio.backend.infrastructure.course.CourseSchema;
 import es.ulpgc.pamn.dominio.backend.infrastructure.course.JacksonCourseReader;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcCourseExistence;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcCourseRepository;
+import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcCourseTagRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcEnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcOpinionRepository;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.JdbcRatingRepository;
@@ -118,7 +120,8 @@ public final class App {
                 new PublishCourseVersion(courseInspector, courseReader, courseRepository, ratingRepository, clock));
         CourseCatalogController courseCatalog = new CourseCatalogController(
                 new FindCourse(courseRepository, ratingRepository),
-                new SearchCourses(courseRepository, clock));
+                new SearchCourses(courseRepository, clock),
+                new SuggestCourseTags(new JdbcCourseTagRepository(dataSource)));
         MyCoursesController myCourses = new MyCoursesController(new ListMyCourses(courseRepository, ratingRepository));
         // Inscripciones: las comparten valorar y opinar (hay que estar inscrito), la sincronización y la baja.
         EnrollmentRepository enrollmentRepository = new JdbcEnrollmentRepository(dataSource);
@@ -183,6 +186,8 @@ public final class App {
             config.routes.get("/api/submissions/{id}/photo", requireSession.around(submissions::photo));
             // Consulta pública: buscar y descargar cursos no necesita sesión.
             config.routes.get("/api/courses", courseCatalog::search);
+            // Antes que /{id}: si no, «tags» se leería como el id de un curso y daría 404.
+            config.routes.get("/api/courses/tags", courseCatalog::tags);
             config.routes.get("/api/courses/{id}", courseCatalog::latest);
             config.routes.get("/api/courses/{id}/versions/{version}", courseCatalog::version);
             config.routes.get("/api/courses/{id}/opinions", opinionController::list);
