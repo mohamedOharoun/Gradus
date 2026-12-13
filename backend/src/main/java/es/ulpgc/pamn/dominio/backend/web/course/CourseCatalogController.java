@@ -33,7 +33,7 @@ public final class CourseCatalogController {
     public void search(Context ctx) {
         SearchCoursesQuery query = new SearchCoursesQuery(ctx.queryParam("q"), ctx.queryParams("tag"),
                 ctx.queryParam("language"), ctx.queryParam("author"), ctx.queryParam("published"),
-                ctx.queryParam("page"), ctx.queryParam("size"));
+                null, null, ctx.queryParam("page"), ctx.queryParam("size")); // sort y dir: se conectan en el 5b
         switch (searchCourses.search(query)) {
             case SearchResult.Found found -> ctx.json(CoursePageResponse.from(found.page()));
             case SearchResult.Rejected rejected -> ctx.status(HttpStatus.BAD_REQUEST)

@@ -45,10 +45,10 @@ class SearchCoursesTest {
     static final UUID READER_1 = UUID.fromString("00000000-0000-0000-0000-000000000011");
     static final UUID READER_2 = UUID.fromString("00000000-0000-0000-0000-000000000012");
 
-    private final InMemoryCourseRepository repository = new InMemoryCourseRepository();
     private final InMemoryRatingRepository ratings = new InMemoryRatingRepository();
+    private final InMemoryCourseRepository repository = new InMemoryCourseRepository(ratings);
     private final AdjustableClock clock = new AdjustableClock(NOW);
-    private final SearchCourses searchCourses = new SearchCourses(repository, ratings, clock);
+    private final SearchCourses searchCourses = new SearchCourses(repository, clock);
 
     void publish(UUID id, CourseDocument course, Instant at) {
         publish(id, AUTHOR, course, at);
@@ -68,19 +68,19 @@ class SearchCoursesTest {
     }
 
     static SearchCoursesQuery query(String text, List<String> tags, String language) {
-        return new SearchCoursesQuery(text, tags, language, null, null, null, null);
+        return new SearchCoursesQuery(text, tags, language, null, null, null, null, null, null);
     }
 
     static SearchCoursesQuery byAuthor(String author, List<String> tags) {
-        return new SearchCoursesQuery(null, tags, null, author, null, null, null);
+        return new SearchCoursesQuery(null, tags, null, author, null, null, null, null, null);
     }
 
     static SearchCoursesQuery publishedWithin(String published) {
-        return new SearchCoursesQuery(null, List.of(), null, null, published, null, null);
+        return new SearchCoursesQuery(null, List.of(), null, null, published, null, null, null, null);
     }
 
     static SearchCoursesQuery page(String page, String size) {
-        return new SearchCoursesQuery(null, List.of(), null, null, null, page, size);
+        return new SearchCoursesQuery(null, List.of(), null, null, null, null, null, page, size);
     }
 
     Page<RatedCourse> found(SearchCoursesQuery query) {
@@ -96,10 +96,9 @@ class SearchCoursesTest {
     }
 
     @Test
-    void requiresARepositoryRatingsAndAClock() {
-        assertThrows(NullPointerException.class, () -> new SearchCourses(null, ratings, clock));
-        assertThrows(NullPointerException.class, () -> new SearchCourses(repository, null, clock));
-        assertThrows(NullPointerException.class, () -> new SearchCourses(repository, ratings, null));
+    void requiresARepositoryAndAClock() {
+        assertThrows(NullPointerException.class, () -> new SearchCourses(null, clock));
+        assertThrows(NullPointerException.class, () -> new SearchCourses(repository, null));
     }
 
     @Test
@@ -220,7 +219,7 @@ class SearchCoursesTest {
         publish(BY_LUIS, LUIS, course().tags("árboles").build(), NOW.minus(Duration.ofDays(3)));
         publish(ENGLISH, course().build(), NOW.minus(Duration.ofDays(3)));
 
-        SearchCoursesQuery query = new SearchCoursesQuery(null, List.of("árboles"), null, "ana", "year", null, null);
+        SearchCoursesQuery query = new SearchCoursesQuery(null, List.of("árboles"), null, "ana", "year", null, null, null, null);
 
         assertEquals(List.of(TREES), ids(query));
     }
@@ -290,7 +289,7 @@ class SearchCoursesTest {
     @Test
     void invalidPageSizeAndPublishedAreAllReportedInThatOrder() {
         SearchResult.Rejected rejected = rejected(
-                new SearchCoursesQuery(null, List.of(), null, null, "week", "x", "1000"));
+                new SearchCoursesQuery(null, List.of(), null, null, "week", null, null, "x", "1000"));
 
         assertEquals(List.of("page", "size", "published"),
                 rejected.errors().stream().map(ValidationError::field).toList());
@@ -322,20 +321,15 @@ class SearchCoursesTest {
     }
 
     @Test
-    void emptyPageDoesNotQueryRatings() {
-        SearchCourses withoutRatingQueries = new SearchCourses(repository, new NoRatingQueries(), clock);
-
-        SearchResult.Found emptyCatalog = assertInstanceOf(SearchResult.Found.class,
-                withoutRatingQueries.search(query(null, null, null)));
-        assertEquals(List.of(), emptyCatalog.page().items());
-        assertEquals(0, emptyCatalog.page().total());
+    void anEmptyCatalogOrAPagePastTheEndIsAnEmptyPageThatKeepsTheTotal() {
+        Page<RatedCourse> emptyCatalog = found(query(null, null, null));
+        assertEquals(List.of(), emptyCatalog.items());
+        assertEquals(0, emptyCatalog.total());
 
         givenThreeCourses();
-        SearchResult.Found pagePastEnd = assertInstanceOf(SearchResult.Found.class,
-                withoutRatingQueries.search(page("5", "2")));
-        assertEquals(List.of(), pagePastEnd.page().items());
-        assertEquals(3, pagePastEnd.page().total());
-
-        assertInstanceOf(SearchResult.Rejected.class, withoutRatingQueries.search(page("-1", null)));
+        Page<RatedCourse> pagePastEnd = found(page("5", "2"));
+        assertEquals(List.of(), pagePastEnd.items());
+        assertEquals(3, pagePastEnd.total());
+        assertEquals(5, pagePastEnd.request().page());
     }
 }

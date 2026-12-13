@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.application.course;
 
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseAuthor;
+import es.ulpgc.pamn.dominio.backend.domain.course.CourseOrder;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseSearch;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersion;
@@ -38,10 +39,19 @@ public interface CourseRepository {
     Optional<UUID> findAuthorId(UUID courseId);
 
     /**
-     * Busca entre las últimas versiones (§4.5) las que cumplen {@link CourseSearch#matches}, ordenadas por
-     * fecha de publicación descendente y después por id del curso, para que el orden sea total.
+     * Busca entre las últimas versiones (§4.5) las que cumplen {@link CourseSearch#matches}, cada una con el
+     * resumen de sus valoraciones ({@link RatedCourse}), en el orden pedido. El orden es total, para que las
+     * páginas no repitan ni salten cursos; el id se compara como texto (byte a byte en PostgreSQL):
+     * <ul>
+     *   <li>{@code DATE DESC}: {@code publishedAt} descendente, después id ascendente.</li>
+     *   <li>{@code DATE ASC}: {@code publishedAt} ascendente, después id ascendente.</li>
+     *   <li>{@code RATING DESC} o {@code ASC}: primero los valorados, por
+     *   {@link es.ulpgc.pamn.dominio.backend.domain.rating.BayesianRating#score} en ese sentido; los no
+     *   valorados <b>siempre al final</b>. A igual puntuación (y entre los no valorados): {@code publishedAt}
+     *   descendente y después id ascendente, en los dos sentidos.</li>
+     * </ul>
      */
-    Page<CourseSummary> search(CourseSearch search, PageRequest page);
+    Page<RatedCourse> search(CourseSearch search, CourseOrder order, PageRequest page);
 
     /**
      * Devuelve únicamente la última versión de cada curso publicado por {@code authorId}, ordenada por fecha

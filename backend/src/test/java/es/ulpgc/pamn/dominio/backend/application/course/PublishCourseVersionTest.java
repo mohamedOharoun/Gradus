@@ -5,6 +5,7 @@ import es.ulpgc.pamn.dominio.backend.application.rating.RatingRepository;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseAuthor;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseContent;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseIssueCode;
+import es.ulpgc.pamn.dominio.backend.domain.course.CourseOrder;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseSearch;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersion;
@@ -260,8 +261,8 @@ class PublishCourseVersionTest {
             }
 
             @Override
-            public Page<CourseSummary> search(CourseSearch search, PageRequest page) {
-                return repository.search(search, page);
+            public Page<RatedCourse> search(CourseSearch search, CourseOrder order, PageRequest page) {
+                return repository.search(search, order, page);
             }
 
             @Override

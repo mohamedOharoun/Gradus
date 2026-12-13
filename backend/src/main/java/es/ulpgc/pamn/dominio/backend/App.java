@@ -118,7 +118,7 @@ public final class App {
                 new PublishCourseVersion(courseInspector, courseReader, courseRepository, ratingRepository, clock));
         CourseCatalogController courseCatalog = new CourseCatalogController(
                 new FindCourse(courseRepository, ratingRepository),
-                new SearchCourses(courseRepository, ratingRepository, clock));
+                new SearchCourses(courseRepository, clock));
         MyCoursesController myCourses = new MyCoursesController(new ListMyCourses(courseRepository, ratingRepository));
         // Inscripciones: las comparten valorar y opinar (hay que estar inscrito), la sincronización y la baja.
         EnrollmentRepository enrollmentRepository = new JdbcEnrollmentRepository(dataSource);

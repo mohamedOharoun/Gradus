@@ -20,7 +20,7 @@ Mockups de referencia (no se suben a commits):
 - **Frescura (II.2.2):** canal de eventos `CourseRatingUpdates` (SharedFlow sin replay), instancia única `AppContainer.courseRatingUpdates`; publica `CourseOpinionsViewModel` en cada página 0 (`RatingSummary.toCourseRating()`), aplica `SearchViewModel` con `CourseSearchState.withRating`.
 - **`SearchViewModel.factory(gateway, enrolledCourses, ratingUpdates)`** exige todos los puertos; el constructor los tiene por defecto para los tests. `SearchViewModel` tiene 244 líneas (deuda II.3.3): lo nuevo del Bloque B va a `sharedLogic`.
 - **Lint:** `:app:lintDebug` falla por el `NewApi` previo de `LanguageSetting.kt:39`; cada paso solo comprueba que no hay avisos nuevos en sus ficheros.
-- **Siguiente:** Bloque B, Paso 5 (backend `sort`/`dir`). Antes, confirmar los parámetros `(m, C)` de la media bayesiana (D2).
+- **Siguiente:** Bloque B, Paso 5b (`ORDER BY` en SQL, `sort`/`dir` en el controlador y `api-cursos.md`). Paso 5a aprobado. Decisiones del Bloque B confirmadas en D2 y en los Pasos 5–7.
 
 ## Acuerdos de flujo (Bloques A, B y C)
 
@@ -70,7 +70,8 @@ Mockups de referencia (no se suben a commits):
 
 - **D1. Ordenación con dos parámetros:** `sort=date|rating` y `dir=desc|asc` (por defecto `date` y `desc`). Refleja directamente los dos controles de la pantalla y es extensible. Valores inválidos devuelven `400 INVALID_PARAMETER` en `sort` y/o `dir`.
 - **D2. Ranking por valoraciones:** media bayesiana para evitar que un curso con 1 voto de 5★ supere a uno con muchos votos de 4,7★. Los cursos sin valoraciones (`count == 0`) van **siempre al final**, tanto en `desc` como en `asc`. Desempate final determinista (`v.published_at DESC, c.id ASC`).
-  - *Detalle por confirmar en Paso 5:* constantes del prior bayesiano (propuesta: prior fijo `m = 5` y `C = 3.5` —o `3.0`— frente a `C` dinámico como media global de la base).
+  - *Confirmado (2026-12-13):* prior **fijo** `m = 5` votos de `C = 3.5★` (7 medias estrellas). Puntuación en estrellas `(halfStarSum + 35) / (2 · (count + 5))`, vacía si `count == 0`. Las constantes viven en una sola clase de dominio y el SQL se construye a partir de ellas. Con `asc`, el desempate sigue siendo `v.published_at DESC, c.id ASC`; con `date`, el desempate es solo `c.id ASC`.
+  - *Confirmado (2026-12-13):* `CourseRepository.search` devuelve `Page<RatedCourse>` en una sola consulta (`LEFT JOIN` del agregado de `course_ratings`); desaparece `SearchCourses.attachRatings` y `SearchCourses` deja de depender de `RatingRepository`.
 - **D3. Manda el selector:** no se aplica reordenación silenciosa por etiquetas preferidas; las preferencias del usuario viven en «Tus etiquetas» dentro de la hoja de filtros.
 - **D4. Sugerencias de etiquetas desde el backend:** `GET /api/courses/tags?q=…` devuelve etiquetas existentes con su número de cursos. Desde el campo `#` no se pueden añadir etiquetas inexistentes (el usuario selecciona de la lista). En «Tus etiquetas» siguen apareciendo las guardadas por el usuario en Ajustes (salvo las ya seleccionadas).
   - *Detalle por confirmar en Paso 8:* recuento global sobre las últimas versiones del catálogo (propuesta) frente a recuento filtrado por el resto del borrador.
@@ -112,14 +113,18 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
   - Añadir enum de criterio (`DATE`, `RATING`) y dirección (`DESC`, `ASC`) en dominio/aplicación; validar `sort` y `dir` en `SearchCourses` devolviendo `400 INVALID_PARAMETER` si no son válidos.
   - Actualizar `CourseRepository` / `JdbcCourseRepository` (`LEFT JOIN` agregado sobre `course_ratings`, media bayesiana, `NULLS LAST` en ambos sentidos, desempate `v.published_at DESC, c.id ASC`) y `InMemoryCourseRepository` con la misma especificación exacta.
   - Actualizar `backend/docs/api-cursos.md`.
+  - **División (2026-12-13):**
+    - [x] **5a. Dominio y aplicación** (revisión aprobada 2026-12-13; implementa `Sonnet 5.5` alto; revisa `Gemini Neon` medio): `CourseSort`, `SortDirection`, `CourseOrder`, `BayesianRating`; `SearchCoursesQuery.sort`/`dir` y su validación; puerto `search(CourseSearch, CourseOrder, PageRequest): Page<RatedCourse>`; `InMemoryCourseRepository` con valoraciones y los 4 órdenes; `JdbcCourseRepository` devuelve ya las valoraciones con el `LEFT JOIN` pero **sigue ordenando por fecha descendente** y el controlador aún pasa `sort`/`dir` nulos.
+    - **5b. SQL, HTTP y documentación** (implementa `Sonnet 5.5` alto; revisa `Gemini Neon` alto): `ORDER BY` de los 4 órdenes en SQL con `NULLS LAST`, `sort`/`dir` en `CourseCatalogController`, `api-cursos.md`; `mvn test` completo.
   - **Aceptación:** `mvn test` en verde cubriendo los 4 órdenes, cursos sin valoraciones al final en `asc` y `desc`, caso bayesiano (pocos votos de 5★ vs muchos de 4,7★), desempates, paginación estable y `400` con parámetros inválidos.
 - [ ] **6. `sharedLogic`: ordenación en `CourseQuery`, HTTP y fake**
   - Añadir `CourseSort` (`DATE`, `RATING`) y `SortDirection` (`DESC`, `ASC`) a `CourseQuery` (por defecto `DATE` + `DESC`); actualizar `asksTheSameAs` y asegurar que `withoutFilters()` conserva el orden.
-  - Enviar `sort` y `dir` en `HttpCourseGateway` (omitiendo o enviando según contrato acordado) y soportar los 4 órdenes en `FakeCourseGateway`.
+  - Enviar `sort` y `dir` en `HttpCourseGateway` **solo cuando no son los de defecto**, cada uno por separado (Fecha ↑ envía solo `dir=asc`), como `published=ANY` (acordado 2026-12-13), y soportar los 4 órdenes en `FakeCourseGateway`.
   - **Aceptación:** tests TDD en `sharedLogic` (`CourseQueryTest`, `HttpCourseGatewayTest`, `FakeCourseGatewayTest`) en verde.
 - [ ] **7. `app`: controles de ordenación en Buscar**
   - En `SearchResultsContent` (cabecera sobre la lista): `N resultados` a la izquierda; `Ordenar: Fecha ⌄` (desplegable con Fecha / Valoraciones) y botón de dirección `↓` / `↑` (48 dp) a la derecha.
   - Conectar `onSortChange` y `onToggleSortDirection` en `SearchViewModel` y `SearchActions` (reseteando a página 0 y subiendo scroll al cambiar orden).
+  - Al cambiar de criterio la dirección vuelve a `↓`; elegir el criterio actual no hace nada (acordado 2026-12-13; la regla vive en `CourseQuery`, Paso 6).
   - Textos es/en, accesibilidad (anuncio claro de criterio y dirección actual en TalkBack) y previews claro/oscuro.
   - **Aceptación:** tests JVM de `SearchViewModel` + textos + previews claro/oscuro + prueba en emulador.
 
@@ -155,7 +160,9 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Paso 3b implementado (EnrolledCourses.NONE, SearchViewModel.enrolledIds, EnrolledBadge, CourseCard.enrolled, spokenText(enrolled), course_enrolled). Revisión cruzada aprobada. Desvío aceptado: `modifier` va antes de `enrolled`/`enrolledIds` (lint `ModifierParameter`); `SearchViewModel.factory` exige el puerto sin valor por defecto.
 - **2026-12-13:** Paso 4 implementado (CourseRatingUpdates, RatingSummary.toCourseRating, CourseSearchState.withRating, publicación en CourseOpinionsViewModel.loadFirstPage). Revisión cruzada aprobada (casos de concurrencia a–d correctos; `SearchViewModel` queda en 244 líneas). **Bloque A terminado.**
 - **2026-12-13:** Pase único de tests instrumentados del Bloque A en el emulador (Pixel 9a): `RoomEnrollmentTest` 9, `RoomProgressFlowTest` 5, `RoomEnrolledCoursesTest` 11, `ProgressModuleTest` 8, `CourseCardTest` 21 y `ScreenSearchTest` 49; 103 en verde, sin fallos ni omitidos.
+- **2026-12-13:** Decisiones del Bloque B aprobadas: prior fijo `m = 5`, `C = 3.5`; `search` devuelve `Page<RatedCourse>` en una consulta; valores por defecto fuera de la URL; volver a `↓` al cambiar de criterio; Paso 5 dividido en 5a y 5b.
+- **2026-12-13:** Paso 5a implementado y con la revisión cruzada aprobada (CourseSort, SortDirection, CourseOrder, BayesianRating, SearchCoursesQuery.sort/dir, `search(CourseSearch, CourseOrder, PageRequest): Page<RatedCourse>`, `InMemoryCourseRepository(RatingRepository)` con los 4 órdenes, `CourseRows.ratedCourse` y `RATINGS_JOIN`). `mvn test` del backend: 1480 en verde. El `LEFT JOIN` de `JdbcCourseRepository` no se ejecuta en `mvn test` (no hay tests contra PostgreSQL): se probará contra la base en el 5b.
 
 ## Siguiente paso
 
-Confirmar los parámetros `(m, C)` de la media bayesiana (D2) y arrancar el **Bloque B — Paso 5**. El recuento global de etiquetas (D4) se confirma antes del Bloque C.
+**Bloque B — Paso 5b** (`ORDER BY` en SQL, `sort`/`dir` en el controlador y `api-cursos.md`). El recuento global de etiquetas (D4) se confirma antes del Bloque C.
