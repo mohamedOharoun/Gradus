@@ -3,6 +3,8 @@ package es.ulpgc.pamn.dominio.course.http
 import es.ulpgc.pamn.dominio.account.http.gradusHttpClient
 import es.ulpgc.pamn.dominio.account.http.json
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
+import es.ulpgc.pamn.dominio.course.search.CourseSort
+import es.ulpgc.pamn.dominio.course.search.SortDirection
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 // «*» y no `...course.search`: ese nombre es también el subpaquete `course.search`, y no se puede
 // importar la extensión `search(text)` por su nombre.
@@ -134,6 +136,43 @@ class HttpCourseGatewayTest {
             .toggleTag("grafos").toggleTag("arboles")
         val sent = sentBySearching(query, page = 3)
         assertEquals("q=redes&tag=grafos&tag=arboles&author=Ana&published=year&page=3&size=20", sent.url.encodedQuery)
+    }
+
+    // El orden por defecto (fecha, descendente) = no enviar nada; cada parámetro va por separado.
+    @Test
+    fun `the default sort sends neither sort nor dir`() = runTest {
+        val sent = sentBySearching(CourseQuery())
+        assertTrue("sort" !in sent.url.parameters.names())
+        assertTrue("dir" !in sent.url.parameters.names())
+    }
+
+    @Test
+    fun `rating descending sends only sort rating`() = runTest {
+        val sent = sentBySearching(CourseQuery(sort = CourseSort.RATING))
+        assertEquals("rating", sent.url.parameters["sort"])
+        assertTrue("dir" !in sent.url.parameters.names())
+    }
+
+    @Test
+    fun `date ascending sends only dir asc`() = runTest {
+        val sent = sentBySearching(CourseQuery(direction = SortDirection.ASC))
+        assertEquals("asc", sent.url.parameters["dir"])
+        assertTrue("sort" !in sent.url.parameters.names())
+    }
+
+    @Test
+    fun `rating ascending sends both`() = runTest {
+        val sent = sentBySearching(CourseQuery(sort = CourseSort.RATING, direction = SortDirection.ASC))
+        assertEquals("rating", sent.url.parameters["sort"])
+        assertEquals("asc", sent.url.parameters["dir"])
+    }
+
+    @Test
+    fun `the sort travels with the rest of the parameters`() = runTest {
+        val query = CourseQuery(text = "redes", published = PublishedWithin.LAST_MONTH, sort = CourseSort.RATING, direction = SortDirection.ASC)
+            .toggleTag("grafos")
+        val sent = sentBySearching(query, page = 1)
+        assertEquals("q=redes&tag=grafos&published=month&sort=rating&dir=asc&page=1&size=20", sent.url.encodedQuery)
     }
 
     // ── Búsqueda: las respuestas ──
