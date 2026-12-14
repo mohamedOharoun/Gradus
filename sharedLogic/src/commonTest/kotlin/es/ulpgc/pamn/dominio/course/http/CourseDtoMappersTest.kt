@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.course.http
 
 import es.ulpgc.pamn.dominio.course.Author
 import es.ulpgc.pamn.dominio.course.Course
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.Mastery
 import es.ulpgc.pamn.dominio.course.Publication
@@ -214,6 +215,7 @@ class CourseDtoMappersTest {
                 id = "c1", version = 2, author = Author("u1", "Ana"), publishedAt = "2026-11-18T08:35:00Z",
                 title = "Introducción a los grafos", description = "Cómo se guarda un grafo.", language = "es",
                 tags = listOf("grafos", "algoritmos"), moduleCount = 2,
+                rating = CourseRating(4.333333333333333, 3),
             ),
             page!!.items.single(),
         )
@@ -225,6 +227,34 @@ class CourseDtoMappersTest {
     fun `a page knows if there are more results after it`() {
         assertTrue(decodeCoursePage(SEARCH_PAGE)!!.hasMore)
         assertFalse(decodeCoursePage(SEARCH_PAGE.replace(""""total": 21""", """"total": 1"""))!!.hasMore)
+    }
+
+    @Test
+    fun `a search result with a null average and no ratings has none`() {
+        val body = SEARCH_PAGE.replace("""{"average": 4.333333333333333, "count": 3}""", """{"average": null, "count": 0}""")
+        assertEquals(CourseRating.NONE, decodeCoursePage(body)!!.items.single().rating)
+    }
+
+    // Un JSON antiguo, sin el campo `rating`, se sigue leyendo.
+    @Test
+    fun `a search result without the rating field has none`() {
+        val body = SEARCH_PAGE.replace(""""rating": {"average": 4.333333333333333, "count": 3}, """, "")
+        assertEquals(CourseRating.NONE, decodeCoursePage(body)!!.items.single().rating)
+    }
+
+    // Si falta `count` se lee 0: una media sin valoraciones no cuenta como valorado.
+    @Test
+    fun `a search result with a rating that has no count is not rated`() {
+        val body = SEARCH_PAGE.replace("""{"average": 4.333333333333333, "count": 3}""", """{"average": 4.5}""")
+        val rating = decodeCoursePage(body)!!.items.single().rating
+        assertEquals(CourseRating(4.5, 0), rating)
+        assertFalse(rating.isRated)
+    }
+
+    @Test
+    fun `a negative rating count makes the search page unreadable`() {
+        val body = SEARCH_PAGE.replace(""""count": 3""", """"count": -1""")
+        assertNull(decodeCoursePage(body))
     }
 
     @Test
@@ -269,7 +299,8 @@ class CourseDtoMappersTest {
             {"items": [{"id": "c1", "version": 2, "author": {"id": "u1", "name": "Ana"},
                         "publishedAt": "2026-11-18T08:35:00Z", "formatVersion": 1,
                         "title": "Introducción a los grafos", "description": "Cómo se guarda un grafo.",
-                        "language": "es", "tags": ["grafos", "algoritmos"], "moduleCount": 2, "sha256": "9c1e"}],
+                        "language": "es", "tags": ["grafos", "algoritmos"], "moduleCount": 2,
+                        "rating": {"average": 4.333333333333333, "count": 3}, "sha256": "9c1e"}],
              "page": 0, "size": 20, "total": 21}
         """
     }

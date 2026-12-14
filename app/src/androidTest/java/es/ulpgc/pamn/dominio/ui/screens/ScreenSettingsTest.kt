@@ -194,7 +194,7 @@ class ScreenSettingsTest {
     fun the_preferred_tags_explain_what_they_are_for() {
         show()
 
-        composeRule.onNodeWithText("Pronto verás antes los cursos con estas etiquetas en Inicio y en Buscar.")
+        composeRule.onNodeWithText("Aparecerán a un toque en los filtros de Buscar.")
             .performScrollTo()
             .assertIsDisplayed()
     }

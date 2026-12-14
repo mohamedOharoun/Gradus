@@ -1,5 +1,7 @@
 # Etiquetas preferidas en Buscar (nota para el compañero)
 
+Estado: **sustituida en Buscar** (2026-12-13) por [`mejora-busqueda-filtros.md`](mejora-busqueda-filtros.md): las etiquetas preferidas se ofrecen a un toque en los filtros, en lugar de ordenar primero los cursos con ellas. La parte de Inicio sigue sin hacer.
+
 Estado: **propuesta para ti** (2026-11-25). Nada de esto está hecho en Buscar: Buscar es tuyo y no lo he
 tocado. Viene de `ajustes.md`, fase 3, decisión N.
 

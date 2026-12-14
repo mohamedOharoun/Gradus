@@ -118,7 +118,7 @@
     <string name="delete_author_body">You have published courses that other people are studying, so your account can\'t be deleted.</string>
 
     <!-- Preferred tags -->
-    <string name="tags_soon">Soon you\'ll see courses with these tags first in Home and Search.</string>
+    <string name="tags_shown_in_search">They’ll show up one tap away in the Search filters.</string>
     <string name="tags_none">You haven\'t chosen any yet.</string>
     <string name="tags_new">New tag</string>
     <string name="tags_yours">Your tags</string>
@@ -334,7 +334,10 @@
     <string name="month_year_short">%1$s %2$d</string>
     <string name="month_year_long">%1$s %2$d</string>
     <string name="course_meta">%1$s · %2$s</string>
+    <string name="course_no_ratings">No ratings</string>
+    <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">published in %1$s</string>
+    <string name="course_enrolled">Enrolled</string>
     <string name="course_open">Open course</string>
 
     <!-- Search: results (step 9b) -->
@@ -355,6 +358,16 @@
     <string name="search_searching">Searching courses</string>
     <string name="search_loading_more">Loading more courses</string>
     <string name="search_more_failed">More courses couldn\'t be loaded.</string>
+    <!-- Result order (step 7 of mejora-busqueda-filtros.md) -->
+    <string name="search_sort_date">Date</string>
+    <string name="search_sort_rating">Ratings</string>
+    <string name="search_sort_button">Sort: %1$s</string>
+    <string name="search_sort_menu_description">Sort by %1$s</string>
+    <string name="search_sort_date_desc">Newest first</string>
+    <string name="search_sort_date_asc">Oldest first</string>
+    <string name="search_sort_rating_desc">Highest rated first</string>
+    <string name="search_sort_rating_asc">Lowest rated first</string>
+    <string name="search_sort_reverse">Reverse order</string>
     <string name="search_load_more">Load more</string>
 
     <!-- Search: filters (step 9c). Tags and the creator's name are written by people: passed as data. -->
@@ -363,12 +376,24 @@
         <item quantity="one">Filters, %d active</item>
         <item quantity="other">Filters, %d active</item>
     </plurals>
-    <string name="filters_no_tags">There are no tags to choose</string>
     <string name="filters_reset">Reset</string>
     <string name="filters_close">Close filters</string>
     <string name="filters_tags_title">Tags</string>
-    <string name="filters_tags_hint">· choose one or more</string>
-    <string name="filters_show_all_tags">See all</string>
+    <string name="filters_tag_search_hint">Type a tag</string>
+    <string name="filters_tag_search_description">Search tags</string>
+    <string name="filters_clear_tag_search">Clear typed tag</string>
+    <plurals name="filters_tag_course_count">
+        <item quantity="one">%d course</item>
+        <item quantity="other">%d courses</item>
+    </plurals>
+    <string name="filters_add_tag_suggestion">Add tag %1$s, %2$s</string>
+    <string name="filters_add_tag">Add tag %1$s</string>
+    <string name="filters_tags_loading">Searching tags…</string>
+    <string name="filters_tags_no_matches">No tag matches “%1$s”</string>
+    <string name="filters_tags_failed">Couldn’t load tags</string>
+    <string name="filters_your_tags_title">Your tags</string>
+    <string name="filters_your_tags_empty">Save the tags you care about most and they’ll show up here, one tap away.</string>
+    <string name="filters_customize_tags">Customize my tags</string>
     <string name="filters_show_courses">Show courses</string>
     <plurals name="filters_show_count">
         <item quantity="one">Show %d course</item>

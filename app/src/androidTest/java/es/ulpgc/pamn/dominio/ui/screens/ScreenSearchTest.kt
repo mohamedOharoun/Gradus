@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -30,11 +32,22 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import es.ulpgc.pamn.dominio.course.CoursePage
+import es.ulpgc.pamn.dominio.course.CourseSummary
+import es.ulpgc.pamn.dominio.course.SearchOutcome
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.CourseSearchState
+import es.ulpgc.pamn.dominio.course.search.CourseSort
+import es.ulpgc.pamn.dominio.course.search.SortDirection
 import es.ulpgc.pamn.dominio.course.search.FilterSheetState
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 import es.ulpgc.pamn.dominio.course.search.SearchProblem
@@ -72,8 +85,17 @@ class ScreenSearchTest {
         text: String = "",
         actions: SearchActions = SearchActions(),
         filters: FilterSheetState? = null,
+        enrolledIds: Set<String> = emptySet(),
     ) = composeRule.setContentInSpanish {
-        GradusTheme { ScreenSearch(text = text, search = search, filters = filters, actions = actions) }
+        GradusTheme {
+            ScreenSearch(
+                text = text,
+                search = search,
+                filters = filters,
+                actions = actions,
+                enrolledIds = enrolledIds,
+            )
+        }
     }
 
     private fun card(index: Int) = composeRule.onNodeWithContentDescription(demoSearchResults[index].spokenText().inSpanish())
@@ -83,6 +105,78 @@ class ScreenSearchTest {
     private fun loadingMoreIndicator() = composeRule.onNodeWithContentDescription("Cargando más cursos")
 
     private val liveRegionPolite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+    // --- Orden de los resultados (Paso 7) ---
+
+    @Test
+    fun the_row_above_the_list_shows_the_count_and_the_sort() {
+        show(demoSearchState())
+
+        composeRule.onNodeWithText("8 resultados").assertIsDisplayed()
+        composeRule.onNodeWithText("Ordenar: Fecha").assertIsDisplayed()
+    }
+
+    @Test
+    fun choosing_ratings_in_the_menu_calls_onSortChange() {
+        val received = mutableListOf<CourseSort>()
+        show(demoSearchState(), actions = SearchActions(onSortChange = { received += it }))
+
+        composeRule.onNodeWithText("Ordenar: Fecha").performClick()
+        composeRule.onNodeWithText("Valoraciones").performClick()
+
+        assertEquals(listOf(CourseSort.RATING), received)
+    }
+
+    @Test
+    fun the_direction_button_calls_onToggleSortDirection_and_says_the_current_order() {
+        var toggles = 0
+        show(demoSearchState(), actions = SearchActions(onToggleSortDirection = { toggles++ }))
+
+        // La acción de clic lleva la etiqueta «Invertir el orden» (la lee TalkBack) y el clic sigue funcionando.
+        composeRule.onNodeWithContentDescription("Más recientes primero")
+            .assert(
+                SemanticsMatcher("onClick label is 'Invertir el orden'") {
+                    it.config.getOrNull(SemanticsActions.OnClick)?.label == "Invertir el orden"
+                },
+            )
+            .performClick()
+
+        assertEquals(1, toggles)
+    }
+
+    @Test
+    fun the_direction_button_describes_rating_ascending_as_lowest_first() {
+        show(demoSearchState(query = CourseQuery(sort = CourseSort.RATING, direction = SortDirection.ASC)))
+
+        composeRule.onNodeWithText("Ordenar: Valoraciones").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Peor valorados primero").assertIsDisplayed()
+    }
+
+    // Pantalla estrecha con letra grande: los controles bajan juntos debajo del recuento (CountAndControls).
+    @Test
+    fun on_a_narrow_screen_with_large_font_the_sort_controls_wrap_below_the_count() {
+        composeRule.setContentInSpanish {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale = 1.5f)) {
+                GradusTheme {
+                    Box(Modifier.width(360.dp)) {
+                        ScreenSearch(
+                            text = "",
+                            search = demoSearchState(
+                                query = CourseQuery(sort = CourseSort.RATING, direction = SortDirection.ASC),
+                            ),
+                            filters = null,
+                            actions = SearchActions(),
+                        )
+                    }
+                }
+            }
+        }
+
+        val count = composeRule.onNodeWithText("8 resultados").assertIsDisplayed()
+        val direction = composeRule.onNodeWithContentDescription("Peor valorados primero").assertIsDisplayed()
+        assertTrue(direction.getBoundsInRoot().top >= count.getBoundsInRoot().bottom)
+    }
 
     // --- Cabecera ---
 
@@ -308,7 +402,7 @@ class ScreenSearchTest {
 
     // --- Hoja de filtros (su contenido se prueba en FilterSheetTest) ---
 
-    private val openSheet = FilterSheetState.open(CourseQuery.EMPTY, demoSearchResults)
+    private val openSheet = FilterSheetState.open(CourseQuery.EMPTY)
 
     @Test
     fun without_filters_state_there_is_no_sheet() {
@@ -327,9 +421,11 @@ class ScreenSearchTest {
     @Test
     fun the_sheet_reports_through_the_screen_actions() {
         val toggled = mutableListOf<String>()
-        show(demoSearchState(), filters = openSheet, actions = SearchActions(onToggleTag = { toggled += it }))
+        // La hoja ya no ofrece chips de los resultados (10c): la etiqueta se toca en su chip de elegida.
+        val withTag = FilterSheetState.open(CourseQuery(tags = listOf("grafos")))
+        show(demoSearchState(), filters = withTag, actions = SearchActions(onToggleTag = { toggled += it }))
 
-        composeRule.onNodeWithText("grafos").performClick()
+        composeRule.onNodeWithContentDescription("Quitar filtro grafos").performClick()
 
         assertEquals(listOf("grafos"), toggled)
     }
@@ -513,6 +609,41 @@ class ScreenSearchTest {
         courseCard("b", 0).assertIsDisplayed()
     }
 
+    // Con la máquina real: la consulta cambia al buscar (con la lista vieja a la vista) y los resultados
+    // llegan después, con la misma consulta. Un ordenar nuevo pone arriba el curso que ahora va primero.
+    @Test
+    fun a_new_order_shows_its_first_result_at_the_top() {
+        val a = courses("a", 12)
+        val ready = searchOf("a", 12, CourseQuery())
+        val loading = ready.search(CourseQuery().withSort(CourseSort.RATING))
+        val arrived = loading.receive(loading.pending!!, found(listOf(a[11]) + a.take(11)))
+        var state by mutableStateOf(ready)
+        composeRule.setContentInSpanish { GradusTheme { ScreenSearch(text = "", search = state, filters = null, actions = SearchActions()) } }
+
+        composeRule.runOnIdle { state = loading }
+        composeRule.runOnIdle { state = arrived }
+
+        courseCard("a", 11).assertIsDisplayed()
+    }
+
+    @Test
+    fun repeating_the_same_search_starts_at_the_top() {
+        val ready = searchOf("a", 12, CourseQuery(text = "a"))
+        val loading = ready.search(ready.query)
+        val arrived = loading.receive(loading.pending!!, found(courses("a", 12)))
+        var state by mutableStateOf(ready)
+        composeRule.setContentInSpanish { GradusTheme { ScreenSearch(text = "", search = state, filters = null, actions = SearchActions()) } }
+        resultsList().performScrollToIndex(11)
+
+        composeRule.runOnIdle { state = loading }
+        composeRule.runOnIdle { state = arrived }
+
+        courseCard("a", 0).assertIsDisplayed()
+    }
+
+    private fun found(items: List<CourseSummary>) =
+        SearchOutcome.Found(CoursePage(items = items, page = 0, size = 20, total = items.size))
+
     @Test
     fun more_results_of_the_same_query_keep_the_position() {
         val query = CourseQuery(text = "a")
@@ -593,5 +724,26 @@ class ScreenSearchTest {
         composeRule.onAllNodes(
             hasClickAction() and hasSetTextAction().not() and hasContentDescription("Filtros").not(),
         ).assertCountEquals(0)
+    }
+
+    // --- Cursos inscritos ---
+
+    @Test
+    fun only_the_enrolled_courses_show_the_badge() {
+        show(demoSearchState(), enrolledIds = setOf(demoSearchResults.first().id))
+
+        composeRule.onAllNodes(hasText("Inscrito"), useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNodeWithText("Inscrito", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun by_default_no_course_shows_the_enrolled_badge() {
+        composeRule.setContentInSpanish {
+            GradusTheme {
+                ScreenSearch(text = "", search = demoSearchState(), filters = null, actions = SearchActions())
+            }
+        }
+
+        composeRule.onAllNodes(hasText("Inscrito"), useUnmergedTree = true).assertCountEquals(0)
     }
 }

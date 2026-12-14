@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.data.progress
 
 import es.ulpgc.pamn.dominio.account.SessionStore
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentsReader
 import es.ulpgc.pamn.dominio.course.progress.ProgressGateway
@@ -19,11 +20,12 @@ class ProgressModule(database: ProgressDatabase, sessions: SessionStore, gateway
 
     val progressStore: ProgressStore get() = store
     val enrollmentStore: EnrollmentStore get() = store
+    val enrolledCourses: EnrolledCourses get() = store
     val syncStore: ProgressSyncStore get() = store
     // Todas las inscripciones con lo dominado, para Inicio (docs/tareas/inicio.md, paso 4d).
     val enrollmentsReader: EnrollmentsReader get() = store
 
-    // La sincronización usa el MISMO store: lo fusionado se ve por los otros dos puertos.
+    // La sincronización usa el MISMO store: lo fusionado se ve por los otros cuatro puertos.
     val sync = ProgressSync(store, gateway)
 
     // Sincroniza con la sesión guardada y trata el 401 (lo usa ProgressSyncWorker).

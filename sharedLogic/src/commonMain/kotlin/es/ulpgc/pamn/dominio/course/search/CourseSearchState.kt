@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.course.search
 
 import es.ulpgc.pamn.dominio.course.CoursePage
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.SearchOutcome
 
@@ -67,6 +68,13 @@ data class CourseSearchState(
         is SearchStatus.Failed -> search(query)
         is SearchStatus.MoreFailed -> loadingNextPage()
         else -> this
+    }
+
+    // Deuda II.2.2: la ficha avisa de una valoración nueva y la tarjeta cambia sin buscar otra vez.
+    // Solo toca `results`; si el curso no está o ya tiene esa valoración, devuelve el mismo estado.
+    fun withRating(courseId: String, rating: CourseRating): CourseSearchState {
+        if (results.none { it.id == courseId && it.rating != rating }) return this
+        return copy(results = results.map { if (it.id == courseId) it.copy(rating = rating) else it })
     }
 
     // Una respuesta que no es la de la petición pendiente (de una búsqueda ya superada, o sin nada

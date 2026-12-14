@@ -52,9 +52,9 @@ fun ScreenPreferredTags(
                     .padding(top = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                // Decisión N: hasta que Buscar las use, «Pronto».
+                // Dice dónde se usan: Buscar las ofrece a un toque en sus filtros.
                 Text(
-                    stringResource(R.string.tags_soon),
+                    stringResource(R.string.tags_shown_in_search),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.infrastructure.persistence;
 
 import java.lang.reflect.Proxy;
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.util.Map;
 
@@ -28,9 +29,21 @@ final class FakeRow {
                     lastWasNull[0] = value == null;
                     return switch (method.getName()) {
                         case "getInt" -> value == null ? 0 : ((Number) value).intValue();
+                        case "getLong" -> value == null ? 0L : ((Number) value).longValue();
+                        case "getArray" -> value == null ? null : sqlArray((String[]) value);
                         case "getString", "getObject" -> value;
                         default -> throw new AssertionError("Método no esperado: " + method.getName());
                     };
+                });
+    }
+
+    /** Un {@code java.sql.Array} de textos: {@code getArray} da los valores y {@code free} no hace nada. */
+    private static Array sqlArray(String[] values) {
+        return (Array) Proxy.newProxyInstance(FakeRow.class.getClassLoader(), new Class<?>[]{Array.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getArray" -> values;
+                    case "free" -> null;
+                    default -> throw new AssertionError("Método no esperado: " + method.getName());
                 });
     }
 }

@@ -19,11 +19,6 @@ class FilterTextsTest {
         assertEquals(UiText.of(R.string.filters), FILTERS_LABEL)
     }
 
-    @Test
-    fun `with no tags to choose the sheet says so`() {
-        assertEquals(UiText.of(R.string.filters_no_tags), NO_TAGS_TEXT)
-    }
-
     // --- showCoursesText (tarea 8b: el botón de la hoja) ---
 
     // Plural: cada idioma decide la forma («Mostrar 1 curso», «Mostrar 8 cursos»).
@@ -155,5 +150,46 @@ class FilterTextsTest {
             UiText.of(R.string.filters_remove, UiText.of(R.string.published_any_inline)),
             removePublishedFilterDescription(PublishedWithin.ANY),
         )
+    }
+
+    // --- Buscador de etiquetas y «Tus etiquetas» (Paso 10b) ---
+
+    @Test
+    fun `a tag course count uses the plural with one or many`() {
+        assertEquals(UiText.plural(R.plurals.filters_tag_course_count, 1), tagCourseCountText(1))
+        assertEquals(UiText.plural(R.plurals.filters_tag_course_count, 5), tagCourseCountText(5))
+        assertEquals(UiText.plural(R.plurals.filters_tag_course_count, 120), tagCourseCountText(120))
+    }
+
+    @Test
+    fun `a suggestion row description includes the tag name and its course count`() {
+        assertEquals(
+            UiText.of(
+                R.string.filters_add_tag_suggestion,
+                "estructuras de datos",
+                UiText.plural(R.plurals.filters_tag_course_count, 1),
+            ),
+            addTagSuggestionDescription("estructuras de datos", 1),
+        )
+        assertEquals(
+            UiText.of(
+                R.string.filters_add_tag_suggestion,
+                "algoritmos",
+                UiText.plural(R.plurals.filters_tag_course_count, 4),
+            ),
+            addTagSuggestionDescription("algoritmos", 4),
+        )
+    }
+
+    @Test
+    fun `adding a preferred tag keeps the tag name as is`() {
+        assertEquals(UiText.of(R.string.filters_add_tag, "algoritmos"), addTagDescription("algoritmos"))
+        assertEquals(UiText.of(R.string.filters_add_tag, "bases de datos"), addTagDescription("bases de datos"))
+    }
+
+    @Test
+    fun `no tag matches keeps the fragment it receives`() {
+        assertEquals(UiText.of(R.string.filters_tags_no_matches, "rust"), noTagMatchesText("rust"))
+        assertEquals(UiText.of(R.string.filters_tags_no_matches, "árboles binarios"), noTagMatchesText("árboles binarios"))
     }
 }

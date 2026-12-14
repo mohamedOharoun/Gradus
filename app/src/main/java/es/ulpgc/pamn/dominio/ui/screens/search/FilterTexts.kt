@@ -12,16 +12,11 @@ import es.ulpgc.pamn.dominio.ui.text.UiText
 
 val FILTERS_LABEL: UiText = UiText.of(R.string.filters)
 
-// Lo que se ve en la hoja cuando no hay ninguna etiqueta que ofrecer (decisión G).
-val NO_TAGS_TEXT: UiText = UiText.of(R.string.filters_no_tags)
-
 // Los textos fijos de la hoja de filtros (7c-2). El título es FILTERS_LABEL. Son constantes sin
 // lógica, así que no tienen test propio: los tests de la hoja los usan al buscar los nodos.
 val RESET_FILTERS_TEXT: UiText = UiText.of(R.string.filters_reset)
 val CLOSE_FILTERS_DESCRIPTION: UiText = UiText.of(R.string.filters_close)
 val TAGS_SECTION_TITLE: UiText = UiText.of(R.string.filters_tags_title)
-val TAGS_SECTION_HINT: UiText = UiText.of(R.string.filters_tags_hint)
-val SHOW_ALL_TAGS_TEXT: UiText = UiText.of(R.string.filters_show_all_tags)
 val SHOW_COURSES_TEXT: UiText = UiText.of(R.string.filters_show_courses)
 val NO_COURSES_MATCH_TEXT: UiText = UiText.of(R.string.filters_no_courses_match)
 
@@ -81,5 +76,29 @@ fun removePublishedFilterDescription(within: PublishedWithin): UiText = removeFi
         PublishedWithin.LAST_YEAR -> UiText.of(R.string.published_last_year_inline)
     },
 )
+
+// ── Buscador de etiquetas y «Tus etiquetas» (Paso 10b) ──
+
+val TAG_SEARCH_HINT: UiText = UiText.of(R.string.filters_tag_search_hint)
+val TAG_SEARCH_FIELD_DESCRIPTION: UiText = UiText.of(R.string.filters_tag_search_description)
+val CLEAR_TAG_SEARCH_DESCRIPTION: UiText = UiText.of(R.string.filters_clear_tag_search)
+val TAGS_LOADING_TEXT: UiText = UiText.of(R.string.filters_tags_loading)
+val TAGS_FAILED_TEXT: UiText = UiText.of(R.string.filters_tags_failed)
+val RETRY_TAGS_TEXT: UiText = UiText.of(R.string.action_retry)
+val YOUR_TAGS_TITLE: UiText = UiText.of(R.string.filters_your_tags_title)
+val YOUR_TAGS_EMPTY_TEXT: UiText = UiText.of(R.string.filters_your_tags_empty)
+val CUSTOMIZE_TAGS_TEXT: UiText = UiText.of(R.string.filters_customize_tags)
+
+fun tagCourseCountText(count: Int): UiText = UiText.plural(R.plurals.filters_tag_course_count, count)
+
+// Lo que lee TalkBack en una fila de sugerencia: nombre + recuento en una sola frase.
+fun addTagSuggestionDescription(name: String, courseCount: Int): UiText =
+    UiText.of(R.string.filters_add_tag_suggestion, name, tagCourseCountText(courseCount))
+
+// Lo que lee TalkBack en un chip de «Tus etiquetas».
+fun addTagDescription(tag: String): UiText = UiText.of(R.string.filters_add_tag, tag)
+
+// Usa el fragmento del estado Loaded, nunca el texto actual del campo.
+fun noTagMatchesText(fragment: String): UiText = UiText.of(R.string.filters_tags_no_matches, fragment)
 
 private fun removeFilter(what: Any): UiText = UiText.of(R.string.filters_remove, what)

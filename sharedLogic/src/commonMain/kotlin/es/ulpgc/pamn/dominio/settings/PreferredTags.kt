@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.settings
 
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.search.searchKey
+import es.ulpgc.pamn.dominio.course.search.tagKey
 
 // Qué pasa al intentar añadir una etiqueta preferida. La pantalla decide qué texto enseña en cada caso.
 sealed interface TagAddition {
@@ -43,7 +44,7 @@ data class PreferredTags(val values: List<String> = emptyList()) {
             (tags.add(raw) as? TagAddition.Added)?.tags ?: tags
         }
 
-        private fun normalized(raw: String): String = raw.trim().trimStart('#').searchKey()
+        private fun normalized(raw: String): String = raw.tagKey()
     }
 }
 

@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.ui.screens.search
 
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
+import es.ulpgc.pamn.dominio.course.search.CourseSort
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
 
 // Todo lo que la pantalla Buscar puede avisar, junto en un objeto (patrón «objeto parámetro»),
@@ -17,7 +18,6 @@ data class SearchActions(
     val onOpenFilters: () -> Unit = {},
     val onToggleTag: (String) -> Unit = {},
     val onResetFilters: () -> Unit = {},
-    val onShowAllTags: () -> Unit = {},
     // Creador y fecha de la hoja (tarea 11). Reciben el texto tal como se escribe y la opción
     // elegida; cambian el borrador, como `onToggleTag`.
     val onAuthorChange: (String) -> Unit = {},
@@ -25,4 +25,16 @@ data class SearchActions(
     val onApplyFilters: () -> Unit = {},
     val onCloseFilters: () -> Unit = {},
     val onRemoveFilter: (ActiveFilter) -> Unit = {},
+    // Orden de los resultados (Paso 7). Quien lo decide es CourseQuery: elegir otro criterio vuelve a
+    // «↓» y elegir el actual no cambia nada; el botón de dirección solo invierte.
+    val onSortChange: (CourseSort) -> Unit = {},
+    val onToggleSortDirection: () -> Unit = {},
+    // Campo «#» de la hoja (tarea 10a): el texto tal como se escribe, la sugerencia elegida del
+    // desplegable, una de «Tus etiquetas» y «Reintentar» tras un fallo.
+    val onTagTextChange: (String) -> Unit = {},
+    val onChooseSuggestion: (String) -> Unit = {},
+    val onChoosePreferred: (String) -> Unit = {},
+    val onRetryTagSearch: () -> Unit = {},
+    // Abre «Etiquetas preferidas» en Ajustes sin cerrar la hoja (D5).
+    val onOpenPreferredTags: () -> Unit = {},
 )

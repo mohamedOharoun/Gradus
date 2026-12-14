@@ -60,7 +60,7 @@ internal fun AppearanceSection(state: SettingsScreenState, actions: SettingsActi
 }
 
 // Fase 3: las etiquetas elegidas como en los cursos («#grafos») y «Editar» para cambiarlas.
-// Decisión N: hasta que Buscar las use, la frase dice «Pronto».
+// La frase dice dónde se usan: Buscar las ofrece a un toque en sus filtros (`tags_shown_in_search`).
 @Composable
 internal fun InterestsSection(state: SettingsScreenState, actions: SettingsActions, modifier: Modifier = Modifier) {
     SettingsSection(title = stringResource(R.string.settings_section_interests), modifier = modifier) {
@@ -73,7 +73,7 @@ internal fun InterestsSection(state: SettingsScreenState, actions: SettingsActio
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = stringResource(R.string.tags_soon),
+                text = stringResource(R.string.tags_shown_in_search),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

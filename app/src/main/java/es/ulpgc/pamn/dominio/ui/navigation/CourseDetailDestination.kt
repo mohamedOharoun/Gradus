@@ -59,6 +59,7 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                     gateway = AppContainer.courseOpinionGateway,
                     enrollment = AppContainer.enrollmentStore,
                     sessions = AppContainer.sessionStore,
+                    ratingUpdates = AppContainer.courseRatingUpdates,
                 ),
             )
         }

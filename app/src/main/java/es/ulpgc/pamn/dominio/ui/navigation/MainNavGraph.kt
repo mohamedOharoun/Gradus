@@ -50,7 +50,15 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
         // El ViewModel vive con la entrada de Buscar: al abrir un curso y volver, o al cambiar de
         // pestaña y volver (saveState/restoreState), la búsqueda sigue igual.
         tab<Route.Search>(TopLevelDestination.SEARCH, navController) { modifier ->
-            val searchViewModel: SearchViewModel = viewModel(factory = SearchViewModel.factory(AppContainer.courseGateway))
+            val searchViewModel: SearchViewModel = viewModel(
+                factory = SearchViewModel.factory(
+                    AppContainer.courseGateway,
+                    AppContainer.enrolledCourses,
+                    AppContainer.courseRatingUpdates,
+                    AppContainer.courseTagGateway,
+                    AppContainer.preferredTagValues,
+                ),
+            )
             // Solo con la pantalla activa: dos toques rápidos no abren el curso dos veces.
             // Se recuerda para que sea la misma función en cada recomposición: si no, SearchActions
             // cambiaría con cada tecla y la lista y las tarjetas se volverían a dibujar.
@@ -58,11 +66,19 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
             val openCourse = remember(lifecycleOwner, navController) {
                 lifecycleOwner.onlyWhenResumed { id: String -> navController.navigate(Route.CourseDetail(id)) }
             }
+            // «Personalizar mis etiquetas ›»: no cierra la hoja (D5), así que al volver sigue abierta; recordada por lo mismo.
+            val openPreferredTags = remember(lifecycleOwner, navController) {
+                val guarded = lifecycleOwner.onlyWhenResumed<Unit> { navController.navigate(Route.PreferredTags) }
+                val open: () -> Unit = { guarded(Unit) }
+                open
+            }
             ScreenSearch(
                 text = searchViewModel.text,
                 search = searchViewModel.search,
                 filters = searchViewModel.filters,
-                actions = searchViewModel.actions(onCourseClick = openCourse),
+                actions = searchViewModel.actions(onOpenPreferredTags = openPreferredTags, onCourseClick = openCourse),
+                enrolledIds = searchViewModel.enrolledIds,
+                preferredTags = searchViewModel.preferredTags,
                 modifier = modifier,
             )
         }

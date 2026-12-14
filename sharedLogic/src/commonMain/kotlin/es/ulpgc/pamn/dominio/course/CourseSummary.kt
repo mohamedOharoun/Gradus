@@ -14,6 +14,7 @@ data class CourseSummary(
     val language: String,
     val tags: List<String>,
     val moduleCount: Int,
+    val rating: CourseRating = CourseRating.NONE,
 )
 
 // Una página de resultados de la búsqueda. `page` empieza en 0; `total` cuenta todos los resultados.

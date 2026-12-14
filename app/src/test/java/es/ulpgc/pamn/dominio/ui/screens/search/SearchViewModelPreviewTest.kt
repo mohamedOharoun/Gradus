@@ -133,15 +133,6 @@ class SearchViewModelPreviewTest {
         assertEquals(DraftCount.Known(4), viewModel.draftCount())
     }
 
-    @Test
-    fun `show all does not count`() = runTest {
-        val gateway = FakeCourseGateway(searchAnswer = catalog())
-        val viewModel = opened(gateway)
-        viewModel.onShowAllTags()
-        advanceUntilIdle()
-        assertEquals(listOf(CourseQuery.EMPTY to 0), gateway.searches)
-    }
-
     // --- Varios cambios (decisión E: un solo trabajo de recuento) ---
 
     @Test

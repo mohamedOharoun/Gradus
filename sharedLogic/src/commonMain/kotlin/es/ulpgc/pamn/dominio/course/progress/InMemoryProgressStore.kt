@@ -11,14 +11,14 @@ import kotlinx.coroutines.flow.update
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-// ProgressStore, EnrollmentStore, ProgressSyncStore y EnrollmentsReader en memoria: el progreso dura mientras la app
-// está abierta (como InMemorySessionStore). Un solo objeto cumple los cuatro puertos.
+// ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore y EnrollmentsReader en memoria: el progreso dura
+// mientras la app está abierta (como InMemorySessionStore). Un solo objeto cumple los cinco puertos.
 // Un solo MutableStateFlow con el progreso de cada usuario: id de la cuenta de la sesión →
 // UserProgress. La sesión y el reloj se inyectan (el reloj, para fijar las fechas en los tests).
 class InMemoryProgressStore(
     private val sessions: SessionStore,
     private val clock: Clock = Clock.System,
-) : ProgressStore, EnrollmentStore, ProgressSyncStore, EnrollmentsReader {
+) : ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore, EnrollmentsReader {
 
     private val progress = MutableStateFlow<Map<String, UserProgress>>(emptyMap())
 
@@ -31,6 +31,9 @@ class InMemoryProgressStore(
     // Inicio (docs/tareas/inicio.md, paso 2): todas las inscripciones, con lo dominado.
     override fun enrollments(): Flow<List<EnrollmentSnapshot>> =
         watch(whenNoSession = emptyList()) { it.snapshot() }
+
+    override fun enrolledCourseIds(): Flow<Set<String>> =
+        watch(whenNoSession = emptySet()) { it.enrolledCourseIds() }
 
     override suspend fun enroll(courseId: String) {
         change { user, now -> user.enrolledIn(courseId, now) }
