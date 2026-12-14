@@ -75,10 +75,17 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
 - **Inicio:** saludo, repasos de hoy, curso en progreso y cursos inscritos con su porcentaje.
 - **Buscar:**
   - Búsqueda por título o descripción mientras se escribe, con el número de resultados.
+  - Cada tarjeta muestra la valoración media y el número de valoraciones (o «Sin valoraciones»),
+    el creador y la fecha de publicación, y el badge «Inscrito» si el usuario ya lo está. Si
+    cambia la valoración en la ficha, Buscar la muestra actualizada al volver.
+  - Orden por fecha o por valoración (media bayesiana; los cursos sin valoraciones van siempre
+    al final), con dirección ↓/↑. Por defecto, los más recientes primero; no hay orden por
+    relevancia.
   - Filtros en una hoja inferior: etiquetas (varias), creador y fecha de publicación
-    (cualquiera, último mes, último año).
-  - Orden fijo: los más recientes primero. «Mejor valorados» llegará cuando haya valoraciones;
-    no hay orden por relevancia.
+    (cualquiera, último mes, último año). «Restablecer» conserva el texto y el orden.
+  - Etiquetas: un campo # con sugerencias del catálogo y su número de cursos (solo se pueden
+    elegir etiquetas que existen), «Tus etiquetas» a un toque o, si no hay ninguna guardada, un
+    enlace para personalizarlas que vuelve a la hoja abierta.
   - Los filtros activos se ven como chips que se pueden quitar.
 - **Mis cursos** (`tareas/subida-cursos.md`):
   - Cursos **creados** por el usuario (publicados y borradores locales) ordenados por última
@@ -100,7 +107,7 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
 - **Ajustes:**
   - Perfil (nombre y correo) y cambio de contraseña.
   - Modo oscuro e idioma.
-  - Etiquetas preferidas: ordenan antes los cursos con esas etiquetas.
+  - Etiquetas preferidas: se ofrecen a un toque en los filtros de Buscar.
   - Cerrar sesión y eliminar cuenta.
 
 **Dentro de un curso** (sin barra inferior; ver `tareas/ficha-e-inscripcion-curso.md`,

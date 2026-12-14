@@ -207,6 +207,9 @@ Estado: **en curso**. Decisiones K–R aprobadas el 2026-11-23.
   `Flow`) y una función pura en `sharedLogic` que pone primero los cursos con alguna etiqueta
   preferida sin cambiar el orden del resto. Hasta entonces, la frase de Ajustes «Verás antes los
   cursos…» sería una promesa: propuesta, decir «Pronto verás antes…» hasta que Buscar lo use.
+  - *Nota (2026-12-13):* Buscar ya no ordena por ellas (`mejora-busqueda-filtros.md`). Desde esa
+    fecha la frase es «Aparecerán a un toque en los filtros de Buscar.» (clave
+    `tags_shown_in_search`).
 - **O · Idioma: español e inglés**, elegible en Ajustes (Español, English, «El del sistema»).
   - Con `LocaleManager` (Android 13+, sin dependencias). En Android 10–12 la fila dice que sigue
     al idioma del sistema y no se puede tocar. Necesita `res/xml/locales_config.xml` y una línea

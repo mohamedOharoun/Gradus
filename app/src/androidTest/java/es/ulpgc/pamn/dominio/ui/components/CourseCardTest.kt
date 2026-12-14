@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.data.demoSearchResults
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
@@ -38,8 +40,11 @@ class CourseCardTest {
 
     private val course = demoSearchResults.first()
 
-    private fun show(course: CourseSummary, onClick: () -> Unit = {}) =
-        composeRule.setContentInSpanish { GradusTheme { CourseCard(course, onClick) } }
+    private fun show(
+        course: CourseSummary,
+        enrolled: Boolean = false,
+        onClick: () -> Unit = {},
+    ) = composeRule.setContentInSpanish { GradusTheme { CourseCard(course, onClick, enrolled = enrolled) } }
 
     // La tarjeta es la única cosa pulsable. Se busca en el árbol «fusionado», el que ve TalkBack.
     private fun card() = composeRule.onNode(hasClickAction())
@@ -135,14 +140,14 @@ class CourseCardTest {
 
         visibleText("Estructuras de datos").assertExists()
         visibleText("por Ana Ruiz").assertExists()
-        visibleText("20 módulos · oct 2026").assertExists()
+        visibleText("· 20 módulos · oct 2026").assertExists()
     }
 
     @Test
     fun the_meta_line_has_only_the_modules_when_the_date_is_not_understood() {
         show(course.copy(publishedAt = "pronto"))
 
-        visibleText("20 módulos").assertExists()
+        visibleText("· 20 módulos").assertExists()
     }
 
     @Test
@@ -151,7 +156,74 @@ class CourseCardTest {
 
         visibleText("Estructuras de datos").assertExists()
         visibleText("por Ana Ruiz").assertExists()
-        visibleText("20 módulos · oct 2026").assertExists()
+        visibleText("· 20 módulos · oct 2026").assertExists()
         visibleText(course.description).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_rated_card_shows_the_average_the_count_and_the_meta_after_it() {
+        show(course.copy(rating = CourseRating(4.75, 3)))
+
+        visibleText("4,8").assertExists()
+        visibleText("(3)").assertExists()
+        visibleText("· 20 módulos · oct 2026").assertExists()
+    }
+
+    @Test
+    fun an_unrated_card_shows_no_ratings_in_the_meta_line() {
+        show(course.copy(rating = CourseRating.NONE))
+
+        visibleText("Sin valoraciones · 20 módulos · oct 2026").assertExists()
+    }
+
+    @Test
+    fun a_card_with_ratings_but_no_usable_average_shows_no_ratings() {
+        show(course.copy(rating = CourseRating(average = null, count = 3)))
+
+        visibleText("Sin valoraciones · 20 módulos · oct 2026").assertExists()
+    }
+
+    @Test
+    fun the_card_reads_the_stars_and_the_ratings_count() {
+        show(course.copy(rating = CourseRating(4.75, 3)))
+
+        card().assert(hasContentDescription("4,8 de 5 estrellas, 3 valoraciones", substring = true))
+    }
+
+    @Test
+    fun enrolled_card_shows_the_enrolled_badge() {
+        show(course, enrolled = true)
+
+        visibleText("Inscrito").assertIsDisplayed()
+    }
+
+    @Test
+    fun card_not_enrolled_has_no_badge() {
+        show(course, enrolled = false)
+
+        visibleText("Inscrito").assertDoesNotExist()
+    }
+
+    @Test
+    fun by_default_the_card_has_no_enrolled_badge() {
+        composeRule.setContentInSpanish { GradusTheme { CourseCard(course, {}) } }
+
+        visibleText("Inscrito").assertDoesNotExist()
+    }
+
+    @Test
+    fun talkback_reads_enrolled_right_after_the_title() {
+        show(course, enrolled = true)
+
+        card().assert(hasContentDescription("Estructuras de datos, Inscrito, por Ana Ruiz", substring = true))
+    }
+
+    @Test
+    fun a_long_title_and_the_badge_are_both_displayed() {
+        val longTitle = "Estructuras de datos y algoritmos fundamentales en Java"
+        show(course.copy(title = longTitle), enrolled = true)
+
+        visibleText(longTitle).assertIsDisplayed()
+        visibleText("Inscrito").assertIsDisplayed()
     }
 }

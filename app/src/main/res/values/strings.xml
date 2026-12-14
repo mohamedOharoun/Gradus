@@ -122,7 +122,7 @@
     <string name="delete_author_body">Has publicado cursos que otras personas están estudiando, así que tu cuenta no se puede eliminar.</string>
 
     <!-- Etiquetas preferidas -->
-    <string name="tags_soon">Pronto verás antes los cursos con estas etiquetas en Inicio y en Buscar.</string>
+    <string name="tags_shown_in_search">Aparecerán a un toque en los filtros de Buscar.</string>
     <string name="tags_none">Aún no has elegido ninguna.</string>
     <string name="tags_new">Nueva etiqueta</string>
     <string name="tags_yours">Tus etiquetas</string>
@@ -343,7 +343,10 @@
     <string name="month_year_short">%1$s %2$d</string>
     <string name="month_year_long">%1$s de %2$d</string>
     <string name="course_meta">%1$s · %2$s</string>
+    <string name="course_no_ratings">Sin valoraciones</string>
+    <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">publicado en %1$s</string>
+    <string name="course_enrolled">Inscrito</string>
     <string name="course_open">Abrir curso</string>
 
     <!-- Buscar: resultados (paso 9b) -->
@@ -364,6 +367,16 @@
     <string name="search_searching">Buscando cursos</string>
     <string name="search_loading_more">Cargando más cursos</string>
     <string name="search_more_failed">No se han podido cargar más cursos.</string>
+    <!-- Orden de los resultados (Paso 7 de mejora-busqueda-filtros.md) -->
+    <string name="search_sort_date">Fecha</string>
+    <string name="search_sort_rating">Valoraciones</string>
+    <string name="search_sort_button">Ordenar: %1$s</string>
+    <string name="search_sort_menu_description">Ordenar por %1$s</string>
+    <string name="search_sort_date_desc">Más recientes primero</string>
+    <string name="search_sort_date_asc">Más antiguos primero</string>
+    <string name="search_sort_rating_desc">Mejor valorados primero</string>
+    <string name="search_sort_rating_asc">Peor valorados primero</string>
+    <string name="search_sort_reverse">Invertir el orden</string>
     <string name="search_load_more">Cargar más</string>
 
     <!-- Buscar: filtros (paso 9c). Etiquetas y nombre del creador los escribe la persona: van como dato. -->
@@ -372,12 +385,24 @@
         <item quantity="one">Filtros, %d activo</item>
         <item quantity="other">Filtros, %d activos</item>
     </plurals>
-    <string name="filters_no_tags">No hay etiquetas que elegir</string>
     <string name="filters_reset">Restablecer</string>
     <string name="filters_close">Cerrar filtros</string>
     <string name="filters_tags_title">Etiquetas</string>
-    <string name="filters_tags_hint">· elige una o varias</string>
-    <string name="filters_show_all_tags">Ver todas</string>
+    <string name="filters_tag_search_hint">Escribe una etiqueta</string>
+    <string name="filters_tag_search_description">Buscar etiquetas</string>
+    <string name="filters_clear_tag_search">Borrar etiqueta escrita</string>
+    <plurals name="filters_tag_course_count">
+        <item quantity="one">%d curso</item>
+        <item quantity="other">%d cursos</item>
+    </plurals>
+    <string name="filters_add_tag_suggestion">Añadir etiqueta %1$s, %2$s</string>
+    <string name="filters_add_tag">Añadir etiqueta %1$s</string>
+    <string name="filters_tags_loading">Buscando etiquetas…</string>
+    <string name="filters_tags_no_matches">Ninguna etiqueta coincide con «%1$s»</string>
+    <string name="filters_tags_failed">No se pudieron cargar las etiquetas</string>
+    <string name="filters_your_tags_title">Tus etiquetas</string>
+    <string name="filters_your_tags_empty">Guarda las etiquetas que más te interesan y aparecerán aquí, a un toque.</string>
+    <string name="filters_customize_tags">Personalizar mis etiquetas</string>
     <string name="filters_show_courses">Mostrar cursos</string>
     <plurals name="filters_show_count">
         <item quantity="one">Mostrar %d curso</item>

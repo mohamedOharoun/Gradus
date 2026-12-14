@@ -15,7 +15,8 @@ No se usa `10.0.2.2`: con `targetSdk` 37 (Android 17), la red local exige el per
 | `POST /api/courses/{id}/versions/validate` | sí | 200 informe (válido o no) · 401 · 403 · 404 · 409 · 413 |
 | `POST /api/courses/{id}/versions` | sí | 201 · 400 · 401 · 403 · 404 · 409 · 413 · 422 |
 | `GET /api/users/me/courses` | sí | 200 cursos propios · 401 |
-| `GET /api/courses?q=&tag=&language=&author=&published=&page=&size=` | no | 200 página · 400 |
+| `GET /api/courses?q=&tag=&language=&author=&published=&sort=&dir=&page=&size=` | no | 200 página · 400 |
+| `GET /api/courses/tags?q=` | no | 200 lista |
 | `GET /api/courses/{id}` | no | 200 última versión con contenido · 404 |
 | `GET /api/courses/{id}/versions/{version}` | no | 200 versión con contenido · 404 |
 | `PUT /api/courses/{id}/ratings/me` | sí | 200 · 400 · 401 · 403 · 404 |
@@ -200,7 +201,12 @@ su histograma y una página de opiniones.
 
 ## Búsqueda
 
-- Solo últimas versiones, de la más reciente a la más antigua (desempate por id).
+- Solo últimas versiones.
+- `sort=date|rating` y `dir=desc|asc`, por defecto `date` y `desc`; ausentes o en blanco, el valor por defecto;
+  otro valor (incluidas las mayúsculas) da 400 `INVALID_PARAMETER` en `sort` y/o `dir`.
+  - `date`: fecha de publicación, con desempate por id.
+  - `rating`: media bayesiana con un prior de 5 votos de 3,5★; los cursos sin valoraciones siempre al final,
+    en los dos sentidos; a igual puntuación, el más reciente primero y después por id.
 - `q`: subcadena en título o descripción. Sin distinguir mayúsculas ni espacios repetidos; `%` y `_` son literales.
 - `tag`: repetible (`?tag=grafos&tag=algoritmos`). El curso debe tener **todas** las etiquetas pedidas.
 - `language`: exacto (`es`, `en`, `es-ES`).
@@ -213,6 +219,27 @@ su histograma y una página de opiniones.
 - `page` desde 0 (por defecto 0); `size` entre 1 y 100 (por defecto 20). Si no son válidos: 400
   `INVALID_PARAMETER` en `page` y/o `size`.
 
+## Etiquetas
+
+`GET /api/courses/tags?q=` sugiere etiquetas existentes para el campo `#` de los filtros.
+
+- Solo cuentan las últimas versiones. El recuento es global: no depende de los demás filtros de la búsqueda.
+- Cada curso cuenta una sola vez por etiqueta, aunque la repita.
+- Se devuelve la forma normalizada (minúsculas y espacios agrupados; las tildes se conservan), que es la que
+  usa `tag` en la búsqueda: «Grafos» y «grafos» son una sola.
+- `q` es una subcadena **literal** de la etiqueta: `%`, `_` y `#` no tienen significado especial (la app quita
+  la `#` inicial; el servidor no). Se normaliza igual que las etiquetas.
+- `q` ausente o en blanco no da error: devuelve las 10 más frecuentes.
+- Orden: más cursos primero y, a igualdad, alfabético por punto de código (`COLLATE "C"`). Máximo 10, sin
+  parámetro para cambiarlo.
+- Nunca da 400.
+
+```json
+{"tags": [{"name": "estructuras de datos", "courseCount": 1}]}
+```
+
+Sin coincidencias: `{"tags": []}`.
+
 ## Códigos de error nuevos (para `ApiErrorCode` de la app)
 
 | `code` | Estado | `field` | Cuándo |
@@ -220,7 +247,7 @@ su histograma y una página de opiniones.
 | `COURSE_NOT_FOUND` | 404 | `id` o `version` | No existe el curso o la versión |
 | `NOT_COURSE_AUTHOR` | 403 | `id` | Publica o valida una versión quien no es el autor |
 | `IDENTICAL_TO_LATEST` | 409 | `body` | Al publicar o validar una versión, el contenido es igual al de la última versión |
-| `INVALID_PARAMETER` | 400 | `page`, `size`, `published` o `sort` | Parámetro de la búsqueda o del listado de opiniones no válido (si hay varios, todos: en la búsqueda `page`, `size`, `published`; en opiniones `sort`, `page`, `size`) |
+| `INVALID_PARAMETER` | 400 | `page`, `size`, `published`, `sort` o `dir` | Parámetro de la búsqueda o del listado de opiniones no válido (si hay varios, todos: en la búsqueda `page`, `size`, `published`, `sort`, `dir`; en opiniones `sort`, `page`, `size`) |
 | `INVALID_RATING` | 400 | `stars` | La nota no está en la escala de 0,5 a 5 en pasos de 0,5, o falta |
 | `CANNOT_RATE_OWN_COURSE` | 403 | `id` | El autor intenta valorar su propio curso |
 | `INVALID_OPINION` | 400 | `comment` | El comentario falta, está vacío, pasa de 500 caracteres o contiene U+0000 |

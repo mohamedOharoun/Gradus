@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -24,17 +26,19 @@ import es.ulpgc.pamn.dominio.data.demoSearchResults
 import es.ulpgc.pamn.dominio.ui.text.asString
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
-// Un resultado de la búsqueda: título, autor, hasta 3 etiquetas y «20 módulos · oct 2026».
-// Sin estado: pinta el curso y avisa con onClick. Los textos salen de CourseTexts.kt.
+// Un resultado de la búsqueda: título (con «✓ Inscrito» si ya está inscrito), autor, hasta 3
+// etiquetas y «★ 4,8 (3) · 20 módulos · oct 2026». Sin estado: pinta el curso y avisa con onClick.
+// Los textos salen de CourseTexts.kt.
 @Composable
 fun CourseCard(
     course: CourseSummary,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enrolled: Boolean = false,
 ) {
     val tags = course.tagsPreview()
     // Fuera de semantics {}: ahí no se puede leer strings.xml (no es un composable).
-    val spoken = course.spokenText().asString()
+    val spoken = course.spokenText(enrolled).asString()
     val openLabel = stringResource(R.string.course_open)
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -52,11 +56,21 @@ fun CourseCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = course.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = course.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (enrolled) {
+                    EnrolledBadge(modifier = Modifier.padding(top = 2.dp))
+                }
+            }
             Text(
                 text = stringResource(R.string.detail_by_author, course.author.name),
                 style = MaterialTheme.typography.bodySmall,
@@ -71,23 +85,21 @@ fun CourseCard(
                     if (tags.hidden > 0) TagLabel("+${tags.hidden}")
                 }
             }
-            Text(
-                text = course.metaText().asString(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            CourseMetaLine(course)
         }
     }
 }
 
-// Las previews enseñan cada caso de la tarjeta: los 3 cursos del Figma y los dos casos raros.
+// Las previews enseñan cada caso de la tarjeta: los 3 cursos del Figma (el primero inscrito) y los casos raros.
 @LightDarkPreviews
 @Composable
 private fun CourseCardPreview() {
     GradusTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                demoSearchResults.forEach { CourseCard(it, onClick = {}) }
+                demoSearchResults.forEachIndexed { index, course ->
+                    CourseCard(course, onClick = {}, enrolled = index == 0)
+                }
             }
         }
     }
@@ -100,6 +112,12 @@ private fun CourseCardEdgeCasesPreview() {
     GradusTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Título largo inscrito: el título salta de línea en su columna sin pisar el badge.
+                CourseCard(
+                    course = base.copy(title = "Estructuras de datos y algoritmos fundamentales en Java"),
+                    onClick = {},
+                    enrolled = true,
+                )
                 // Más de 3 etiquetas: se ven 3 y «+2».
                 CourseCard(
                     course = base.copy(tags = listOf("grafos", "árboles", "algoritmos", "kotlin", "android")),

@@ -3,17 +3,21 @@ package es.ulpgc.pamn.dominio.ui.screens.search
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import es.ulpgc.pamn.dominio.course.Author
 import es.ulpgc.pamn.dominio.course.CoursePage
+import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.FakeCourseGateway
 import es.ulpgc.pamn.dominio.course.SearchOutcome
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.search.ActiveFilter
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.search.CourseSearchState
 import es.ulpgc.pamn.dominio.course.search.SearchProblem
 import es.ulpgc.pamn.dominio.course.search.SearchRequest
 import es.ulpgc.pamn.dominio.course.search.SearchStatus
+import es.ulpgc.pamn.dominio.course.tag.FakeCourseTagGateway
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -25,6 +29,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -89,7 +94,10 @@ class SearchViewModelTest {
     @Test
     fun `the factory builds a view model that uses the given gateway`() = runTest {
         val gateway = FakeCourseGateway(searchAnswer = catalog())
-        val viewModel = SearchViewModel.factory(gateway).create(SearchViewModel::class.java, MutableCreationExtras())
+        val viewModel = SearchViewModel.factory(
+            gateway, EnrolledCourses.NONE, CourseRatingUpdates(), FakeCourseTagGateway(), emptyFlow(),
+        )
+            .create(SearchViewModel::class.java, MutableCreationExtras())
         runCurrent()
         assertEquals(listOf(CourseQuery.EMPTY to 0), gateway.searches)
         assertEquals(SearchStatus.Ready, viewModel.search.status)
@@ -357,7 +365,7 @@ class SearchViewModelTest {
     fun `actions pass the course click as it is`() = runTest {
         val onCourseClick: (String) -> Unit = {}
         val viewModel = SearchViewModel(FakeCourseGateway(searchAnswer = catalog()))
-        assertSame(onCourseClick, viewModel.actions(onCourseClick).onCourseClick)
+        assertSame(onCourseClick, viewModel.actions(onCourseClick = onCourseClick).onCourseClick)
     }
 
     // Las referencias `viewModel::onX` al mismo ViewModel son iguales en Kotlin, aunque se creen otra
@@ -367,7 +375,7 @@ class SearchViewModelTest {
     fun `actions with the same course click are equal`() = runTest {
         val onCourseClick: (String) -> Unit = {}
         val viewModel = SearchViewModel(FakeCourseGateway(searchAnswer = catalog()))
-        assertEquals(viewModel.actions(onCourseClick), viewModel.actions(onCourseClick))
+        assertEquals(viewModel.actions(onCourseClick = onCourseClick), viewModel.actions(onCourseClick = onCourseClick))
     }
 
     // El problema del 9b: una función de click nueva en cada recomposición da otras SearchActions.
@@ -420,8 +428,6 @@ class SearchViewModelTest {
         actions.onOpenFilters()
         actions.onToggleTag("grafos")
         assertTrue(viewModel.filters!!.isSelected("grafos"))
-        actions.onShowAllTags()
-        assertTrue(viewModel.filters!!.showingAll)
         actions.onResetFilters()
         assertEquals(false, viewModel.filters!!.canReset)
     }
@@ -434,6 +440,20 @@ class SearchViewModelTest {
         viewModel.onOpenFilters()  // directamente: así el test solo depende de onCloseFilters
         actions.onCloseFilters()
         assertNull(viewModel.filters)
+    }
+
+    // D5 de mejora-busqueda-filtros.md: abrir «Etiquetas preferidas» no cierra la hoja, para que al
+    // volver siga abierta y «Tus etiquetas» ya traiga las nuevas.
+    @Test
+    fun `actions onOpenPreferredTags reaches the lambda and keeps the sheet open`() = runTest {
+        var opened = 0
+        val viewModel = SearchViewModel(FakeCourseGateway(searchAnswer = catalog()))
+        val actions = viewModel.actions(onOpenPreferredTags = { opened++ }, onCourseClick = {})
+        runCurrent()
+        viewModel.onOpenFilters()
+        actions.onOpenPreferredTags()
+        assertEquals(1, opened)
+        assertNotNull(viewModel.filters)
     }
 
     @Test

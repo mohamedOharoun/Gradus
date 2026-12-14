@@ -5,7 +5,9 @@ import es.ulpgc.pamn.dominio.course.CourseGateway
 import es.ulpgc.pamn.dominio.course.CourseOutcome
 import es.ulpgc.pamn.dominio.course.SearchOutcome
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
+import es.ulpgc.pamn.dominio.course.search.CourseSort
 import es.ulpgc.pamn.dominio.course.search.PublishedWithin
+import es.ulpgc.pamn.dominio.course.search.SortDirection
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
@@ -53,7 +55,8 @@ internal class HttpCourseGateway(
         }
 
     // Mapper: CourseQuery → parámetros de la URL, en este orden: q (recortado, solo si hay texto), un tag
-    // por etiqueta, author (recortado, solo si hay creador) y published (month o year; con ANY, nada).
+    // por etiqueta, author (recortado, solo si hay creador), published (month o year; con ANY, nada),
+    // sort (solo rating) y dir (solo asc).
     private fun URLBuilder.appendSearch(query: CourseQuery) {
         if (query.hasText) parameters.append("q", query.text.trim())
         query.tags.forEach { parameters.append("tag", it) }
@@ -63,6 +66,16 @@ internal class HttpCourseGateway(
             PublishedWithin.ANY -> Unit
             PublishedWithin.LAST_MONTH -> parameters.append("published", "month")
             PublishedWithin.LAST_YEAR -> parameters.append("published", "year")
+        }
+        // El orden por defecto (fecha, descendente) no se manda, y cada parámetro va por separado:
+        // «Fecha ↑» envía solo dir=asc.
+        when (query.sort) {
+            CourseSort.DATE -> Unit
+            CourseSort.RATING -> parameters.append("sort", "rating")
+        }
+        when (query.direction) {
+            SortDirection.DESC -> Unit
+            SortDirection.ASC -> parameters.append("dir", "asc")
         }
     }
 

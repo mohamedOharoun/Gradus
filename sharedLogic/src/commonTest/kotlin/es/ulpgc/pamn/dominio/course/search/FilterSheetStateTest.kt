@@ -11,7 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-// Tarea 7a de buscar-cursos.md: el estado de la hoja de filtros (borrador, sugerencias y «Ver todas»).
+// Tarea 7a de buscar-cursos.md: el estado de la hoja de filtros (el borrador y su recuento).
 class FilterSheetStateTest {
 
     private fun course(id: String, vararg tags: String) = CourseSummary(
@@ -26,17 +26,7 @@ class FilterSheetStateTest {
         moduleCount = 10,
     )
 
-    // grafos en 3 cursos, árboles en 2 y recursión en 1: caben todas en las 7 que se ven.
-    private val results = listOf(
-        course("c1", "grafos", "árboles", "recursión"),
-        course("c2", "grafos", "árboles"),
-        course("c3", "grafos"),
-    )
-
-    // Nueve etiquetas con un curso cada una: salen a..g y quedan h, i ocultas.
-    private val manyTags = listOf(course("c1", "a", "b", "c", "d", "e", "f", "g", "h", "i"))
-
-    private fun opened(applied: CourseQuery = CourseQuery.EMPTY) = FilterSheetState.open(applied, results)
+    private fun opened(applied: CourseQuery = CourseQuery.EMPTY) = FilterSheetState.open(applied)
 
     // ── open ──
 
@@ -44,29 +34,17 @@ class FilterSheetStateTest {
     fun `open copies the applied query into the draft`() {
         val applied = CourseQuery(text = "red", tags = listOf("grafos"))
 
-        val state = FilterSheetState.open(applied, results)
+        val state = FilterSheetState.open(applied)
 
         assertEquals(applied, state.draft)
     }
 
     @Test
-    fun `open starts with the full list collapsed`() {
-        assertFalse(opened().showingAll)
-    }
+    fun `open starts without a preview and with an idle tag search`() {
+        val state = opened(CourseQuery(tags = listOf("grafos")))
 
-    @Test
-    fun `open puts the applied tags first in the suggestions`() {
-        val state = opened(CourseQuery(tags = listOf("recursión")))
-
-        assertEquals(listOf("recursión", "grafos", "árboles"), state.visibleTags)
-    }
-
-    @Test
-    fun `open shows an applied tag even if the results do not have it`() {
-        val state = opened(CourseQuery(tags = listOf("química")))
-
-        assertEquals("química", state.visibleTags.first())
-        assertTrue(state.isSelected("química"))
+        assertNull(state.preview)
+        assertEquals(TagSearch(), state.tagSearch)
     }
 
     // ── toggle e isSelected ──
@@ -118,14 +96,6 @@ class FilterSheetStateTest {
         assertEquals(CourseQuery(tags = listOf("grafos")), applied)
     }
 
-    @Test
-    fun `suggestions do not change when toggling`() {
-        val state = opened()
-
-        assertEquals(state.suggestions, state.toggle("recursión").suggestions)
-        assertEquals(state.visibleTags, state.toggle("recursión").visibleTags)
-    }
-
     // ── reset ──
 
     @Test
@@ -133,20 +103,6 @@ class FilterSheetStateTest {
         val state = opened(CourseQuery(text = "red", tags = listOf("grafos", "árboles")))
 
         assertEquals(CourseQuery(text = "red"), state.reset().draft)
-    }
-
-    @Test
-    fun `reset does not touch the suggestions`() {
-        val state = opened(CourseQuery(tags = listOf("recursión")))
-
-        assertEquals(state.suggestions, state.reset().suggestions)
-    }
-
-    @Test
-    fun `reset does not collapse the full list`() {
-        val state = FilterSheetState.open(CourseQuery(tags = listOf("a")), manyTags).showAll()
-
-        assertTrue(state.reset().showingAll)
     }
 
     @Test
@@ -164,48 +120,6 @@ class FilterSheetStateTest {
     @Test
     fun `canReset ignores the text`() {
         assertFalse(opened(CourseQuery(text = "red")).canReset)
-    }
-
-    // ── Ver todas ──
-
-    @Test
-    fun `without hidden tags there is no see all`() {
-        val state = opened()
-
-        assertFalse(state.canShowAll)
-        assertEquals(listOf("grafos", "árboles", "recursión"), state.visibleTags)
-    }
-
-    @Test
-    fun `with hidden tags only the first seven are visible and see all is offered`() {
-        val state = FilterSheetState.open(CourseQuery.EMPTY, manyTags)
-
-        assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), state.visibleTags)
-        assertTrue(state.canShowAll)
-    }
-
-    @Test
-    fun `showAll reveals the hidden tags and stops offering see all`() {
-        val state = FilterSheetState.open(CourseQuery.EMPTY, manyTags).showAll()
-
-        assertEquals(listOf("a", "b", "c", "d", "e", "f", "g", "h", "i"), state.visibleTags)
-        assertFalse(state.canShowAll)
-        assertTrue(state.showingAll)
-    }
-
-    @Test
-    fun `showAll twice gives the same state`() {
-        val once = FilterSheetState.open(CourseQuery.EMPTY, manyTags).showAll()
-
-        assertSame(once, once.showAll())
-    }
-
-    @Test
-    fun `toggle keeps the full list open`() {
-        val state = FilterSheetState.open(CourseQuery.EMPTY, manyTags).showAll().toggle("h")
-
-        assertTrue(state.showingAll)
-        assertEquals(9, state.visibleTags.size)
     }
 
     // ── queryToApply (decisión A) ──
@@ -449,13 +363,11 @@ class FilterSheetStateTest {
     }
 
     @Test
-    fun `startPreview does not touch the draft nor the suggestions`() {
+    fun `startPreview does not touch the draft`() {
         val state = opened().toggle("grafos")
         val started = state.startPreview("red")
 
         assertEquals(state.draft, started.draft)
-        assertEquals(state.suggestions, started.suggestions)
-        assertEquals(state.showingAll, started.showingAll)
     }
 
     // ── receivePreview ──
@@ -679,7 +591,7 @@ class FilterSheetStateTest {
 
     @Test
     fun `cancelPreview forgets a preview that is still loading and keeps the rest`() {
-        val state = opened().toggle("grafos").showAll().startPreview("red")
+        val state = opened().toggle("grafos").startPreview("red")
 
         assertEquals(state.copy(preview = null), state.cancelPreview())
     }
@@ -743,8 +655,7 @@ class FilterSheetStateTest {
     // Como `toggle`: solo cambia el borrador.
     @Test
     fun `withAuthor and withPublished only change the draft`() {
-        val state = FilterSheetState.open(CourseQuery.EMPTY, manyTags).showAll().toggle("a")
-            .counted("", found(total = 3, "a", "b"))
+        val state = opened().toggle("a").counted("", found(total = 3, "a", "b"))
 
         val withAuthor = state.withAuthor("Ana")
         val withDate = state.withPublished(PublishedWithin.LAST_YEAR)
@@ -752,8 +663,6 @@ class FilterSheetStateTest {
         assertEquals(state.draft.copy(author = "Ana"), withAuthor.draft)
         assertEquals(state.draft.copy(published = PublishedWithin.LAST_YEAR), withDate.draft)
         listOf(withAuthor, withDate).forEach { changed ->
-            assertEquals(state.suggestions, changed.suggestions)
-            assertTrue(changed.showingAll)
             assertEquals(state.preview, changed.preview)
         }
     }

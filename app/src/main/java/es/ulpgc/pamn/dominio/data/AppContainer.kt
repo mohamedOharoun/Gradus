@@ -8,15 +8,19 @@ import es.ulpgc.pamn.dominio.account.AccountGateways
 import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.course.CachingCourseGateway
 import es.ulpgc.pamn.dominio.course.CourseGateways
+import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.OfflineCourseGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateways
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentsReader
 import es.ulpgc.pamn.dominio.course.progress.ProgressGateways
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.SessionProgressSync
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
+import es.ulpgc.pamn.dominio.course.tag.CourseTagGateway
+import es.ulpgc.pamn.dominio.course.tag.CourseTagGateways
 import es.ulpgc.pamn.dominio.course.publication.CourseDraftStore
 import es.ulpgc.pamn.dominio.course.publication.CoursePublicationGateway
 import es.ulpgc.pamn.dominio.course.publication.CoursePublicationGateways
@@ -54,6 +58,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 // Composition root (inyección manual): el único sitio de la app que elige las implementaciones
@@ -81,6 +87,12 @@ object AppContainer {
     // Valoraciones y opiniones de un curso (leer y escribir), por HTTP.
     val courseOpinionGateway: CourseOpinionGateway by lazy { CourseOpinionGateways.http(BASE_URL) }
 
+    // Sugerencias de etiquetas para el campo «#» de la hoja de filtros de Buscar, por HTTP.
+    val courseTagGateway: CourseTagGateway by lazy { CourseTagGateways.http(BASE_URL) }
+
+    // Una sola instancia: la comparten la ficha (que publica la valoración) y Buscar (que la escucha).
+    val courseRatingUpdates = CourseRatingUpdates()
+
     private var appContext: Context? = null
 
     private fun requireContext(): Context =
@@ -105,6 +117,7 @@ object AppContainer {
     val progressStore: ProgressStore get() = progress.progressStore
     val enrollmentStore: EnrollmentStore get() = progress.enrollmentStore
     val enrollmentsReader: EnrollmentsReader get() = progress.enrollmentsReader
+    val enrolledCourses: EnrolledCourses get() = progress.enrolledCourses
     val sessionProgressSync: SessionProgressSync get() = progress.sessionSync
     val unenrollFromCourse: UnenrollFromCourse get() = progress.unenroll
 
@@ -176,6 +189,13 @@ object AppContainer {
     // Preferencias de Ajustes (modo oscuro). Se recuerdan al cerrar la app.
     val settingsStore: SettingsStore by lazy {
         SharedPreferencesSettingsStore(requireContext().getSharedPreferences("settings", Context.MODE_PRIVATE))
+    }
+
+    // Las etiquetas preferidas (ya normalizadas) como Flow para «Tus etiquetas» de Buscar. Ajustes también
+    // emite el tema y otros cambios: `distinctUntilChanged` evita avisar si la lista es la misma.
+    // `lazy` porque depende de `settingsStore`, que también lo es: así no importa el orden de init.
+    val preferredTagValues: Flow<List<String>> by lazy {
+        settingsStore.settings.map { it.preferredTags.values }.distinctUntilChanged()
     }
 
     // Subida de cursos (docs/tareas/subida-cursos.md, parte C): red, borradores locales en Room y

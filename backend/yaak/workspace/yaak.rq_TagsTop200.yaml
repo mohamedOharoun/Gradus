@@ -1,0 +1,36 @@
+type: http_request
+model: http_request
+id: rq_TagsTop200
+createdAt: 2026-12-14T13:40:00.000000000
+updatedAt: 2026-12-14T13:40:00.000000000
+workspaceId: wk_kGqZSBRAjF
+folderId: fl_jjUAUPZHxR
+authentication: {}
+authenticationType: null
+body: {}
+bodyType: null
+description: Devuelve hasta 10 etiquetas ordenadas por número de cursos publicados (pública).
+headers: []
+method: GET
+name: Sugerir etiquetas más usadas (200)
+sortPriority: 28.0
+url: ${[ baseUrl ]}/api/courses/tags
+urlParameters: []
+settingSendCookies:
+  enabled: false
+  value: true
+settingStoreCookies:
+  enabled: false
+  value: true
+settingValidateCertificates:
+  enabled: false
+  value: true
+settingFollowRedirects:
+  enabled: false
+  value: true
+settingRequestTimeout:
+  enabled: false
+  value: 0
+settingHttpVersion:
+  enabled: false
+  value: auto

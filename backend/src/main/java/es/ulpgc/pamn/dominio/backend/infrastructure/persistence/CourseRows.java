@@ -1,10 +1,12 @@
 package es.ulpgc.pamn.dominio.backend.infrastructure.persistence;
 
+import es.ulpgc.pamn.dominio.backend.application.course.RatedCourse;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseAuthor;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseContent;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseMetadata;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseSummary;
 import es.ulpgc.pamn.dominio.backend.domain.course.CourseVersion;
+import es.ulpgc.pamn.dominio.backend.domain.rating.RatingSummary;
 
 import java.sql.Array;
 import java.sql.ResultSet;
@@ -38,7 +40,25 @@ final class CourseRows {
             JOIN course_versions v ON v.course_id = c.id
             JOIN users u ON u.id = c.author_id""";
 
+    /**
+     * El agregado de {@code course_ratings} por curso (alias {@code r}). {@code LEFT JOIN}: un curso sin
+     * valoraciones no tiene fila aquí. Va solo en el {@code SELECT} de la página, no en el {@code COUNT}.
+     */
+    static final String RATINGS_JOIN = """
+            LEFT JOIN (SELECT course_id, COUNT(*) AS rating_count, SUM(half_stars) AS half_star_sum
+                       FROM course_ratings GROUP BY course_id) r ON r.course_id = c.id""";
+
+    /** Las columnas de {@link #RATINGS_JOIN}, con 0 para los cursos sin valoraciones. */
+    static final String RATING_COLUMNS = """
+            COALESCE(r.rating_count, 0) AS rating_count, COALESCE(r.half_star_sum, 0) AS half_star_sum""";
+
     private CourseRows() {
+    }
+
+    /** Necesita {@link #SUMMARY_COLUMNS} y {@link #RATING_COLUMNS}; sin valoraciones da {@link RatingSummary#NONE}. */
+    static RatedCourse ratedCourse(ResultSet row) throws SQLException {
+        return new RatedCourse(summary(row),
+                new RatingSummary(row.getLong("rating_count"), row.getLong("half_star_sum")));
     }
 
     static CourseSummary summary(ResultSet row) throws SQLException {

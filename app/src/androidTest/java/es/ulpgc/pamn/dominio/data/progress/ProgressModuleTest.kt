@@ -15,7 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-// ProgressModule (Facade): un solo RoomProgressStore con tres caras. Se prueba con la base en
+// ProgressModule (Facade): un solo RoomProgressStore con cuatro caras. Se prueba con la base en
 // memoria de RoomProgressRule, nunca con la real.
 @RunWith(AndroidJUnit4::class)
 class ProgressModuleTest {
@@ -28,11 +28,12 @@ class ProgressModuleTest {
     private fun moduleWith(gateway: ProgressGateway) = ProgressModule(progress.database, progress.sessions, gateway)
 
     @Test
-    fun the_three_ports_are_the_same_object() {
+    fun the_four_ports_are_the_same_object() {
         val module = module
 
         assertSame(module.progressStore, module.enrollmentStore)
         assertSame(module.enrollmentStore, module.syncStore)
+        assertSame(module.enrollmentStore, module.enrolledCourses)
     }
 
     // Inicio (docs/tareas/inicio.md, paso 4d): el lector de inscripciones es el mismo almacén.
@@ -91,6 +92,17 @@ class ProgressModuleTest {
         val failure = failureOf { module.progressStore.markMastered(GRAPHS, "bfs") }
 
         assertIsThePortFailure(failure)
+    }
+
+    // El puerto de cursos inscritos es el mismo almacén: ve lo inscrito por el puerto de inscripciones.
+    @Test
+    fun enrolling_through_the_enrollment_store_shows_in_the_enrolled_courses() = runTest {
+        val module = module
+        progress.logInAs(ANA)
+
+        module.enrollmentStore.enroll(GRAPHS)
+
+        assertEquals(setOf(GRAPHS), module.enrolledCourses.enrolledCourseIds().first())
     }
 
     // La sesión inyectada llega al almacén: lo de ana no lo ve beto.
