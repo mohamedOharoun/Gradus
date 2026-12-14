@@ -43,7 +43,7 @@ fun HomeHeader(date: LocalDate, name: String?, initials: String, modifier: Modif
                 modifier = Modifier.semantics { heading() },
             )
         }
-        InitialsAvatar(initials, Modifier.padding(start = 16.dp))
+        InitialsAvatar(initials = initials, size = 48.dp, modifier = Modifier.padding(start = 16.dp))
     }
 }
 

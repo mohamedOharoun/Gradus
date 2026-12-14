@@ -563,4 +563,26 @@
     <string name="review_remove_message_rating_only">Se borrará tu nota. No se puede deshacer.</string>
     <string name="review_remove_confirm">Eliminar</string>
     <string name="review_removed_partial_with_reason">Tu opinión se ha borrado, pero tu nota no. %1$s</string>
+
+    <!-- Inicio (docs/tareas/inicio.md). Recuperados tras el merge de develop (2026-12-13). -->
+    <string name="home_date_pattern" translatable="false">EEEE, d \'de\' MMMM</string>
+    <string name="home_greeting">Hola, %1$s</string>
+    <string name="home_greeting_no_name">Hola</string>
+    <string name="home_your_courses">Tus cursos</string>
+    <string name="home_course_count">%1$d de %2$d</string>
+    <string name="home_course_detail">%1$s · %2$s</string>
+    <string name="home_percent">%1$d %%</string>
+    <plurals name="home_mastered_of">
+        <item quantity="one">%1$d de %2$d concepto dominado</item>
+        <item quantity="other">%1$d de %2$d conceptos dominados</item>
+    </plurals>
+    <string name="home_continue_title">Continúa donde lo dejaste</string>
+    <string name="home_next_module">Siguiente: %1$s</string>
+    <string name="home_loading">Cargando tus cursos</string>
+    <string name="home_empty_title">Todavía no estás en ningún curso</string>
+    <string name="home_empty_body">Busca uno que te interese y empieza a aprender.</string>
+    <plurals name="home_unavailable">
+        <item quantity="one">No se ha podido cargar %d curso. Comprueba la conexión.</item>
+        <item quantity="other">No se han podido cargar %d cursos. Comprueba la conexión.</item>
+    </plurals>
 </resources>
