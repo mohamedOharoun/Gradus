@@ -1,26 +1,27 @@
 # Mejora de búsqueda y filtros
 
-Rama: `dev/improve-search-filter`. Módulos: `backend/` (Java 25 + Javalin + PostgreSQL), `sharedLogic/` (KMP) y `app/` (Compose + Material 3).
+Estado: **terminada** (2026-12-14). Rama: `dev/improve-search-filter`. Módulos: `backend/` (Java 25 + Javalin + PostgreSQL), `sharedLogic/` (KMP) y `app/` (Compose + Material 3).
 
 Contrato del servidor: [`backend/docs/api-cursos.md`](../../backend/docs/api-cursos.md).
 Especificación: [`docs/especificacion.md`](../especificacion.md) («Con sesión → Buscar»).
 Base anterior: [`docs/tareas/buscar-cursos.md`](buscar-cursos.md) (terminada), [`docs/tareas/valoraciones-app.md`](valoraciones-app.md) (terminada), [`docs/tareas/etiquetas-preferidas-buscar.md`](etiquetas-preferidas-buscar.md) (sustituida por el Bloque C).
 Deuda técnica revisada: [`docs/analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md).
 
-Mockups de referencia (no se suben a commits):
+Mockups de referencia (en `assets/mockups/`):
 - `assets/mockups/search-v2.png` — pantalla **Buscar cursos** (ordenación, valoraciones y badge «Inscrito»).
 - `assets/mockups/filter-sheet-with-favorite-tags-v2.png` — hoja **Filtros** con búsqueda de etiquetas y «Tus etiquetas».
 - `assets/mockups/filter-sheet-with-no-favorite-tags-v2.png` — hoja **Filtros** sin etiquetas guardadas («Personalizar mis etiquetas ›»).
 
 ## Relevo
 
-- **Dónde estamos (2026-12-13):** Bloques A (Pasos 1–4) y B (Pasos 5–7) terminados y revisados. Pase instrumentado del Bloque B: `ScreenSearchTest` 55/55 en Pixel 9a; `mvn test` y `sharedLogic` en verde; prueba manual contra el backend local superada.
-- **Backend:** `GET /api/courses?sort=date|rating&dir=desc|asc` (por defecto `date` + `desc`; inválidos → `400` en el orden page, size, published, sort, dir). `CourseSort`, `SortDirection`, `CourseOrder.DEFAULT`; `BayesianRating` (`PRIOR_COUNT = 5`, `PRIOR_HALF_STARS = 7`) es la única fuente del prior; `CourseRepository.search(CourseSearch, CourseOrder, PageRequest): Page<RatedCourse>` en una consulta (`CourseRows.RATINGS_JOIN`) y `CourseOrderSql` con `double precision` y `NULLS LAST`.
-- **sharedLogic:** `CourseQuery.sort`/`direction` con `withSort` (mismo criterio → mismo objeto; otro → `DESC`), `withReversedDirection`; `withoutFilters()` conserva texto y orden; `HttpCourseGateway` envía `sort=rating`/`dir=asc` solo si no son los de defecto; `FakeCourseGateway` ordena antes de paginar con la misma bayesiana.
-- **app:** `SearchSortControls.kt` (`SearchResultsHeader` con el `Layout` propio `CountAndControls`, `SortMenu`, `SortDirectionButton`), `SearchActions.onSortChange`/`onToggleSortDirection`, textos `search_sort_*`, `ic_arrow_downward` (de `ic_arrow_back` girado). La posición de la lista se guarda con `rememberSaveable(search.query, status is Loading)`.
-- **Bloque A (base):** `CourseRating`, `EnrolledCourses`, `CourseRatingUpdates` y `SearchViewModel.factory(gateway, enrolledCourses, ratingUpdates)`.
-- **Deuda:** `SearchViewModel` en 262 líneas (II.3.3): lo nuevo del Bloque C va a `FilterSheetState` en `sharedLogic`. `:app:lintDebug` sigue fallando por el `NewApi` previo de `LanguageSetting.kt:39`.
-- **Siguiente:** Paso 11, cierre de la rama: batería completa (`mvn test`, `sharedLogic` + iOS, `:app:testDebugUnitTest`, pase instrumentado del Bloque C ya hecho en el 10c con 151 en verde), prueba manual en el emulador contra el backend real (incluidos los puntos (a)–(d) del 10c: «Personalizar mis etiquetas ›» sin cerrar la hoja, sugerencias «p8b», TalkBack en la fila de carga y el texto nuevo de Ajustes), `docs/especificacion.md` §5, `etiquetas-preferidas-buscar.md` como sustituida y Relevo final. Bloque C terminado: pasos 8, 9 y 10 aprobados.
+- **Bloque A (tarjetas):** valoración (`CourseRating`) y badge «Inscrito» (`EnrolledCourses`) en `CourseCard`; la valoración se actualiza al volver de la ficha (`CourseRatingUpdates`).
+- **Bloque B (orden):** `GET /api/courses?sort=date|rating&dir=desc|asc` con media bayesiana en SQL (`BayesianRating`, `CourseOrderSql`), `CourseQuery.sort`/`direction` y controles ↓/↑ en Buscar (`SearchSortControls.kt`).
+- **Bloque C (etiquetas):** `GET /api/courses/tags?q=` (`SuggestCourseTags`), `CourseTagGateway`, buscador `#` en la hoja de filtros (`TagSearch`, `TagSearchRunner`, `TagFilterSection.kt`) y «Tus etiquetas» o enlace a Etiquetas preferidas sin cerrar la hoja.
+- **Cifras finales (2026-12-14):** `mvn test` 1532; `sharedLogic` 1960 (iOS compila sin avisos); `:app:testDebugUnitTest` 987; instrumentados: Bloque A 103, Bloque B `ScreenSearchTest` 55 y Bloque C 151; lint solo con `LanguageSetting.kt:39` e `InSpanishTest.kt:36`.
+- **Datos de prueba:** los cursos «Prueba 8b · C1…C5» y su cuenta siguen en la base de desarrollo; solo se quitan con `./gradus.sh reset`.
+- **Deuda:** `SearchViewModel` con 284 líneas (II.3.3); los dos errores previos de lint; sin tests de integración JDBC (II.1.3); Inicio todavía no usa las etiquetas preferidas.
+- **Deuda de documentación:** `docs/especificacion.md`: la ficha del curso aún dice «sin valoraciones ni marcador».
+- **Siguiente:** el PR de la rama a `main` (lo abrimos nosotros).
 
 ## Acuerdos de flujo (Bloques A, B y C)
 
@@ -161,7 +162,7 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 
 ### Cierre
 
-- [ ] **11. Batería completa, prueba manual y documentación**
+- [x] **11. Batería completa, prueba manual y documentación**
   - Ejecutar `mvn test`, `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`, `./gradlew :app:testDebugUnitTest :app:lintDebug` y tests instrumentados relevantes.
   - Prueba manual en emulador contra backend real (valoraciones, «Inscrito», refresco al volver de la ficha, los 4 órdenes, buscador de etiquetas, «Tus etiquetas» y enlace a «Personalizar mis etiquetas»).
   - Actualizar `docs/especificacion.md` (§5 Buscar) y marcar `docs/tareas/etiquetas-preferidas-buscar.md` como sustituida.
@@ -199,6 +200,8 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Paso 10b aprobado en la segunda revisión cruzada (sin `hint` en `SectionTitle`, test de todas las sugerencias elegidas = fila «Ninguna etiqueta coincide», tests de espacio vertical 0 en los dos `FlowRow`, indicador de carga fuera de la semántica fusionada). `*.search.*` 213 en verde; los instrumentados solo compilan (pase en el 10c). Lint comprobado por el Planificador: informe posterior a la última edición, sin avisos en las líneas ni ficheros del 10b; errores previos `LanguageSetting.kt:39` e `InSpanishTest.kt:36`.
 - **2026-12-13:** Paso 10c implementado, pendiente de revisión (`onOpenPreferredTags` → `Route.PreferredTags` con la función recordada y protegida con `onlyWhenResumed`, sin cerrar la hoja; `actions(onOpenPreferredTags = {}, onCourseClick)` con `onCourseClick` el último; `tags_soon` → `tags_shown_in_search` es/en; quitados `TagSuggestions`, `showingAll`, `visibleTags`, `canShowAll`, `showAll`, `onShowAllTags` y `SelectableTagChip`, y `FilterSheetState.open(applied)`; `sharedLogic` 1960 y `testDebugUnitTest` 987 en verde; `lintDebug` solo con `LanguageSetting.kt:39` e `InSpanishTest.kt:36`; pase instrumentado: `FilterSheetTest` 63, `FilterChipsTest` 14, `ScreenSettingsTest` 18 y `ScreenSearchTest` 56, tras ajustar `the_sheet_reports_through_the_screen_actions` a la hoja nueva; falta la prueba manual en el emulador).
 - **2026-12-13:** Paso 10c aprobado en la revisión cruzada (sin bloqueantes; los dos comentarios obsoletos «Pronto» de `SettingsContent` y `ScreenPreferredTags` ya corregidos). `sharedLogic` 1960 y `:app:testDebugUnitTest` 987 (la cifra prevista de 984 partía de una base sin los 3 tests de `FilterTextsTest` del 10b), lint sin avisos nuevos, pase instrumentado 151 en verde (`FilterSheetTest` 63, `ScreenSearchTest` 56, `FilterChipsTest` 14, `ScreenSettingsTest` 18). Paso 10 completo. Queda para el Paso 11 la prueba manual (a)–(d).
+- **2026-12-14:** Paso 11 implementado, pendiente de revisión. Batería completa: `mvn test` 1532, `:sharedLogic:testAndroidHostTest` 1960, `compileKotlinIosSimulatorArm64` sin fallos ni avisos de código, `:app:testDebugUnitTest` 987, todos en verde con `--rerun`; `:app:lintDebug` solo con los dos errores previos (`LanguageSetting.kt:39` e `InSpanishTest.kt:36`) y sin avisos nuevos. Instrumentados sin repetir (Progreso): Bloque A 103, Bloque B `ScreenSearchTest` 55 y Bloque C 151. Prueba manual en el emulador contra el backend real (Bloques A, B y C, puntos (a)–(d)): superada por los estudiantes, todo funcionó. Documentación: `especificacion.md` §5 Buscar y la línea de Ajustes, `etiquetas-preferidas-buscar.md` como sustituida en Buscar, nota en la decisión N de `ajustes.md` y Relevo final. `[ ] 11` sin marcar.
+- **2026-12-14:** Paso 11 aprobado en la revisión cruzada (solo documentación; código sin cambios). Corregida la cifra de `SearchViewModel` en el Relevo a 284 líneas reales tras el 10c. **Tarea terminada**: los 11 pasos aprobados.
 ## Siguiente paso
 
-**Paso 11** (cierre de toda la rama).
+**PR de la rama `dev/improve-search-filter` a `main`** (lo abrimos nosotros). Todos los pasos están aprobados.
