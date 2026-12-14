@@ -17,11 +17,11 @@ Mockups de referencia (en `assets/mockups/`):
 - **Bloque A (tarjetas):** valoración (`CourseRating`) y badge «Inscrito» (`EnrolledCourses`) en `CourseCard`; la valoración se actualiza al volver de la ficha (`CourseRatingUpdates`).
 - **Bloque B (orden):** `GET /api/courses?sort=date|rating&dir=desc|asc` con media bayesiana en SQL (`BayesianRating`, `CourseOrderSql`), `CourseQuery.sort`/`direction` y controles ↓/↑ en Buscar (`SearchSortControls.kt`).
 - **Bloque C (etiquetas):** `GET /api/courses/tags?q=` (`SuggestCourseTags`), `CourseTagGateway`, buscador `#` en la hoja de filtros (`TagSearch`, `TagSearchRunner`, `TagFilterSection.kt`) y «Tus etiquetas» o enlace a Etiquetas preferidas sin cerrar la hoja.
-- **Cifras finales (2026-12-14):** `mvn test` 1532; `sharedLogic` 1960 (iOS compila sin avisos); `:app:testDebugUnitTest` 987; instrumentados: Bloque A 103, Bloque B `ScreenSearchTest` 55 y Bloque C 151; lint solo con `LanguageSetting.kt:39` e `InSpanishTest.kt:36`.
+- **Cifras finales (2026-12-14):** `mvn test` 1532; `sharedLogic` 1960 (iOS compila sin avisos); `:app:testDebugUnitTest` 987; instrumentados: Bloque A 103, Bloque B `ScreenSearchTest` 55 y Bloque C 151; Yaak («Cursos · Consulta») con 8 peticiones nuevas (`sort`/`dir` y `/api/courses/tags`); lint solo con `LanguageSetting.kt:39` e `InSpanishTest.kt:36`.
 - **Datos de prueba:** los cursos «Prueba 8b · C1…C5» y su cuenta siguen en la base de desarrollo; solo se quitan con `./gradus.sh reset`.
 - **Deuda:** `SearchViewModel` con 284 líneas (II.3.3); los dos errores previos de lint; sin tests de integración JDBC (II.1.3); Inicio todavía no usa las etiquetas preferidas.
 - **Deuda de documentación:** `docs/especificacion.md`: la ficha del curso aún dice «sin valoraciones ni marcador».
-- **Siguiente:** el PR de la rama a `main` (lo abrimos nosotros).
+- **Siguiente:** el PR de la rama a `develop` (lo abrimos nosotros).
 
 ## Acuerdos de flujo (Bloques A, B y C)
 
@@ -202,6 +202,8 @@ Cada paso sigue `AGENTS.md`: proponer detalles y tests → esperar OK → implem
 - **2026-12-13:** Paso 10c aprobado en la revisión cruzada (sin bloqueantes; los dos comentarios obsoletos «Pronto» de `SettingsContent` y `ScreenPreferredTags` ya corregidos). `sharedLogic` 1960 y `:app:testDebugUnitTest` 987 (la cifra prevista de 984 partía de una base sin los 3 tests de `FilterTextsTest` del 10b), lint sin avisos nuevos, pase instrumentado 151 en verde (`FilterSheetTest` 63, `ScreenSearchTest` 56, `FilterChipsTest` 14, `ScreenSettingsTest` 18). Paso 10 completo. Queda para el Paso 11 la prueba manual (a)–(d).
 - **2026-12-14:** Paso 11 implementado, pendiente de revisión. Batería completa: `mvn test` 1532, `:sharedLogic:testAndroidHostTest` 1960, `compileKotlinIosSimulatorArm64` sin fallos ni avisos de código, `:app:testDebugUnitTest` 987, todos en verde con `--rerun`; `:app:lintDebug` solo con los dos errores previos (`LanguageSetting.kt:39` e `InSpanishTest.kt:36`) y sin avisos nuevos. Instrumentados sin repetir (Progreso): Bloque A 103, Bloque B `ScreenSearchTest` 55 y Bloque C 151. Prueba manual en el emulador contra el backend real (Bloques A, B y C, puntos (a)–(d)): superada por los estudiantes, todo funcionó. Documentación: `especificacion.md` §5 Buscar y la línea de Ajustes, `etiquetas-preferidas-buscar.md` como sustituida en Buscar, nota en la decisión N de `ajustes.md` y Relevo final. `[ ] 11` sin marcar.
 - **2026-12-14:** Paso 11 aprobado en la revisión cruzada (solo documentación; código sin cambios). Corregida la cifra de `SearchViewModel` en el Relevo a 284 líneas reales tras el 10c. **Tarea terminada**: los 11 pasos aprobados.
+- **2026-12-14:** Añadidas al workspace de Yaak (`backend/yaak/workspace/`, carpeta `fl_jjUAUPZHxR`) las 8 peticiones de `sort`/`dir` en `GET /api/courses` y `GET /api/courses/tags?q=`. Revisión cruzada aprobada (142 YAML válidos, IDs y `sortPriority` 23.0–30.0 únicos, formato de fechas sin `Z`).
+
 ## Siguiente paso
 
-**PR de la rama `dev/improve-search-filter` a `main`** (lo abrimos nosotros). Todos los pasos están aprobados.
+**PR de la rama `dev/improve-search-filter` a `develop`** (lo abrimos nosotros). Todos los pasos están aprobados.
