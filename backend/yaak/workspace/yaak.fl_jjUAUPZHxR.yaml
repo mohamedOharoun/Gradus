@@ -7,7 +7,7 @@ workspaceId: wk_kGqZSBRAjF
 folderId: null
 authentication: {}
 authenticationType: null
-description: 'GET /api/courses, /api/courses/{id} y /api/courses/{id}/versions/{version} (§4.3, §4.5). Son públicas: no llevan token, salvo «Publicar el ejemplo completo (201)», que usa el de «Inicio de sesión de la autora» de «Cursos · Publicación». Envía primero esa petición: las de ver una versión usan su id. Para comprobar que el SHA-256 del content devuelto coincide con el publicado, ver backend/docs/tareas/publicacion-cursos.md.'
+description: 'GET /api/courses, /api/courses/tags, /api/courses/{id} y /api/courses/{id}/versions/{version} (§4.3, §4.5). Son públicas: no llevan token, salvo «Publicar el ejemplo completo (201)», que usa el de «Inicio de sesión de la autora» de «Cursos · Publicación». Envía primero esa petición: las de ver una versión usan su id. Para comprobar que el SHA-256 del content devuelto coincide con el publicado, ver backend/docs/tareas/publicacion-cursos.md.'
 headers: []
 name: Cursos · Consulta
 sortPriority: 5.0
