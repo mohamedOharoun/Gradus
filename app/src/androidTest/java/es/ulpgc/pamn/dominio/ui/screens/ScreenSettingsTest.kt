@@ -63,10 +63,10 @@ class ScreenSettingsTest {
     private val switch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
 
     @Test
-    fun the_title_and_the_four_sections_are_headings() {
+    fun the_title_and_the_five_sections_are_headings() {
         show()
 
-        val headings = listOf("Ajustes", "CUENTA", "APARIENCIA E IDIOMA", "TEMAS QUE TE INTERESAN", "SESIÓN")
+        val headings = listOf("Ajustes", "CUENTA", "APARIENCIA E IDIOMA", "RECORDATORIOS", "TEMAS QUE TE INTERESAN", "SESIÓN")
         composeRule.onAllNodes(isHeading()).assertCountEquals(headings.size)
         headings.forEach { composeRule.onNode(isHeading() and hasText(it)).assertExists() }
     }
@@ -125,14 +125,14 @@ class ScreenSettingsTest {
         assertEquals(1, opens)
     }
 
-    // Ya se puede tocar todo: perfil, contraseña, modo oscuro, idioma, etiquetas, cerrar sesión y eliminar la cuenta.
+    // Ya se puede tocar todo: perfil, contraseña, modo oscuro, idioma, algoritmo, hora, etiquetas, cerrar sesión y eliminar la cuenta.
     @Test
     fun everything_can_be_touched() {
         show()
 
         composeRule.onAllNodes(hasClickAction() and SemanticsMatcher("activado") {
             !it.config.contains(SemanticsProperties.Disabled)
-        }).assertCountEquals(7)
+        }).assertCountEquals(9)
     }
 
     @Test

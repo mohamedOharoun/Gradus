@@ -1,6 +1,6 @@
 # Recordatorios de cursos (SM-2, Leitner y FSRS) y «Pausar curso»
 
-Estado: **en curso — Paso 0, Bloque A y Bloque B aprobados (Pasos 0 a 4); toca el Paso 5 (Bloque C)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
+Estado: **en curso — Paso 0, Bloque A, Bloque B y Paso 5 aprobados (Pasos 0 a 5); toca el Paso 6 (Bloque C)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
 
 Especificación: [`docs/especificacion.md`](../especificacion.md) (§4.7, §5 Inicio/Ajustes/Ficha y §9 Anillo 1).
 Arquitectura de progreso: [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md).
@@ -8,9 +8,9 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 
 ## Relevo
 
-- **Dónde estamos (2026-12-15):** Bloques A (`sharedLogic`) y B (`app/data/`) cerrados. Todo funciona por debajo, pero ninguna pantalla lo usa todavía. **Siguiente: Paso 5 (Ajustes).** Sin dependencias nuevas en Gradle; `POST_NOTIFICATIONS` ya está en el manifest.
+- **Dónde estamos (2026-12-15):** Bloques A (`sharedLogic`) y B (`app/data/`) cerrados. Del Bloque C está hecho Ajustes (Paso 5); la ficha, los ejercicios e Inicio aún no usan los recordatorios. **Siguiente: Paso 6a (refactor de `CourseDetailHeader.kt`).** Sin dependencias nuevas en Gradle; `POST_NOTIFICATIONS` ya está en el manifest.
 - **Entradas de `AppContainer`:** almacenes `reminderStore`, `coursePauseStore` y `settingsStore`; casos de uso `toggleCourseReminder.setEnabled(courseId, enabled)`, `recordCoursePractice.record(courseId, grade)`, `changeReminderTime.change(time)` y `toggleCoursePause.setPaused(courseId, paused)`. Los cuatro son `suspend` y **ya reprograman la alarma**: la interfaz no llama a `sync()`.
-- **Ajustes (Paso 5):** se lee `settingsStore.settings.value.reminderAlgorithm` / `.reminderTime` (por defecto `SM2` y 19:00). El algoritmo se cambia con `settingsStore.setReminderAlgorithm(...)` y la hora **siempre** con `changeReminderTime`, no con `setReminderTime`, que no mueve las fechas.
+- **Piezas del Paso 5 para reutilizar:** `formatReminderTime(time, is24Hour, locale)` (`ui/screens/settings/ReminderTexts.kt`) para escribir la hora, el icono `ic_repeat` y, en los tests JVM, `ui/testing/ReminderTestFakes.kt`.
 - **Ficha y ejercicios (Paso 6):** `reminderStore.reminder(courseId)` emite `CourseReminder(courseId, enabled, state)` o null; la próxima fecha es `state.nextDueAt`. `coursePauseStore.paused(courseId)` da la pausa. La nota sale de `ModuleStudy.reviewGrade()` (null si no toca anotar). `CourseDetailViewModel` ya recibe `reminderSync`, solo para la baja.
 - **Inicio (Paso 7):** `dueReminders(reminders, pausedCourseIds, now)` con `reminderStore.reminders()` y `coursePauseStore.pausedCourseIds()`; `homeSummary(enrolled, pausedCourseIds)` y `HomeSummary.pausedCourses`. `CourseCopyStore.loadCourse(id)` lee un curso sin red.
 - **Aviso → app (Paso 7):** `EXTRA_REMINDER_COURSE_ID` (`data/reminder/ReminderIntents.kt`) trae el curso si vence uno; si vencen varios, no hay extra y se abre Inicio. `MainActivity` aún no lo lee. Sus `flags` hacen que, con la app abierta, llegue a `onNewIntent`.
@@ -194,7 +194,7 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 
 ### Bloque C — Interfaz y navegación (`app/ui/`)
 
-- [ ] **5. Ajustes: sección «Recordatorios» (algoritmo y hora preferida)** (`app/ui/screens/settings/`). *Esfuerzo sugerido:* medio.
+- [x] **5. Ajustes: sección «Recordatorios» (algoritmo y hora preferida)** (`app/ui/screens/settings/`). *Esfuerzo sugerido:* medio.
   - Añadir textos ES/EN en `values/strings.xml` y `values-en/strings.xml` (título de sección, algoritmo, nombres y descripciones breves de SM-2 / Leitner / FSRS, hora preferida, TalkBack).
   - Nuevo componente `ReminderAlgorithmDialog` (patrón `RadioButton` + `selectableGroup`, como `LanguageDialog`) y selector de hora (`TimePicker` de Material 3 dentro de diálogo accesible).
   - Ampliar `SettingsScreenState`, `SettingsActions`, `SettingsViewModel` (inyectando `ChangeReminderTime` para la hora y `SettingsStore` para el algoritmo), `SettingsContent` y `SettingsDestination`.
@@ -203,6 +203,7 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
   - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y compilación de instrumentados en verde.
 
 - [ ] **6. Ficha del curso (pausa + recordatorio) y actualización automática en `ExerciseViewModel`** (`app/ui/screens/detail/`, `app/ui/screens/exercise/`). *Esfuerzo sugerido:* alto.
+  - **Subpasos:** [ ] 6a refactor de la cabecera · [ ] 6b pausa y badge · [ ] 6c recordatorio y permiso · [ ] 6d `ExerciseViewModel`.
   - **Refactor previo (deuda `II.3.2`):** extraer previews y subbloques de `CourseDetailHeader.kt` (403 líneas) a ficheros hermanos dentro de `ui/screens/detail/` sin cambiar comportamiento, para mantener los ficheros pequeños.
   - **«Pausar curso» / «Reanudar curso»:** conectar el ítem del menú `⋮` con `ToggleCoursePause` desde `CourseDetailViewModel`, alternando texto («Pausar curso» ↔ «Reanudar curso») y mostrando un chip/badge «Pausado» en la cabecera cuando proceda.
   - **Recordatorio del curso:** añadir control en la ficha de curso inscrito (fila/interruptor o ítem dedicado mostrando el estado y la próxima fecha programada, p. ej. «Próximo recordatorio: mañana · 19:00» o «Silenciado mientras el curso esté pausado»). Al activarlo en Android 13+, pedir `POST_NOTIFICATIONS` con flujo amable (explicación + abrir ajustes del sistema si se deniega permanentemente, sin impedir guardar el recordatorio).
@@ -253,7 +254,8 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 - **2026-12-15:** Subpaso 4a implementado y **aprobado en revisión cruzada** (segunda ronda), con 9 tests JVM y 21 instrumentados en verde en Android 17. Si vencen varios cursos sale un solo aviso con la lista, que abre la app sin `EXTRA_REMINDER_COURSE_ID`; con uno solo, lleva el extra. La comprobación de `POST_NOTIFICATIONS` con `ContextCompat` vale también antes de Android 13. La revisión corrigió una carrera en los tests: cancelar notificaciones es asíncrono. Pendiente de prueba manual en el Paso 7: que tras dos avisos de cursos distintos se abra el del segundo (`FLAG_UPDATE_CURRENT`).
 - **2026-12-15:** Subpaso 4b implementado y **aprobado en revisión cruzada** (segunda ronda): `CourseCopyStore.loadCourse`, `WorkReminderScheduler` (`delayMillisUntil` hacia arriba y nunca negativo), `NotifyDueReminders`, `ReminderWorker`, `ReminderModule` y los accesos de `AppContainer`, que comparte una sola `RoomCourseCopyStore`. `NotifyDueReminders` avisa **antes** de `sync()`, porque el REPLACE cancela el propio worker. La prueba de extremo a extremo confirma que no se pierde ni el aviso ni la alarma siguiente. Tests nuevos en verde: 5 en `sharedLogic`, 29 en la JVM y 14 instrumentados. El pase instrumentado de lo afectado (48 tests en Android 17, con `AppContainerTest`, `WorkSyncRequesterTest` y `ProgressSyncWorkerTest`) también pasa, con 0 errores de Lint. La revisión solo pidió tests: que `loadCourse` propague los fallos del almacén y que `ReminderModule` use su reloj.
 - **2026-12-15:** Subpaso 4c implementado y **aprobado en revisión cruzada** (primera ronda): `ReminderSyncLauncher` (en `appScope`; un fallo no cierra la app), `CourseReminderDao.deleteReminders` y `UserRemindersCleaner`, conectados en `StartViewModel`, `CourseDetailViewModel` y `DeleteAccountViewModel`. Pase de cierre: 2212 tests de `sharedLogic`, 1088 de `app` en la JVM y, en Android 17, 237 de `data.progress` y `data.reminder` más 42 de `SharedPreferencesSettingsStoreTest`, `AppContainerTest` e `InSpanishTest`; todo en verde y con 0 errores de Lint. Sin probar en Android 10, porque no hay emulador con API 29. Deuda anterior a esta tarea: si falla la limpieza local al eliminar la cuenta, la excepción se escapa y no se cierra la sesión. **Con esto queda cerrado el Bloque B.**
+- **2026-12-15:** Paso 5 implementado y **aprobado en revisión cruzada** (segunda ronda): sección «Recordatorios» en Ajustes, entre Apariencia e Intereses. El diálogo de hora es un `AlertDialog` y no un `TimePickerDialog` porque el contenido de este no se desplaza en Material 3 1.4.0; el reloj va siempre en vertical y el botón de modo, encima. `TimeInput` ignora una hora fuera de rango y trata un campo vacío como 0: dos tests lo fijan por si cambia al actualizar Material 3. La revisión pidió botones de 48 dp y reforzar tests (giro, vuelta al reloj y 12 h). 46 tests JVM y 44 instrumentados en verde en Android 17, con 0 errores de Lint. Diálogo de hora revisado en horizontal y con letra al 200 %.
 
 ## Siguiente paso
 
-**Paso 5 (Bloque C · `app/ui/screens/settings/`):** sección «Recordatorios» en Ajustes, con el algoritmo y la hora preferida. Ver «Relevo».
+**Paso 6a (Bloque C · `app/ui/screens/detail/`):** dividir `CourseDetailHeader.kt` sin cambiar su comportamiento, antes de añadir la pausa y el recordatorio. Ver «Relevo».

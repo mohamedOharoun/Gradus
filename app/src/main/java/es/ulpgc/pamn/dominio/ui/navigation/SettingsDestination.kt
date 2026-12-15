@@ -19,6 +19,7 @@ import es.ulpgc.pamn.dominio.ui.screens.settings.DeleteAccountDialog
 import es.ulpgc.pamn.dominio.ui.screens.settings.DeleteAccountState
 import es.ulpgc.pamn.dominio.ui.screens.settings.DeleteAccountViewModel
 import es.ulpgc.pamn.dominio.ui.screens.settings.LanguageDialog
+import es.ulpgc.pamn.dominio.ui.screens.settings.ReminderPicker
 import es.ulpgc.pamn.dominio.ui.screens.settings.SettingsActions
 import es.ulpgc.pamn.dominio.ui.screens.settings.SettingsScreenState
 import es.ulpgc.pamn.dominio.ui.screens.settings.SettingsState
@@ -36,6 +37,7 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
             AppContainer.sessionStore,
             AppContainer.settingsStore,
             AppContainer.languageSetting,
+            AppContainer.changeReminderTime,
             AppContainer.sessionSignOut,
         ),
     )
@@ -68,6 +70,8 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
                 preferredTags = appSettings.preferredTags.values,
                 language = settingsViewModel.language,
                 canChooseLanguage = settingsViewModel.canChooseLanguage,
+                reminderAlgorithm = appSettings.reminderAlgorithm,
+                reminderTime = appSettings.reminderTime,
             ),
             actions = SettingsActions(
                 onDarkModeChange = settingsViewModel::onDarkModeChange,
@@ -77,6 +81,8 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
                 onDeleteAccount = deleteViewModel::onOpen,
                 onEditTags = dropUnlessResumed { navController.navigate(Route.PreferredTags) },
                 onChooseLanguage = settingsViewModel::onOpenLanguage,
+                onChooseReminderAlgorithm = { settingsViewModel.onOpenReminderPicker(ReminderPicker.ALGORITHM) },
+                onChooseReminderTime = { settingsViewModel.onOpenReminderPicker(ReminderPicker.TIME) },
             ),
             modifier = modifier,
         )
@@ -90,6 +96,16 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
             onDismiss = settingsViewModel::onDismissLanguage,
         )
     }
+
+    // Encima de Ajustes: algoritmo de repaso u hora preferida (recordatorios.md, paso 5).
+    RemindersDialogs(
+        picker = settingsViewModel.reminderPicker,
+        algorithm = appSettings.reminderAlgorithm,
+        time = appSettings.reminderTime,
+        onAlgorithmChosen = settingsViewModel::onReminderAlgorithmChosen,
+        onTimeChosen = settingsViewModel::onReminderTimeChosen,
+        onDismiss = settingsViewModel::onDismissReminderPicker,
+    )
 
     // Encima de Ajustes. Al eliminarse la cuenta o caducar la sesión, GradusNavHost saca de Main.
     when (val delete = deleteViewModel.state) {

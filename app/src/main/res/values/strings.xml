@@ -92,6 +92,20 @@
     <string name="settings_dark_mode">Modo oscuro</string>
     <string name="settings_preferred_tags">Etiquetas preferidas</string>
     <string name="settings_log_out">Cerrar sesión</string>
+    <!-- Ajustes: recordatorios (recordatorios.md, paso 5) -->
+    <string name="settings_section_reminders">Recordatorios</string>
+    <string name="reminder_algorithm_label">Algoritmo de repaso</string>
+    <string name="reminder_algorithm_note">Decide cuántos días pasan entre un repaso y el siguiente. Si lo cambias, las fechas ya programadas no se mueven: se usa desde tu próxima práctica.</string>
+    <string name="reminder_algorithm_sm2_name">SM-2</string>
+    <string name="reminder_algorithm_sm2_description">La espera crece con cada aprobado: más si te resulta fácil y menos si te cuesta.</string>
+    <string name="reminder_algorithm_leitner_name">Leitner</string>
+    <string name="reminder_algorithm_leitner_description">Cinco cajas con esperas fijas, de 1 a 30 días. Si te sale bien, subes de caja; si suspendes, vuelves a la primera.</string>
+    <string name="reminder_algorithm_fsrs_name">FSRS</string>
+    <string name="reminder_algorithm_fsrs_description">Calcula cuánto recuerdas y te avisa antes de que lo olvides.</string>
+    <string name="reminder_time_label">Hora preferida</string>
+    <string name="reminder_time_note">Te avisaremos hacia esta hora. Los próximos recordatorios pasan a la hora nueva.</string>
+    <string name="reminder_mode_type">Escribir la hora</string>
+    <string name="reminder_mode_clock">Elegir en el reloj</string>
     <string name="action_change">Cambiar</string>
     <string name="action_edit">Editar</string>
     <string name="action_add">Añadir</string>

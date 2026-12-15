@@ -5,9 +5,11 @@ import es.ulpgc.pamn.dominio.account.FakeAccountGateway
 import es.ulpgc.pamn.dominio.account.InMemorySessionStore
 import es.ulpgc.pamn.dominio.account.LogOutOutcome
 import es.ulpgc.pamn.dominio.account.Session
+import es.ulpgc.pamn.dominio.data.session.SessionSignOut
 import es.ulpgc.pamn.dominio.settings.AppLanguage
 import es.ulpgc.pamn.dominio.settings.AppSettings
 import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
+import es.ulpgc.pamn.dominio.ui.testing.ReminderTestKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -46,9 +48,17 @@ class SettingsViewModelTest {
     private val settings = InMemorySettingsStore()
     private val language = FakeLanguageSetting()
 
+    private val reminderKit = ReminderTestKit(sessions, settings)
+
+    // Un solo sitio donde se construye el ViewModel (los recordatorios se prueban en SettingsViewModelRemindersTest).
+    private fun viewModel(
+        gateway: FakeAccountGateway = FakeAccountGateway(),
+        signOut: SessionSignOut = SessionSignOut { sessions.clear() },
+    ) = SettingsViewModel(gateway, sessions, settings, language, reminderKit.changeReminderTime, signOut)
+
     private suspend fun TestScope.loggedIn(gateway: FakeAccountGateway = FakeAccountGateway()): SettingsViewModel {
         sessions.save(session)
-        val viewModel = SettingsViewModel(gateway, sessions, settings, language)
+        val viewModel = viewModel(gateway)
         runCurrent()
         return viewModel
     }
@@ -58,7 +68,7 @@ class SettingsViewModelTest {
     @Test
     fun `it starts loading`() = runTest {
         sessions.save(session)
-        assertEquals(SettingsState.Loading, SettingsViewModel(FakeAccountGateway(), sessions, settings, language).state)
+        assertEquals(SettingsState.Loading, viewModel().state)
     }
 
     @Test
@@ -69,7 +79,7 @@ class SettingsViewModelTest {
     // No debería pasar (a Ajustes se llega con sesión), pero si no la hay, se sale a Bienvenida.
     @Test
     fun `without a session it is logged out`() = runTest {
-        val viewModel = SettingsViewModel(FakeAccountGateway(), sessions, settings, language)
+        val viewModel = viewModel()
         runCurrent()
 
         assertEquals(SettingsState.LoggedOut, viewModel.state)
@@ -192,8 +202,7 @@ class SettingsViewModelTest {
     fun `logging out uses the voluntary SessionSignOut command`() = runTest {
         sessions.save(session)
         var voluntarySignOuts = 0
-        val viewModel = SettingsViewModel(
-            FakeAccountGateway(), sessions, settings, language,
+        val viewModel = viewModel(
             signOut = {
                 voluntarySignOuts++
                 sessions.clear()
@@ -214,7 +223,7 @@ class SettingsViewModelTest {
     fun `logging out before the profile is loaded does nothing`() = runTest {
         sessions.save(session)
         val gateway = FakeAccountGateway()
-        val viewModel = SettingsViewModel(gateway, sessions, settings, language)
+        val viewModel = viewModel(gateway)
 
         viewModel.onLogOut()
         runCurrent()
