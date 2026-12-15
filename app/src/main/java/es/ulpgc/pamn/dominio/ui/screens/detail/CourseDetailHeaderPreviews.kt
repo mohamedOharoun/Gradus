@@ -23,6 +23,7 @@ private fun CourseDetailHeaderUnenrolledPreview() {
             state = CourseDetailState.Ready(previewPublishedCourse, enrolled = false),
             rating = null,
             onBack = {},
+            onTogglePause = {},
             onOpenUnenrollDialog = {},
             onOpenOpinions = {},
         )
@@ -40,6 +41,7 @@ private fun CourseDetailHeaderWithRatingPreview() {
                 state = CourseDetailState.Ready(previewPublishedCourse, enrolled = false),
                 rating = rating,
                 onBack = {},
+                onTogglePause = {},
                 onOpenUnenrollDialog = {},
                 onOpenOpinions = {},
             )
@@ -47,6 +49,7 @@ private fun CourseDetailHeaderWithRatingPreview() {
                 state = CourseDetailState.Ready(previewPublishedCourse, mastered = demoMastered, enrolled = true),
                 rating = rating,
                 onBack = {},
+                onTogglePause = {},
                 onOpenUnenrollDialog = {},
                 onOpenOpinions = {},
             )
@@ -66,6 +69,29 @@ private fun CourseDetailHeaderEnrolledPreview() {
             ),
             rating = null,
             onBack = {},
+            onTogglePause = {},
+            onOpenUnenrollDialog = {},
+            onOpenOpinions = {},
+        )
+    }
+}
+
+// Inscrito y pausado: el badge «Pausado» sale debajo del autor y la nota.
+@LightDarkPreviews
+@Composable
+private fun CourseDetailHeaderPausedPreview() {
+    val rating = HeaderRating(VisibleAverage.of(4.5)!!, count = 18)
+    GradusTheme {
+        CourseDetailHeader(
+            state = CourseDetailState.Ready(
+                course = previewPublishedCourse,
+                mastered = demoMastered,
+                enrolled = true,
+                paused = true,
+            ),
+            rating = rating,
+            onBack = {},
+            onTogglePause = {},
             onOpenUnenrollDialog = {},
             onOpenOpinions = {},
         )
@@ -80,6 +106,7 @@ private fun CourseDetailHeaderNoPublicationPreview() {
             state = CourseDetailState.Ready(demoCourse, enrolled = false),
             rating = null,
             onBack = {},
+            onTogglePause = {},
             onOpenUnenrollDialog = {},
             onOpenOpinions = {},
         )

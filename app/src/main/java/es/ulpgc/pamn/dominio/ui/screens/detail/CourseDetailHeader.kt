@@ -23,17 +23,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import es.ulpgc.pamn.dominio.ui.components.BackButton
+import es.ulpgc.pamn.dominio.ui.components.PausedBadge
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.publishedAfterRatingText
 import es.ulpgc.pamn.dominio.ui.text.asString
 
 // Cabecera tintada de la ficha de un curso (docs/tareas/ficha-curso-ui.md, tareas C3–C4).
 // Sin estado de negocio: recibe CourseDetailState.Ready y avisa hacia fuera con lambdas.
 // `rating` es la línea «★ 4,5 (18)» (null: no se ve) y `onOpenOpinions` lleva a la pestaña «Opiniones».
+// Si está inscrito y pausado, debajo del autor y la nota sale el badge «Pausado».
 @Composable
 fun CourseDetailHeader(
     state: CourseDetailState.Ready,
     rating: HeaderRating?,
     onBack: () -> Unit,
+    onTogglePause: () -> Unit,
     onOpenUnenrollDialog: () -> Unit,
     onOpenOpinions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -56,7 +60,9 @@ fun CourseDetailHeader(
             ) {
                 HeaderTopBar(
                     showMenu = state.enrolled,
+                    paused = state.paused,
                     onBack = onBack,
+                    onTogglePause = onTogglePause,
                     onOpenUnenrollDialog = onOpenUnenrollDialog,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -74,6 +80,7 @@ fun CourseDetailHeader(
                         )
                     }
                     if (rating != null) RatingLine(state, rating, onOpenOpinions)
+                    if (state.enrolled && state.paused) PausedBadge(Modifier.padding(top = 4.dp))
                 }
                 if (state.enrolled) {
                     // Con la línea de la nota, «Publicado en…» va en esa misma línea (como la captura).
@@ -82,6 +89,32 @@ fun CourseDetailHeader(
                     UnenrolledStats(state)
                 }
             }
+        }
+    }
+}
+
+// Flecha de volver y, si está inscrito, el menú «⋮». Solo la usa la cabecera.
+@Composable
+private fun HeaderTopBar(
+    showMenu: Boolean,
+    paused: Boolean,
+    onBack: () -> Unit,
+    onTogglePause: () -> Unit,
+    onOpenUnenrollDialog: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BackButton(onClick = onBack)
+        if (showMenu) {
+            CourseOptionsMenu(
+                paused = paused,
+                onTogglePause = onTogglePause,
+                onOpenUnenrollDialog = onOpenUnenrollDialog,
+            )
         }
     }
 }

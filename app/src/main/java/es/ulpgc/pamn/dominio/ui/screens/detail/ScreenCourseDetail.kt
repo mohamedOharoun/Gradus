@@ -97,6 +97,7 @@ private fun ReadyContent(
                     state = state,
                     rating = headerRatingOf(opinions.content),
                     onBack = actions.onBack,
+                    onTogglePause = actions.onTogglePause,
                     onOpenUnenrollDialog = actions.onOpenUnenrollDialog,
                     // Tocar «★ 4,5 (18)» cambia de pestaña: no hace falta una lambda nueva en las acciones.
                     onOpenOpinions = { onSelectTab(DetailTab.OPINIONS) },
@@ -107,10 +108,12 @@ private fun ReadyContent(
                     title = state.course.title,
                     showCompactBar = showCompactBar,
                     showMenu = state.enrolled,
+                    paused = state.paused,
                     selected = selectedTab,
                     opinionsTotal = (opinions.content as? OpinionsContent.Ready)?.total,
                     onSelect = onSelectTab,
                     onBack = actions.onBack,
+                    onTogglePause = actions.onTogglePause,
                     onOpenUnenrollDialog = actions.onOpenUnenrollDialog,
                 )
             }

@@ -195,6 +195,7 @@
     <string name="detail_go_to_course">Go to course</string>
     <string name="detail_more_options">More options</string>
     <string name="detail_pause_course">Pause course</string>
+    <string name="detail_resume_course">Resume course</string>
     <string name="detail_unenroll">Unenroll</string>
     <string name="detail_unenrolling">Unenrolling…</string>
     <string name="detail_unenroll_title">Unenroll from course?</string>
@@ -352,6 +353,7 @@
     <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">published in %1$s</string>
     <string name="course_enrolled">Enrolled</string>
+    <string name="course_paused">Paused</string>
     <string name="course_open">Open course</string>
 
     <!-- Search: results (step 9b) -->

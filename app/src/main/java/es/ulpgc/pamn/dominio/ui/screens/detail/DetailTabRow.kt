@@ -33,10 +33,12 @@ fun DetailStickyHeader(
     title: String,
     showCompactBar: Boolean,
     showMenu: Boolean,
+    paused: Boolean,
     selected: DetailTab,
     opinionsTotal: Int?,
     onSelect: (DetailTab) -> Unit,
     onBack: () -> Unit,
+    onTogglePause: () -> Unit,
     onOpenUnenrollDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -47,7 +49,9 @@ fun DetailStickyHeader(
                 CompactDetailBar(
                     title = title,
                     showMenu = showMenu,
+                    paused = paused,
                     onBack = onBack,
+                    onTogglePause = onTogglePause,
                     onOpenUnenrollDialog = onOpenUnenrollDialog,
                 )
             }
@@ -98,7 +102,9 @@ fun DetailTabRow(
 private fun CompactDetailBar(
     title: String,
     showMenu: Boolean,
+    paused: Boolean,
     onBack: () -> Unit,
+    onTogglePause: () -> Unit,
     onOpenUnenrollDialog: () -> Unit,
 ) {
     Row(
@@ -120,6 +126,12 @@ private fun CompactDetailBar(
                 .weight(1f)
                 .padding(horizontal = 12.dp),
         )
-        if (showMenu) CourseOptionsMenu(onOpenUnenrollDialog = onOpenUnenrollDialog)
+        if (showMenu) {
+            CourseOptionsMenu(
+                paused = paused,
+                onTogglePause = onTogglePause,
+                onOpenUnenrollDialog = onOpenUnenrollDialog,
+            )
+        }
     }
 }

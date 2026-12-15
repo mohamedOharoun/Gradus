@@ -10,11 +10,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import es.ulpgc.pamn.dominio.course.Course
 import es.ulpgc.pamn.dominio.course.CourseGateway
 import es.ulpgc.pamn.dominio.course.CourseOutcome
+import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
 import es.ulpgc.pamn.dominio.course.progress.UnenrollOutcome
 import es.ulpgc.pamn.dominio.course.progress.UnenrollResult
+import es.ulpgc.pamn.dominio.course.reminder.ToggleCoursePause
 import es.ulpgc.pamn.dominio.data.course.CourseCopyRequester
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
 import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
@@ -24,8 +26,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-// La ficha de un curso: descarga el curso, escucha inscripción y progreso, y coordina inscripción
-// y baja en línea. Recibe todos los puertos por constructor: no sabe si hay HTTP ni Room.
+// La ficha de un curso: descarga el curso, escucha inscripción, progreso y pausa, y coordina inscripción,
+// pausa y baja en línea. Recibe todos los puertos por constructor: no sabe si hay HTTP ni Room.
 class CourseDetailViewModel(
     private val courseId: String,
     private val gateway: CourseGateway,
@@ -35,6 +37,8 @@ class CourseDetailViewModel(
     private val courseCopy: CourseCopyRequester,
     private val unenroll: UnenrollFromCourse,
     private val reminderSync: ReminderSyncRequester,
+    private val pauses: CoursePauseStore,
+    private val togglePause: ToggleCoursePause,
 ) : ViewModel() {
 
     companion object {
@@ -47,6 +51,8 @@ class CourseDetailViewModel(
             courseCopy: CourseCopyRequester,
             unenroll: UnenrollFromCourse,
             reminderSync: ReminderSyncRequester,
+            pauses: CoursePauseStore,
+            togglePause: ToggleCoursePause,
         ) = viewModelFactory {
             initializer {
                 CourseDetailViewModel(
@@ -58,6 +64,8 @@ class CourseDetailViewModel(
                     courseCopy = courseCopy,
                     unenroll = unenroll,
                     reminderSync = reminderSync,
+                    pauses = pauses,
+                    togglePause = togglePause,
                 )
             }
         }
@@ -90,6 +98,16 @@ class CourseDetailViewModel(
             progressSync.requestSync()
             courseCopy.requestCopy(current.course.id)
         }
+    }
+
+    // Pausa o reanuda según lo que muestra la ficha. No adelanta el estado: cambia cuando avisa el Flow de
+    // `pauses`, así que dos toques antes de ese aviso piden lo mismo y el curso queda pausado.
+    // ToggleCoursePause ya reprograma la alarma: aquí no se llama a reminderSync. Sin sesión lanza
+    // IllegalStateException (fallo de programación, como onEnroll): no se captura.
+    fun onTogglePause() {
+        val current = state as? CourseDetailState.Ready ?: return
+        if (!current.enrolled) return
+        viewModelScope.launch { togglePause.setPaused(current.course.id, !current.paused) }
     }
 
     fun onOpenUnenrollDialog() {
@@ -140,14 +158,15 @@ class CourseDetailViewModel(
         }
     }
 
-    // Espera a tener tanto `enrolled` como `mastered` antes de salir de Loading (sin parpadeo) y
+    // Espera a tener `enrolled`, `mastered` y `paused` antes de salir de Loading (sin parpadeo) y
     // conserva el estado local (`enrolling`, `unenrollDialog`) frente a emisiones posteriores de Room.
     private suspend fun observeCourse(course: Course) {
         combine(
             enrollment.enrolled(course.id),
             progress.mastered(course.id),
-        ) { enrolled, mastered -> enrolled to mastered }
-            .collect { (enrolled, mastered) ->
+            pauses.paused(course.id),
+        ) { enrolled, mastered, paused -> CourseSnapshot(enrolled, mastered, paused) }
+            .collect { (enrolled, mastered, paused) ->
                 val previous = state as? CourseDetailState.Ready
                 state = CourseDetailState.Ready(
                     course = course,
@@ -155,6 +174,7 @@ class CourseDetailViewModel(
                     enrolled = enrolled,
                     enrolling = !enrolled && previous?.enrolling == true,
                     unenrollDialog = dialogAfterEmission(enrolled, previous?.unenrollDialog),
+                    paused = paused && enrolled,
                 )
             }
     }
@@ -164,6 +184,9 @@ class CourseDetailViewModel(
         state = change(current)
     }
 }
+
+// Lo que emiten juntos los tres Flow de la ficha.
+private data class CourseSnapshot(val enrolled: Boolean, val mastered: Set<String>, val paused: Boolean)
 
 private fun dialogAfterEmission(
     enrolled: Boolean,
