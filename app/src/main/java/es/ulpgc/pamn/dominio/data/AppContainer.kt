@@ -12,6 +12,7 @@ import es.ulpgc.pamn.dominio.course.CourseRatingUpdates
 import es.ulpgc.pamn.dominio.course.OfflineCourseGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateway
 import es.ulpgc.pamn.dominio.course.opinion.CourseOpinionGateways
+import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
 import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentsReader
@@ -19,6 +20,12 @@ import es.ulpgc.pamn.dominio.course.progress.ProgressGateways
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.SessionProgressSync
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
+import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
+import es.ulpgc.pamn.dominio.course.reminder.RecordCoursePractice
+import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
+import es.ulpgc.pamn.dominio.course.reminder.SyncReminderSchedule
+import es.ulpgc.pamn.dominio.course.reminder.ToggleCoursePause
+import es.ulpgc.pamn.dominio.course.reminder.ToggleCourseReminder
 import es.ulpgc.pamn.dominio.course.tag.CourseTagGateway
 import es.ulpgc.pamn.dominio.course.tag.CourseTagGateways
 import es.ulpgc.pamn.dominio.course.publication.CourseDraftStore
@@ -42,6 +49,11 @@ import es.ulpgc.pamn.dominio.data.publication.CourseUploadRequester
 import es.ulpgc.pamn.dominio.data.publication.RoomCourseDraftStore
 import es.ulpgc.pamn.dominio.data.publication.UserDraftsCleaner
 import es.ulpgc.pamn.dominio.data.publication.WorkUploadRequester
+import es.ulpgc.pamn.dominio.data.reminder.AndroidLocalReminderClock
+import es.ulpgc.pamn.dominio.data.reminder.AndroidReminderNotifier
+import es.ulpgc.pamn.dominio.data.reminder.NotifyDueReminders
+import es.ulpgc.pamn.dominio.data.reminder.ReminderModule
+import es.ulpgc.pamn.dominio.data.reminder.WorkReminderScheduler
 import es.ulpgc.pamn.dominio.data.session.DataStoreSessionStore
 import es.ulpgc.pamn.dominio.data.session.SessionMonitor
 import es.ulpgc.pamn.dominio.data.session.SessionSignOut
@@ -80,9 +92,11 @@ object AppContainer {
     // El catálogo de cursos (buscar y descargar). No necesita sesión, pero guarda copias en Room
     // (necesita init). Cadena Decorator: caché en memoria → copia local en Room → HTTP.
     val courseGateway: CachingCourseGateway by lazy {
-        val copies = RoomCourseCopyStore(progressDatabase.courseCopyDao())
-        CachingCourseGateway(OfflineCourseGateway(CourseGateways.http(BASE_URL), copies))
+        CachingCourseGateway(OfflineCourseGateway(CourseGateways.http(BASE_URL), courseCopies))
     }
+
+    // Las copias locales de los cursos: una sola instancia para el catálogo y los recordatorios.
+    private val courseCopies: RoomCourseCopyStore by lazy { RoomCourseCopyStore(progressDatabase.courseCopyDao()) }
 
     // Valoraciones y opiniones de un curso (leer y escribir), por HTTP.
     val courseOpinionGateway: CourseOpinionGateway by lazy { CourseOpinionGateways.http(BASE_URL) }
@@ -120,6 +134,32 @@ object AppContainer {
     val enrolledCourses: EnrolledCourses get() = progress.enrolledCourses
     val sessionProgressSync: SessionProgressSync get() = progress.sessionSync
     val unenrollFromCourse: UnenrollFromCourse get() = progress.unenroll
+    val coursePauseStore: CoursePauseStore get() = progress.coursePauseStore
+
+    // Recordatorios de cursos (docs/tareas/recordatorios.md, 4b): un solo ReminderModule, así que hay
+    // un solo SyncReminderSchedule. GradusApplication NO llama a sync(): Android también arranca el
+    // proceso para ejecutar ReminderWorker, y un sync() en ese momento podría cancelarlo antes de avisar.
+    private val reminders by lazy {
+        val context = requireContext()
+        ReminderModule(
+            database = progressDatabase,
+            sessions = sessionStore,
+            settings = settingsStore,
+            enrolled = progress.enrolledCourses,
+            pauses = progress.coursePauseStore,
+            copies = courseCopies,
+            alarm = WorkReminderScheduler(WorkManager.getInstance(context)),
+            localClock = AndroidLocalReminderClock(),
+            notifier = AndroidReminderNotifier(context),
+        )
+    }
+    val reminderStore: ReminderStore get() = reminders.reminderStore
+    val syncReminderSchedule: SyncReminderSchedule get() = reminders.syncReminderSchedule
+    val toggleCourseReminder: ToggleCourseReminder get() = reminders.toggleCourseReminder
+    val recordCoursePractice: RecordCoursePractice get() = reminders.recordCoursePractice
+    val changeReminderTime: ChangeReminderTime get() = reminders.changeReminderTime
+    val toggleCoursePause: ToggleCoursePause get() = reminders.toggleCoursePause
+    val notifyDueReminders: NotifyDueReminders get() = reminders.notifyDueReminders
 
     // Pide sincronizar el progreso con WorkManager (los ViewModels lo reciben como ProgressSyncRequester).
     val progressSync: ProgressSyncRequester by lazy {
