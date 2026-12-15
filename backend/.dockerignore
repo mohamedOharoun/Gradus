@@ -1,0 +1,13 @@
+# Lo que NO se envía a Docker al construir la imagen (docker build).
+# .env lleva las contraseñas locales: nunca dentro de una imagen.
+.env
+.env.*
+!.env.example
+# Se compila dentro de la imagen: lo compilado en local no hace falta.
+target/
+# Ni el control de versiones ni lo que solo sirve en local.
+.git
+.idea
+*.iml
+yaak/
+docs/
