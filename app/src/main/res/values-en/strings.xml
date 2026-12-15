@@ -89,6 +89,20 @@
     <string name="settings_dark_mode">Dark mode</string>
     <string name="settings_preferred_tags">Preferred tags</string>
     <string name="settings_log_out">Log out</string>
+    <!-- Settings: reminders (recordatorios.md, step 5) -->
+    <string name="settings_section_reminders">Reminders</string>
+    <string name="reminder_algorithm_label">Review algorithm</string>
+    <string name="reminder_algorithm_note">It decides how many days pass between reviews. If you change it, dates already scheduled stay the same: it applies from your next practice.</string>
+    <string name="reminder_algorithm_sm2_name">SM-2</string>
+    <string name="reminder_algorithm_sm2_description">The wait grows each time you pass: more if it was easy, less if it was hard.</string>
+    <string name="reminder_algorithm_leitner_name">Leitner</string>
+    <string name="reminder_algorithm_leitner_description">Five boxes with fixed waits, from 1 to 30 days. Do well and you move up a box; fail and you go back to the first.</string>
+    <string name="reminder_algorithm_fsrs_name">FSRS</string>
+    <string name="reminder_algorithm_fsrs_description">It estimates how much you remember and reminds you before you forget.</string>
+    <string name="reminder_time_label">Preferred time</string>
+    <string name="reminder_time_note">We\'ll remind you around this time. Upcoming reminders move to the new time.</string>
+    <string name="reminder_mode_type">Type the time</string>
+    <string name="reminder_mode_clock">Pick on the clock</string>
     <string name="action_change">Change</string>
     <string name="action_edit">Edit</string>
     <string name="action_add">Add</string>
