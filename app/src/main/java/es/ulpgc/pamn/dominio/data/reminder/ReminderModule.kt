@@ -1,0 +1,51 @@
+package es.ulpgc.pamn.dominio.data.reminder
+
+import es.ulpgc.pamn.dominio.account.SessionStore
+import es.ulpgc.pamn.dominio.course.CourseCopyStore
+import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
+import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
+import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
+import es.ulpgc.pamn.dominio.course.reminder.LocalReminderClock
+import es.ulpgc.pamn.dominio.course.reminder.RecordCoursePractice
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlarmScheduler
+import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
+import es.ulpgc.pamn.dominio.course.reminder.SyncReminderSchedule
+import es.ulpgc.pamn.dominio.course.reminder.ToggleCoursePause
+import es.ulpgc.pamn.dominio.course.reminder.ToggleCourseReminder
+import es.ulpgc.pamn.dominio.data.progress.ProgressDatabase
+import es.ulpgc.pamn.dominio.settings.SettingsStore
+import kotlin.time.Clock
+
+// Facade: una sola puerta a los recordatorios (recordatorios.md, D10 y 4b). Crea UN RoomReminderStore
+// y UN SyncReminderSchedule y los comparte con todos los casos de uso: el Mutex de
+// SyncReminderSchedule solo evita alarmas viejas si la instancia es única.
+// Recibe todo ya construido, sin Context, para probarlo con una base en memoria y una alarma falsa.
+class ReminderModule(
+    database: ProgressDatabase,
+    sessions: SessionStore,
+    settings: SettingsStore,
+    enrolled: EnrolledCourses,
+    pauses: CoursePauseStore,
+    copies: CourseCopyStore,
+    alarm: ReminderAlarmScheduler,
+    localClock: LocalReminderClock,
+    notifier: ReminderNotifier,
+    clock: Clock = Clock.System,
+) {
+    private val store = RoomReminderStore(database.courseReminderDao(), sessions)
+
+    val reminderStore: ReminderStore get() = store
+
+    val syncReminderSchedule = SyncReminderSchedule(store, pauses, alarm, clock)
+
+    val toggleCourseReminder =
+        ToggleCourseReminder(store, enrolled, settings, localClock, syncReminderSchedule, clock)
+
+    val recordCoursePractice = RecordCoursePractice(store, settings, localClock, syncReminderSchedule, clock)
+
+    val changeReminderTime = ChangeReminderTime(store, settings, localClock, syncReminderSchedule, clock)
+
+    val toggleCoursePause = ToggleCoursePause(pauses, syncReminderSchedule)
+
+    val notifyDueReminders = NotifyDueReminders(store, pauses, copies, notifier, syncReminderSchedule, clock)
+}
