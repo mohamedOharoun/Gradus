@@ -29,14 +29,25 @@ import es.ulpgc.pamn.dominio.data.demoCourse
 import es.ulpgc.pamn.dominio.data.demoMastered
 import es.ulpgc.pamn.dominio.ui.components.LightDarkPreviews
 import es.ulpgc.pamn.dominio.ui.components.TagLabel
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderCard
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderState
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
-// Cuerpo desplazable de la ficha del curso debajo de la cabecera: descripción, lista de módulos
-// y etiquetas al final (Decisiones C-1, C-2 y C-3).
+// Cuerpo desplazable de la ficha del curso debajo de la cabecera: el recordatorio (solo inscrito y cuando el
+// almacén ya ha emitido), descripción, lista de módulos y etiquetas al final (Decisiones C-1, C-2 y C-3).
 @Composable
-fun CourseDetailBody(state: CourseDetailState.Ready, modifier: Modifier = Modifier) {
+fun CourseDetailBody(
+    state: CourseDetailState.Ready,
+    reminder: CourseReminderState?,
+    reminderActions: CourseReminderActions,
+    modifier: Modifier = Modifier,
+) {
     val course = state.course
     Column(modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        if (state.enrolled && reminder != null) {
+            CourseReminderCard(state = reminder, paused = state.paused, actions = reminderActions)
+        }
         if (course.description.isNotBlank()) {
             Text(
                 text = course.description,
@@ -117,6 +128,8 @@ private fun CourseDetailBodyPreview() {
                     mastered = demoMastered,
                     enrolled = true,
                 ),
+                reminder = null,
+                reminderActions = CourseReminderActions.Empty,
                 modifier = Modifier.padding(20.dp),
             )
         }

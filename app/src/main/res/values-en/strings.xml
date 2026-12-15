@@ -629,4 +629,20 @@
         <item quantity="one">Time to review %d course</item>
         <item quantity="other">Time to review %d courses</item>
     </plurals>
+
+    <!-- A course reminder in its detail screen (docs/tareas/recordatorios.md, step 6c). -->
+    <string name="reminder_course_label">Remind me about this course</string>
+    <string name="reminder_course_off">Turn it on and we\'ll remind you when it\'s time to review.</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. -->
+    <string name="reminder_course_next">Next reminder: %1$s · %2$s</string>
+    <string name="reminder_today">today</string>
+    <string name="reminder_tomorrow">tomorrow</string>
+    <string name="reminder_course_due">It\'s time to practice this course.</string>
+    <string name="reminder_course_muted">Muted while the course is paused.</string>
+    <string name="reminder_permission_ask">Without permission we can\'t notify you. The reminder stays on: you\'ll see it on Home when it\'s time.</string>
+    <string name="reminder_permission_settings">Gradus notifications are off. Turn them on in your phone\'s settings to get the reminder. Until then, you\'ll see it on Home.</string>
+    <string name="reminder_allow_notifications">Allow notifications</string>
+    <string name="reminder_open_settings">Open settings</string>
+    <!-- Date of a reminder in another year: "January 5, 2028". No translatable="false": each language has its own order. -->
+    <string name="reminder_date_year_pattern">MMMM d, yyyy</string>
 </resources>

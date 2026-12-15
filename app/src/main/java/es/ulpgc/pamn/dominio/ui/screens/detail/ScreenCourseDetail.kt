@@ -34,11 +34,14 @@ import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.OpinionsContent
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.opinionsTabItems
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderActions
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderState
 import es.ulpgc.pamn.dominio.ui.text.asString
 
 // La ficha de un curso (docs/tareas/ficha-curso-ui.md): de qué va, inscripción, progreso y baja, y las
-// pestañas «Sobre el curso» / «Opiniones» (docs/tareas/valoraciones-app.md).
-// Sin estado: pinta CourseDetailState y CourseOpinionsState y avisa con las acciones. La pestaña elegida la
+// pestañas «Sobre el curso» / «Opiniones» (docs/tareas/valoraciones-app.md), con el recordatorio del curso
+// (docs/tareas/recordatorios.md, paso 6c; `reminder` es null hasta que el almacén emite).
+// Sin estado: pinta CourseDetailState, CourseOpinionsState y CourseReminderState y avisa con las acciones. La pestaña elegida la
 // guarda el destino (`selectedTab` + `onSelectTab`). Sin valores por defecto: una lambda olvidada compilaría
 // y no haría nada. Las previews están en ScreenCourseDetailPreviews.kt.
 @Composable
@@ -49,6 +52,8 @@ fun ScreenCourseDetail(
     onSelectTab: (DetailTab) -> Unit,
     opinions: CourseOpinionsState,
     opinionsActions: CourseOpinionsActions,
+    reminder: CourseReminderState?,
+    reminderActions: CourseReminderActions,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -57,7 +62,7 @@ fun ScreenCourseDetail(
         is CourseDetailState.Problem ->
             CourseProblemContent(state.problem, onRetry = actions.onRetry, onBack = actions.onBack, modifier = modifier)
         is CourseDetailState.Ready ->
-            ReadyContent(state, actions, selectedTab, onSelectTab, opinions, opinionsActions, modifier)
+            ReadyContent(state, actions, selectedTab, onSelectTab, opinions, opinionsActions, reminder, reminderActions, modifier)
     }
 }
 
@@ -71,6 +76,8 @@ private fun ReadyContent(
     onSelectTab: (DetailTab) -> Unit,
     opinions: CourseOpinionsState,
     opinionsActions: CourseOpinionsActions,
+    reminder: CourseReminderState?,
+    reminderActions: CourseReminderActions,
     modifier: Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -122,6 +129,8 @@ private fun ReadyContent(
                 DetailTab.ABOUT -> item(key = "about", contentType = "about") {
                     CourseDetailBody(
                         state = state,
+                        reminder = reminder,
+                        reminderActions = reminderActions,
                         modifier = Modifier
                             .widthIn(max = 560.dp)
                             .fillMaxWidth()
