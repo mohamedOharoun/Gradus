@@ -137,4 +137,23 @@ interface ProgressDao {
         insertMasteredModuleIfAbsent(module)
         return true
     }
+
+    // --- Pausa local de cursos (recordatorios.md, D6 / 3b) ---
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM enrollments " +
+            "WHERE user_id = :userId AND course_id = :courseId AND paused = 1)",
+    )
+    fun watchPaused(userId: String, courseId: String): Flow<Boolean>
+
+    @Query("SELECT course_id FROM enrollments WHERE user_id = :userId AND paused = 1")
+    fun watchPausedCourseIds(userId: String): Flow<List<String>>
+
+    // Un solo UPDATE: solo toca la fila si el valor cambia, no crea inscripción si no existe y
+    // deja intactos enrolled_at y pending.
+    @Query(
+        "UPDATE enrollments SET paused = :paused " +
+            "WHERE user_id = :userId AND course_id = :courseId AND paused != :paused",
+    )
+    suspend fun updatePaused(userId: String, courseId: String, paused: Boolean)
 }
