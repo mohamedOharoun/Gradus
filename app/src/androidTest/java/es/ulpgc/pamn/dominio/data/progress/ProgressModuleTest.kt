@@ -44,6 +44,14 @@ class ProgressModuleTest {
         assertSame(module.enrollmentStore, module.enrollmentsReader)
     }
 
+    // Recordatorios (docs/tareas/recordatorios.md, D6 / 3b): la pausa de cursos es el mismo almacén.
+    @Test
+    fun the_course_pause_store_is_the_same_object() {
+        val module = module
+
+        assertSame(module.enrollmentStore, module.coursePauseStore)
+    }
+
     @Test
     fun what_is_enrolled_and_mastered_is_seen_by_the_enrollments_reader() = runTest {
         val module = module
