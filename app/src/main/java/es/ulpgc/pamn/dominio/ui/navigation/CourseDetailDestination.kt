@@ -43,6 +43,8 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 courseCopy = AppContainer.courseCopy,
                 unenroll = AppContainer.unenrollFromCourse,
                 reminderSync = AppContainer.reminderSync,
+                pauses = AppContainer.coursePauseStore,
+                togglePause = AppContainer.toggleCoursePause,
             ),
         )
         // La pestaña elegida sobrevive a girar la pantalla (rememberSaveable); la pantalla no guarda estado.
@@ -110,6 +112,7 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 // dropUnlessResumed: dos toques rápidos no abren el camino dos veces.
                 onStart = dropUnlessResumed { navController.navigate(Route.Course(route.courseId)) },
                 onOpenUnenrollDialog = detailViewModel::onOpenUnenrollDialog,
+                onTogglePause = detailViewModel::onTogglePause,
                 onConfirmUnenroll = detailViewModel::onConfirmUnenroll,
                 onDismissUnenrollDialog = detailViewModel::onDismissUnenrollDialog,
                 onRetry = detailViewModel::onRetry,

@@ -1,10 +1,8 @@
-// Barra superior de la cabecera del curso y menú de opciones (pausar o darse de baja).
+// Menú de opciones «⋮» de la ficha (pausar o reanudar el curso, y darse de baja). Lo usan la cabecera
+// (CourseDetailHeader) y la barra compacta que aparece al hacer scroll (DetailTabRow).
 package es.ulpgc.pamn.dominio.ui.screens.detail
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -17,35 +15,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import es.ulpgc.pamn.dominio.R
-import es.ulpgc.pamn.dominio.ui.components.BackButton
 
-@Composable
-internal fun HeaderTopBar(
-    showMenu: Boolean,
-    onBack: () -> Unit,
-    onOpenUnenrollDialog: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BackButton(onClick = onBack)
-        if (showMenu) {
-            CourseOptionsMenu(onOpenUnenrollDialog = onOpenUnenrollDialog)
-        }
-    }
-}
-
+// `paused` decide si la primera opción dice «Pausar curso» o «Reanudar curso». Cada opción cierra el menú
+// y avisa una sola vez.
 @Composable
 internal fun CourseOptionsMenu(
+    paused: Boolean,
+    onTogglePause: () -> Unit,
     onOpenUnenrollDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -65,15 +46,19 @@ internal fun CourseOptionsMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
         ) {
-            // Decisión C-6: «Pausar curso» es provisional y solo cierra el menú.
             DropdownMenuItem(
                 text = {
                     Text(
-                        text = stringResource(R.string.detail_pause_course),
+                        text = stringResource(
+                            if (paused) R.string.detail_resume_course else R.string.detail_pause_course,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
-                onClick = { menuExpanded = false },
+                onClick = {
+                    menuExpanded = false
+                    onTogglePause()
+                },
             )
             DropdownMenuItem(
                 text = {

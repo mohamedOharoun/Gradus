@@ -1,11 +1,13 @@
 package es.ulpgc.pamn.dominio.ui.testing
 
 import es.ulpgc.pamn.dominio.account.SessionStore
+import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
 import es.ulpgc.pamn.dominio.course.reminder.InMemoryReminderStore
 import es.ulpgc.pamn.dominio.course.reminder.ReminderAlarmScheduler
 import es.ulpgc.pamn.dominio.course.reminder.SyncReminderSchedule
+import es.ulpgc.pamn.dominio.course.reminder.ToggleCoursePause
 import es.ulpgc.pamn.dominio.data.reminder.AndroidLocalReminderClock
 import es.ulpgc.pamn.dominio.settings.SettingsStore
 import java.time.ZoneId
@@ -42,16 +44,20 @@ val reminderTestNow: Instant = Instant.parse("2026-12-15T10:00:00Z")
 // El reloj real de la app con la zona fija, para que los tests no dependan de la zona del ordenador.
 fun madridReminderClock() = AndroidLocalReminderClock { ZoneId.of("Europe/Madrid") }
 
-// El caso de uso real ChangeReminderTime con almacenes en memoria y la alarma que guarda las llamadas.
-// `sessions` debe tener la sesión guardada para que el almacén de recordatorios escriba.
+// Los casos de uso reales ChangeReminderTime y ToggleCoursePause con almacenes en memoria y la alarma que
+// guarda las llamadas. `sessions` debe tener la sesión guardada para que el almacén de recordatorios escriba.
+// `pauses`: el almacén de pausas que comparten la alarma y ToggleCoursePause. Un test que también inscribe
+// o lee la pausa por otro lado debe pasar ahí el mismo almacén que usa para la inscripción.
 class ReminderTestKit(
     sessions: SessionStore,
     settings: SettingsStore,
     now: Instant = reminderTestNow,
+    pauses: CoursePauseStore = InMemoryProgressStore(sessions),
 ) {
     val reminders = InMemoryReminderStore(sessions)
     val alarm = RecordingReminderAlarm()
     private val clock = fixedClock(now)
-    private val sync = SyncReminderSchedule(reminders, InMemoryProgressStore(sessions), alarm, clock)
+    private val sync = SyncReminderSchedule(reminders, pauses, alarm, clock)
     val changeReminderTime = ChangeReminderTime(reminders, settings, madridReminderClock(), sync, clock)
+    val toggleCoursePause = ToggleCoursePause(pauses, sync)
 }

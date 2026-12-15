@@ -202,6 +202,7 @@
     <string name="detail_go_to_course">Ir al curso</string>
     <string name="detail_more_options">Más opciones</string>
     <string name="detail_pause_course">Pausar curso</string>
+    <string name="detail_resume_course">Reanudar curso</string>
     <string name="detail_unenroll">Darse de baja</string>
     <string name="detail_unenrolling">Dando de baja…</string>
     <string name="detail_unenroll_title">¿Darse de baja del curso?</string>
@@ -361,6 +362,7 @@
     <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">publicado en %1$s</string>
     <string name="course_enrolled">Inscrito</string>
+    <string name="course_paused">Pausado</string>
     <string name="course_open">Abrir curso</string>
 
     <!-- Buscar: resultados (paso 9b) -->

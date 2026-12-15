@@ -192,20 +192,24 @@ private fun StickyHeaderWithCompactBarPreview() {
                     title = "Teoría de grafos para principiantes",
                     showCompactBar = true,
                     showMenu = true,
+                    paused = false,
                     selected = DetailTab.OPINIONS,
                     opinionsTotal = 18,
                     onSelect = {},
                     onBack = {},
+                    onTogglePause = {},
                     onOpenUnenrollDialog = {},
                 )
                 DetailStickyHeader(
                     title = "",
                     showCompactBar = false,
                     showMenu = false,
+                    paused = false,
                     selected = DetailTab.ABOUT,
                     opinionsTotal = null,
                     onSelect = {},
                     onBack = {},
+                    onTogglePause = {},
                     onOpenUnenrollDialog = {},
                 )
             }
