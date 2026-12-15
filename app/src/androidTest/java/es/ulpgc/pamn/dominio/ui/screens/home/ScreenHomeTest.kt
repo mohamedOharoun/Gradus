@@ -97,13 +97,57 @@ class ScreenHomeTest {
         assertEquals(1, searched)
     }
 
-    // Inscrito pero sin poder cargar nada (sin red): no se invita a buscar, se avisa de lo que pasa.
+    // Inscrito pero sin poder cargar nada (servidor caído): no se invita a buscar; el aviso «Sin conexión»
+    // con «Reintentar», como en las otras pantallas.
     @Test
-    fun courses_that_could_not_be_loaded_are_announced() {
-        showInSpanish(ready(empty, unavailable = 2))
+    fun with_no_course_loaded_it_shows_no_connection_with_retry() {
+        var retried = 0
+        showInSpanish(ready(empty, unavailable = 2), HomeActions(onRetry = { retried++ }))
 
+        composeRule.onNodeWithText("Hola, Ana").assertIsDisplayed()
+        composeRule.onNodeWithText("Sin conexión").assertIsDisplayed()
         composeRule.onNodeWithText("No se han podido cargar 2 cursos. Comprueba la conexión.").assertIsDisplayed()
         composeRule.onNodeWithText("Todavía no estás en ningún curso").assertDoesNotExist()
+        composeRule.onNodeWithText("Reintentar").performClick()
+
+        assertEquals(1, retried)
+    }
+
+    // Algunos cargados: se ven, y abajo el aviso con «Reintentar» (sin el «Sin conexión» grande).
+    @Test
+    fun with_some_course_loaded_the_notice_below_has_retry() {
+        var retried = 0
+        showInSpanish(ready(unavailable = 1), HomeActions(onRetry = { retried++ }))
+
+        composeRule.onNodeWithText("Continúa donde lo dejaste").assertIsDisplayed()
+        composeRule.onNodeWithText("Sin conexión").assertDoesNotExist()
+        scrollTo(hasText("Reintentar"))
+        composeRule.onNodeWithText("No se ha podido cargar 1 curso. Comprueba la conexión.").assertIsDisplayed()
+        composeRule.onNodeWithText("Reintentar").performClick()
+
+        assertEquals(1, retried)
+    }
+
+    // Con todo cargado (o sin cursos) no hay nada que reintentar.
+    @Test
+    fun with_every_course_loaded_there_is_no_retry() {
+        showInSpanish(ready())
+        composeRule.onNodeWithText("Reintentar").assertDoesNotExist()
+    }
+
+    @Test
+    fun without_courses_there_is_no_retry() {
+        showInSpanish(ready(empty))
+        composeRule.onNodeWithText("Reintentar").assertDoesNotExist()
+    }
+
+    @Test
+    fun no_connection_in_english() {
+        composeRule.setContentInEnglish { GradusTheme { ScreenHome(ready(empty, unavailable = 1), day, HomeActions()) } }
+
+        composeRule.onNodeWithText("No connection").assertIsDisplayed()
+        composeRule.onNodeWithText("1 course couldn't be loaded. Check your connection.").assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").assertIsDisplayed()
     }
 
     // Con todos los cursos terminados no hay nada que «continuar», pero sí la lista.

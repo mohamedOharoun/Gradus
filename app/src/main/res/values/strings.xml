@@ -610,4 +610,5 @@
         <item quantity="one">No se ha podido cargar %d curso. Comprueba la conexión.</item>
         <item quantity="other">No se han podido cargar %d cursos. Comprueba la conexión.</item>
     </plurals>
+    <string name="home_unreachable_title">Sin conexión</string>
 </resources>

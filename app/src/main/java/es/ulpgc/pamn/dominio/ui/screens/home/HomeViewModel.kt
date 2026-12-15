@@ -21,7 +21,10 @@ import es.ulpgc.pamn.dominio.home.homeSummary
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // Lo que pinta Inicio (docs/tareas/inicio.md). `name`: el primer nombre, o null (solo «Hola»).
@@ -35,6 +38,9 @@ data class HomeUiState(
     // «Todavía no estás en ningún curso»: solo si no hay ninguno. Con cursos que no se han podido cargar
     // (sin red), no: se avisa de eso (unavailableText).
     val isEmpty: Boolean get() = summary.courses.isEmpty() && unavailable == 0
+
+    // Ninguno se ha podido cargar: en vez de la lista, el aviso «Sin conexión» con «Reintentar».
+    val nothingLoaded: Boolean get() = summary.courses.isEmpty() && unavailable > 0
 }
 
 sealed interface HomeScreenState {
@@ -67,13 +73,18 @@ class HomeViewModel(
     // cursos usa el último, así un cambio de nombre no se pierde con el siguiente cambio de progreso.
     private var header = Header(name = null, initials = "?")
 
+    // Cada «Reintentar» sube el número; se junta con las inscripciones para volver a pedir los que faltan.
+    private val retries = MutableStateFlow(0)
+
     init {
         viewModelScope.launch {
             header = readHeader()
-            // collectLatest: si llega otro cambio mientras se descargan cursos, se deja esa descarga y se
-            // empieza con lo nuevo (lo ya descargado se conserva en `courses`).
-            enrollments.enrollments().collectLatest { list ->
-                downloadMissing(list.map { it.enrollment.courseId })
+            // collectLatest: si llega otro cambio (o «Reintentar») mientras se descargan cursos, se deja esa
+            // descarga y se empieza con lo nuevo (lo ya descargado se conserva en `courses`).
+            combine(enrollments.enrollments(), retries) { list, _ -> list }.collectLatest { list ->
+                val ids = list.map { it.enrollment.courseId }
+                if (ids.any { it !in courses } && !showsCourses()) state = HomeScreenState.Loading
+                downloadMissing(ids)
                 state = HomeScreenState.Ready(
                     HomeUiState(header.name, header.initials, homeSummary(list.known()), list.count { it.unknown }),
                 )
@@ -91,6 +102,13 @@ class HomeViewModel(
             }
         }
     }
+
+    // «Reintentar» (servidor caído): vuelve a pedir los cursos que no se han podido cargar.
+    fun onRetry() = retries.update { it + 1 }
+
+    // Si ya hay cursos en pantalla se quedan mientras se descarga el resto; si no, sale la carga.
+    private fun showsCourses(): Boolean =
+        (state as? HomeScreenState.Ready)?.ui?.summary?.courses?.isNotEmpty() == true
 
     private suspend fun readHeader(): Header {
         val account = sessions.current()?.account

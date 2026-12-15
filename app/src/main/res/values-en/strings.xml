@@ -601,4 +601,5 @@
         <item quantity="one">%d course couldn\'t be loaded. Check your connection.</item>
         <item quantity="other">%d courses couldn\'t be loaded. Check your connection.</item>
     </plurals>
+    <string name="home_unreachable_title">No connection</string>
 </resources>
