@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.ui.testing
 
+import android.content.Context
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -29,12 +30,13 @@ class InSpanishTest {
     fun inside_everything_says_spanish() {
         var configuration = ""
         var resources = ""
-        var context = ""
+        var localContext: Context? = null
         composeRule.setContentInSpanish {
             configuration = LocalConfiguration.current.locales[0].language
             resources = LocalResources.current.configuration.locales[0].language
-            context = LocalContext.current.resources.configuration.locales[0].language
+            localContext = LocalContext.current
         }
+        val context = localContext?.resources?.configuration?.locales?.get(0)?.language
         assertEquals("es", configuration)
         assertEquals("es", resources)
         assertEquals("es", context)
