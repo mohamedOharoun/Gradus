@@ -1,6 +1,6 @@
 # Recordatorios de cursos (SM-2, Leitner y FSRS) y «Pausar curso»
 
-Estado: **en curso — Pasos 0 y 1 y subpaso 2a aprobados; toca 2b (Bloque A)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
+Estado: **en curso — Paso 0 y Bloque A (Pasos 1 y 2) aprobados; toca el Paso 3 (Bloque B)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
 
 Especificación: [`docs/especificacion.md`](../especificacion.md) (§4.7, §5 Inicio/Ajustes/Ficha y §9 Anillo 1).
 Arquitectura de progreso: [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md).
@@ -8,12 +8,14 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 
 ## Relevo
 
-- **Dónde estamos (2026-12-15):** **Paso 0 aprobado** (`LanguageSetting.kt` e `InSpanishTest.kt`; `:app:lintDebug` en 0 errores, `:app:testDebugUnitTest` y `:app:compileDebugAndroidTestKotlin` en verde; `InSpanishTest` pendiente de pase en emulador).
-- **Alcance acordado:** recordatorios automáticos por curso (Alcance 1) con **3 algoritmos seleccionables en Ajustes** (**SM-2**, **Leitner** y **FSRS**), actualización 100 % automática al hacer ejercicios, notificaciones locales (`WorkManager` + `POST_NOTIFICATIONS`), tarjeta «Recordatorios de hoy» en Inicio y **«Pausar curso»** en `MIGRATION_3_4`.
-- **Deuda técnica acotada incluida:** Paso 0 hecho; quedan `ON DELETE CASCADE` en `MasteredModuleEntity` y `ReminderModule` (Paso 3), partir `CourseDetailHeader.kt` (Paso 6) y actualizar `especificacion.md` §5 (Paso 8).
-- **Pendiente de permiso explícito cuando toque:** añadir `POST_NOTIFICATIONS` en `app/src/main/AndroidManifest.xml` (Paso 4). Sin dependencias nuevas en Gradle.
-- **Bloque A en cuatro subpasos:** 1a, 1b y 2a (**aprobados**) y 2b (ver «Plan de tareas»).
-- **Siguiente:** subpaso 2b (puertos de recordatorios, dobles en memoria y casos de uso); con él se cierra el Bloque A.
+- **Dónde estamos (2026-12-15):** Paso 0 y **Bloque A aprobados**. Toda la lógica está en `sharedLogic`, en `course/reminder/` salvo lo indicado. **Siguiente: Paso 3** (Room v4, preferencias y `ReminderModule`).
+- **Puertos que implementa el Bloque B** (el contrato está en sus comentarios): `ReminderStore` (`reminders()`, `reminder(courseId)`, `update(courseId) { actual -> nuevo o null }`), `CoursePauseStore` (en `course/progress/`: `paused(courseId)`, `pausedCourseIds()`, `setPaused(courseId, paused)`), `LocalReminderClock.dueAt(from, days, time)` y `ReminderAlarmScheduler` (`schedule(at)`, `cancel()`).
+- **Casos de uso:** `SyncReminderSchedule.sync()`, `ToggleCourseReminder.setEnabled(courseId, enabled)`, `RecordCoursePractice.record(courseId, grade)`, `ChangeReminderTime.change(time)` y `ToggleCoursePause.setPaused(courseId, paused)`. La nota sale de `ModuleStudy.reviewGrade()` y el algoritmo se cambia con `SettingsStore.setReminderAlgorithm`.
+- **Qué guarda Room por recordatorio:** `CourseReminder(courseId, enabled, state)`; `ReminderState(nextDueAt, lastReviewedAt?, memory)`; `MemoryState(repetitions, lapses, intervalDays, easeFactor, leitnerBox, fsrs?)`; `FsrsMemory(stability, difficulty)`, las dos o ninguna. Sus `require` rechazan valores fuera de rango.
+- **Cuidado en el Paso 3:** `RoomReminderStore.update` debe ser una transacción y, si ya no hay inscripción, no escribir ni lanzar por la clave ajena. `setReminderAlgorithm` y `setReminderTime` de `SharedPreferencesSettingsStore` aún guardan solo en memoria.
+- **Cuidado en el Paso 4:** una sola instancia de `SyncReminderSchedule` en la app (su `Mutex` evita alarmas viejas). `ReminderWorker` usa `dueReminders(...)` para notificar y `sync()` para reprogramar. La baja y los cambios de sesión también deben llamar a `sync()`.
+- **Inicio (Paso 7):** `homeSummary(enrolled, pausedCourseIds)`, `HomeCourse.isPaused` y `HomeSummary.pausedCourses`; los vencidos, con `dueReminders(...)`.
+- **Pendiente:** permiso explícito para `POST_NOTIFICATIONS` en `AndroidManifest.xml` (Paso 4) y pasar `InSpanishTest` en el emulador. Sin dependencias nuevas en Gradle.
 
 ## Acuerdos de flujo
 
@@ -76,14 +78,16 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
     - Resto de `MasteryResult.Passed` (aprobado holgado, o cuando `minCorrect == total` como `1/1` o `3/3`) → **`GOOD`**.
   - En un módulo sin reserva que termina en `StudyStage.Done` (p. ej. cursos de prueba), cuenta como **`GOOD`**.
   - **Regla anti-inflación en el mismo día:** si el recordatorio todavía no ha vencido (`now < nextDueAt`) y ya tiene al menos una revisión previa (`lastReviewedAt != null`), un aprobado (`HARD`/`GOOD`/`EASY`) **no** vuelve a multiplicar el intervalo (conserva `nextDueAt` para evitar farmear intervalos haciendo varios módulos seguidos). Un suspenso (`AGAIN`) **sí** se aplica siempre; si llega antes de vencer, se queda **la fecha más temprana** entre la que había y la nueva, para que suspender nunca retrase el aviso. Si el recordatorio ya venció (`now >= nextDueAt`) o es la primera práctica tras activarlo (`lastReviewedAt == null`), se aplica el algoritmo completo.
+  - **Practicar un curso pausado también cuenta:** la pausa solo silencia avisos; si no contara, al reanudarlo saldría vencido aunque se acabara de practicar.
   - Funciona también en cursos dominados al 100 %, porque en el camino siempre se puede abrir cualquier módulo dominado y pulsar «Repasar».
 - **D3. Estado portable y cambio de algoritmo en caliente:**
   - El estado va en dos piezas: **`MemoryState`** (sin fechas: `repetitions`, `lapses`, `intervalDays` y los campos propios de cada algoritmo), que es lo único que reciben y devuelven los `ReminderScheduler`, y **`ReminderState`** (un `MemoryState` más `lastReviewedAt` y `nextDueAt`). Motivo: un algoritmo solo sabe «dentro de N días»; la fecha exacta depende de la hora local (`LocalReminderClock`, D4).
-  - Cuando el usuario cambia de algoritmo en Ajustes, `ReminderState.adaptTo(algorithm)` adapta la memoria con `ReminderScheduler.adopt(memory)`, que es idempotente y no cambia `intervalDays` ni `lapses`. Por eso las fechas no se mueven: los vencidos siguen vencidos. Cada algoritmo deduce su estado del intervalo: SM-2 su fase (`repetitions`), Leitner la caja más alta que quepa y FSRS la estabilidad, conservando la dificultad que ya tuviera.
+  - **El algoritmo se adapta al practicar** (`RecordCoursePractice`), no al cambiarlo en Ajustes: el ajuste es del móvil y los recordatorios son de cada usuario, así que los de otra cuenta quedarían sin adaptar. `ReminderState.adaptTo(algorithm)` adapta la memoria con `ReminderScheduler.adopt(memory)`, que es idempotente y no cambia `intervalDays` ni `lapses`. Por eso las fechas no se mueven: los vencidos siguen vencidos. Cada algoritmo deduce su estado del intervalo: SM-2 su fase (`repetitions`), Leitner la caja más alta que quepa y FSRS la estabilidad, conservando la dificultad que ya tuviera.
   - Tras un cambio, aprobar no acorta el intervalo, con dos excepciones propias de Leitner: su techo de 30 días y `HARD`, que vuelve al intervalo de la caja.
 - **D4. Hora preferida global y reloj local sin dependencias nuevas:**
   - `ReminderTime(hour: Int, minute: Int)` (validado `0..23` y `0..59`, defecto **`19:00`**) guardado en `AppSettings` / `SharedPreferencesSettingsStore` (igual que modo oscuro y etiquetas).
-  - Al activar un recordatorio en un curso, su primer `nextDueAt` se fija para **mañana a la hora preferida** (`intervalDays = 1`).
+  - Al activar un recordatorio en un curso, su primer `nextDueAt` se fija para **mañana a la hora preferida** (`intervalDays = 1`). Reactivarlo conserva el historial y avisa en la fecha más tardía entre la que tenía y mañana a esa hora.
+  - Al cambiar la hora (`ChangeReminderTime`), los recordatorios no vencidos del usuario pasan al mismo día local con la hora nueva, también los desactivados; los vencidos no se tocan.
   - Como `sharedLogic` (`commonMain`) no tiene `java.time.ZoneId`, el cálculo de «hoy + N días a la hora local `HH:mm` → `Instant`» vive detrás del puerto `LocalReminderClock` en `sharedLogic`, implementado en `app/data/reminder/AndroidLocalReminderClock.kt` con `java.time`.
 - **D5. Persistencia 100 % local en `ProgressDatabase` v4 (`MIGRATION_3_4`):**
   - Se sube `ProgressDatabase` de v3 a **v4** con migración explícita y esquema exportado `4.json` (sin borrado destructivo):
@@ -97,7 +101,8 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 - **D7. Planificación en segundo plano con `WorkManager`:**
   - Un único trabajo `enqueueUniqueWork("course-reminders", ExistingWorkPolicy.REPLACE, OneTimeWorkRequest)` con `initialDelay` hasta el próximo `nextDueAt` más temprano de los cursos activos (no pausados) y con recordatorio activado de la sesión actual. **Sin** `NetworkType.CONNECTED` (funciona completamente sin conexión).
   - Cuando `ReminderWorker` se ejecuta: comprueba la sesión guardada y los recordatorios vencidos no pausados; si hay alguno, muestra notificación (una agrupada o resumen si vencen varios a la vez, evitando spam) y reprograma el trabajo para el siguiente vencimiento futuro. Si no quedan recordatorios activos, cancela el trabajo único.
-  - Se reprograma tras: activar/desactivar un recordatorio, registrar una práctica, pausar/reanudar un curso, cambiar de algoritmo u hora en Ajustes, iniciar/cerrar sesión, darse de baja y eliminar cuenta.
+  - **Un aviso por vencimiento:** la alarma va siempre al siguiente vencimiento **futuro**. Lo ya vencido no programa nada y se ve en «Recordatorios de hoy»; si se programara para «ahora», cualquier cambio repetiría un aviso ya dado.
+  - Se reprograma tras: activar/desactivar un recordatorio, registrar una práctica, pausar/reanudar un curso, cambiar la hora en Ajustes, iniciar/cerrar sesión, darse de baja y eliminar cuenta. Cambiar de algoritmo no mueve fechas, así que no reprograma.
 - **D8. Notificaciones locales y permiso `POST_NOTIFICATIONS`:**
   - `NotificationChannel` (`gradus_course_reminders`, importancia por defecto) creado en `GradusApplication.onCreate()`.
   - Permiso `POST_NOTIFICATIONS` en `AndroidManifest.xml` (con OK explícito antes de editar en el Paso 4).
@@ -115,8 +120,8 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 
 | Capa hexagonal | Ubicación | Piezas principales |
 |---|---|---|
-| **Dominio** *(modelos y reglas puras + Strategy)* | `sharedLogic/src/commonMain/.../course/reminder/`, `home/`, `settings/` | `ReminderAlgorithm`, `ReviewGrade`, `ReminderTime`, `MemoryState`, `ReminderState`, `CourseReminder`, `ReminderScheduler` (*Strategy*), `Sm2Scheduler`, `LeitnerScheduler`, `FsrsScheduler`, `ReminderSchedulers` (*Factory Method*), `reviewGrade()`, `adopt` / `adaptTo`, `dueReminders`, `nextTriggerInstant`, `HomeSummary` (con pausados y vencidos) |
-| **Aplicación** *(casos de uso y puertos)* | `sharedLogic/src/commonMain/.../course/reminder/`, `course/progress/`, `settings/` | Puertos: `ReminderStore`, `CoursePauseStore`, `SettingsStore`, `LocalReminderClock`, `ReminderAlarmScheduler`. Casos de uso: `ToggleCourseReminder`, `RecordCoursePractice`, `UpdateReminderSettings`, `ToggleCoursePause`, `SyncReminderSchedule` |
+| **Dominio** *(modelos y reglas puras + Strategy)* | `sharedLogic/src/commonMain/.../course/reminder/`, `home/`, `settings/` | `ReminderAlgorithm`, `ReviewGrade`, `ReminderTime`, `MemoryState`, `ReminderState`, `CourseReminder`, `ReminderScheduler` (*Strategy*), `Sm2Scheduler`, `LeitnerScheduler`, `FsrsScheduler`, `ReminderSchedulers` (*Factory Method*), `reviewGrade()`, `adopt` / `adaptTo`, `dueReminders`, `nextTriggerInstant`, `HomeSummary` (con pausados) |
+| **Aplicación** *(casos de uso y puertos)* | `sharedLogic/src/commonMain/.../course/reminder/`, `course/progress/`, `settings/` | Puertos: `ReminderStore`, `CoursePauseStore`, `SettingsStore`, `LocalReminderClock`, `ReminderAlarmScheduler`. Casos de uso: `ToggleCourseReminder`, `RecordCoursePractice`, `ChangeReminderTime`, `ToggleCoursePause`, `SyncReminderSchedule` |
 | **Infraestructura** *(adaptadores salientes)* | `app/src/main/.../data/reminder/`, `data/progress/`, `data/` | `CourseReminderEntity`, `CourseReminderDao`, `RoomReminderStore`, `RoomProgressStore` (+ `CoursePauseStore`), `ProgressDatabase` v4 (`MIGRATION_3_4`), `ReminderModule`, `ClearUserReminders`, `SharedPreferencesSettingsStore`, `AndroidLocalReminderClock`, `AndroidReminderNotifier`, `ReminderNotificationChannel`, `ReminderWorker`, `WorkReminderScheduler` |
 | **Interfaz** *(adaptadores entrantes)* | `app/src/main/.../ui/screens/{settings,detail,home,exercise}/`, `ui/navigation/`, `MainActivity.kt` | Sección de recordatorios y diálogos en Ajustes, control de pausa y recordatorio en Ficha del curso, actualización automática en `ExerciseViewModel`, tarjeta «Recordatorios de hoy» y sección «Cursos pausados» en Inicio, *deep-link* en `MainActivity` y `GradusNavHost` |
 
@@ -142,19 +147,19 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
   - **Tests mínimos (sin comas ni paréntesis):** progresión de intervalos en SM-2 (`1 → 6 → EF`), límite mínimo `EF = 1.3`, reinicio en `AGAIN`; progresión y techo de cajas Leitner (`1, 3, 7, 14, 30`), `HARD` mantiene caja, `AGAIN` vuelve a caja 0; FSRS primer repaso por cada grado, estabilidad creciente con `elapsedDays`, caída en `AGAIN`, acotamiento `D ∈ [1, 10]` e intervalo `>= 1`; adaptación entre los 3 algoritmos sin NaN ni valores fuera de invariante; mapeo `MasteryTest` (`Failed → AGAIN`, `minCorrect → HARD`, intermedio → `GOOD`, `100 %` → `EASY`, caso `minCorrect == total → GOOD`, `Done → GOOD`); regla anti-inflación mismo día (aprobado antes de vencer conserva fecha, `AGAIN` acorta).
   - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde sin avisos.
 
-- [ ] **2. Puertos, casos de uso, ajustes y `HomeSummary`** (`sharedLogic/...`). *Esfuerzo sugerido:* medio-alto.
+- [x] **2. Puertos, casos de uso, ajustes y `HomeSummary`** (`sharedLogic/...`). *Esfuerzo sugerido:* medio-alto.
   - [x] **2a.** `AppSettings` / `SettingsStore` (con *stub* en `SharedPreferencesSettingsStore`), `CoursePauseStore` y pausados en `HomeSummary`. *(Aprobado 2026-12-15.)*
-  - [ ] **2b.** `CourseReminder`, `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, dobles en memoria y casos de uso.
+  - [x] **2b.** `CourseReminder`, `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, `InMemoryReminderStore` y casos de uso. *(Aprobado 2026-12-15.)*
   - `CourseReminder` (por `courseId`, `enabled`, `state`), puertos `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, `CoursePauseStore` y dobles en memoria (`InMemoryReminderStore`, más `CoursePauseStore` en `InMemoryProgressStore`).
   - Casos de uso puros:
-    - `ToggleCourseReminder` (activa programando para mañana a la hora preferida y reprograma alarma; desactiva y reprograma).
-    - `RecordCoursePractice` (si el curso tiene recordatorio activo y no está pausado —o según regla—, aplica el algoritmo vigente en `SettingsStore`, guarda y reprograma alarma).
-    - `UpdateReminderSettings` (cambia algoritmo u hora en `SettingsStore`, adapta/recalcula recordatorios activos del usuario y reprograma alarma).
+    - `ToggleCourseReminder` (activa para mañana a la hora preferida o reactiva conservando el historial; desactiva; reprograma la alarma).
+    - `RecordCoursePractice` (si el curso tiene recordatorio activado, aunque esté pausado, aplica el algoritmo vigente en `SettingsStore`, guarda y reprograma la alarma).
+    - `ChangeReminderTime` (guarda la hora en `SettingsStore`, mueve los recordatorios no vencidos del usuario y reprograma la alarma). El algoritmo no necesita caso de uso: basta `SettingsStore.setReminderAlgorithm`.
     - `ToggleCoursePause` (alterna pausa en `CoursePauseStore` y reprograma alarma).
-    - `ComputeNextReminderSchedule` / `dueReminders(reminders, pausedIds, now)` y `nextTriggerInstant(...)`.
+    - `SyncReminderSchedule` (programa o cancela la alarma), con las funciones puras `dueReminders(reminders, pausedCourseIds, now)` y `nextTriggerInstant(...)`.
   - Ampliar `AppSettings` y `SettingsStore` (`InMemorySettingsStore`) con `reminderAlgorithm = ReminderAlgorithm.SM2` y `reminderTime = ReminderTime.DEFAULT`.
   - Ampliar `HomeSummary` con soporte de cursos pausados (`pausedCourseIds: Set<String> = emptySet()` para compatibilidad hacia atrás): `continueWith` excluye pausados, `otherCourses` solo activos y nueva propiedad `pausedCourses` ordenada por actividad.
-  - **Tests mínimos:** activar/desactivar recordatorio, registrar práctica con cada algoritmo, cambiar de algoritmo reprogramando la alarma, pausar/reanudar silencia y reactiva avisos, sin sesión no falla ni filtra datos de otro usuario, `dueReminders` excluye desactivados y pausados, `nextTriggerInstant` elige el mínimo futuro o `now` si vencido, `HomeSummary` con mezcla de activos, terminados y pausados (todos pausados → `continueWith == null`, `isEmpty` sigue distinguiendo sin cursos vs todos pausados).
+  - **Tests mínimos:** activar/desactivar recordatorio, registrar práctica con cada algoritmo, cambiar de algoritmo sin mover la fecha, pausar/reanudar silencia y reactiva avisos, sin sesión no falla ni filtra datos de otro usuario, `dueReminders` excluye desactivados y pausados, `nextTriggerInstant` elige el mínimo futuro y da null si todo está vencido, `HomeSummary` con mezcla de activos, terminados y pausados (todos pausados → `continueWith == null`, `isEmpty` sigue distinguiendo sin cursos vs todos pausados).
   - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde sin avisos.
 
 ### Bloque B — Persistencia, segundo plano y notificaciones (`app/data/`)
@@ -185,9 +190,9 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 - [ ] **5. Ajustes: sección «Recordatorios» (algoritmo y hora preferida)** (`app/ui/screens/settings/`). *Esfuerzo sugerido:* medio.
   - Añadir textos ES/EN en `values/strings.xml` y `values-en/strings.xml` (título de sección, algoritmo, nombres y descripciones breves de SM-2 / Leitner / FSRS, hora preferida, TalkBack).
   - Nuevo componente `ReminderAlgorithmDialog` (patrón `RadioButton` + `selectableGroup`, como `LanguageDialog`) y selector de hora (`TimePicker` de Material 3 dentro de diálogo accesible).
-  - Ampliar `SettingsScreenState`, `SettingsActions`, `SettingsViewModel` (inyectando `UpdateReminderSettings`), `SettingsContent` y `SettingsDestination`.
+  - Ampliar `SettingsScreenState`, `SettingsActions`, `SettingsViewModel` (inyectando `ChangeReminderTime` para la hora y `SettingsStore` para el algoritmo), `SettingsContent` y `SettingsDestination`.
   - Previews claro/oscuro de la sección y de ambos diálogos.
-  - **Tests mínimos:** `SettingsViewModelTest` (cambio de algoritmo y hora llama al caso de uso y actualiza estado; elegir el mismo no dispara trabajo innecesario), tests JVM de textos (`ReminderTextsTest`) y `ScreenSettingsTest` en emulador (ES/EN, zonas ≥ 48 dp, TalkBack).
+  - **Tests mínimos:** `SettingsViewModelTest` (cambiar el algoritmo lo guarda en `SettingsStore`, cambiar la hora llama a `ChangeReminderTime`, y ambos actualizan el estado; elegir el mismo no dispara trabajo innecesario), tests JVM de textos (`ReminderTextsTest`) y `ScreenSettingsTest` en emulador (ES/EN, zonas ≥ 48 dp, TalkBack).
   - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y compilación de instrumentados en verde.
 
 - [ ] **6. Ficha del curso (pausa + recordatorio) y actualización automática en `ExerciseViewModel`** (`app/ui/screens/detail/`, `app/ui/screens/exercise/`). *Esfuerzo sugerido:* alto.
@@ -233,7 +238,8 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 - **2026-12-15:** Subpaso 1a implementado y **aprobado en revisión cruzada** (segunda ronda), con 47 tests en `course/reminder/`. Cada algoritmo cambia solo sus campos de `MemoryState` y las transiciones comunes (`remembered` / `forgotten`) acotan el intervalo a `1..36_500` días. `elapsedDays` es `Double` porque entre dos prácticas de días seguidos puede no pasar un día entero; solo lo usará FSRS.
 - **2026-12-15:** Subpaso 1b implementado y **aprobado en revisión cruzada** (segunda ronda): 102 tests en `course/reminder/`, con los valores de referencia de FSRS calculados aparte. La revisión encontró dos fallos en la adaptación a SM-2 (un aprobado bajaba a 1 día tras un suspenso en FSRS, y con `easeFactor` mínimo el intervalo se quedaba en 1 día para siempre); se corrigieron deduciendo la fase del intervalo. Con esto queda cerrado el Paso 1.
 - **2026-12-15:** Subpaso 2a implementado y **aprobado en revisión cruzada** (segunda ronda), con 35 tests nuevos. `CoursePauseStore.setPaused` no hace nada si el curso no está inscrito (la baja puede terminar justo al pulsar «Pausar»), y `HomeSummary.courses` sigue incluyendo los pausados para que `HomeViewModel` distinga «sin cursos» de «todos pausados». Algoritmo y hora se guardan solo en memoria en `SharedPreferencesSettingsStore` hasta el Paso 3.
+- **2026-12-15:** Subpaso 2b implementado y **aprobado en revisión cruzada** (segunda ronda), con 76 tests nuevos (178 en `course/reminder/`). `SyncReminderSchedule` lee dentro de un `Mutex` para que dos sincronizaciones a la vez no dejen una alarma vieja, y `ChangeReminderTime` no pisa una fecha que haya cambiado entretanto. La revisión anotó carreras entre cambiar la hora y otra acción casi simultánea: se aceptan porque se corrigen solas en la siguiente práctica. **Con esto queda cerrado el Bloque A.**
 
 ## Siguiente paso
 
-**Subpaso 2b (Bloque A · `sharedLogic`, TDD):** `CourseReminder`, `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, dobles en memoria y casos de uso.
+**Paso 3 (Bloque B · `app/data/`):** guardar algoritmo y hora en `SharedPreferencesSettingsStore`, `ProgressDatabase` v4 con `MIGRATION_3_4`, `RoomReminderStore`, `CoursePauseStore` en `RoomProgressStore` y `ReminderModule`.
