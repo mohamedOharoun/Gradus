@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import android.content.Context
 import android.os.Build
 import android.os.LocaleList
+import androidx.annotation.RequiresApi
 import es.ulpgc.pamn.dominio.settings.AppLanguage
 
 // El idioma de la app (docs/tareas/ajustes.md, fase 3, decisiones O y V). Puerto pequeño para probar Ajustes
@@ -26,15 +27,16 @@ class AndroidLanguageSetting(private val context: Context) : LanguageSetting {
     override val canChooseLanguage: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     override fun current(): AppLanguage {
-        if (!canChooseLanguage) return AppLanguage.SYSTEM
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return AppLanguage.SYSTEM
         return AppLanguage.fromTags(localeManager().applicationLocales.toLanguageTags())
     }
 
     override fun choose(language: AppLanguage) {
-        if (!canChooseLanguage) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         // Vacía = el del sistema.
         localeManager().applicationLocales = language.tag?.let { LocaleList.forLanguageTags(it) } ?: LocaleList.getEmptyLocaleList()
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun localeManager(): LocaleManager = context.getSystemService(LocaleManager::class.java)
 }
