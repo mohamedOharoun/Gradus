@@ -19,9 +19,9 @@ import kotlin.time.Clock
 // ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore y EnrollmentsReader guardados en el móvil con Room
 // (Adapter de los puertos). Se comporta igual que InMemoryProgressStore: por usuario (session.account.id), primera
 // fecha, pending solo al insertar, sin sesión lee vacío y escribir (enroll / markMastered) lanza.
-// unenroll recibe userId explícito, es idempotente y borra inscripción + dominados en una
-// transacción; markMastered comprueba e inserta en @Transaction para evitar carreras con una baja
-// concurrente (decisión B-5). pending y settle van también cada uno en su transacción.
+// unenroll recibe userId explícito, es idempotente y borra la inscripción con un solo DELETE (la
+// cascada de v4 borra sus dominados y su recordatorio); markMastered comprueba e inserta en
+// @Transaction para evitar carreras con una baja concurrente (decisión B-5). pending y settle van también cada uno en su transacción.
 class RoomProgressStore(
     private val dao: ProgressDao,
     private val sessions: SessionStore,
@@ -67,8 +67,9 @@ class RoomProgressStore(
     }
 
     // El usuario va por parámetro (decisión B-2): no lee SessionStore y es idempotente.
+    // ON DELETE CASCADE borra los dominados y el recordatorio de ese curso.
     override suspend fun unenroll(userId: String, courseId: String) =
-        dao.deleteEnrollmentWithMastered(userId, courseId)
+        dao.deleteEnrollment(userId, courseId)
 
     // El usuario va por parámetro (decisión 11): estos dos no leen la sesión.
     override suspend fun pending(userId: String): ProgressSnapshot = dao.pendingRows(userId).toSnapshot()
