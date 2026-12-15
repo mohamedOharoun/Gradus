@@ -1,0 +1,66 @@
+# Tests automáticos (CI): en cada push y en cada pull request, GitHub pasa los tests en un ordenador
+# temporal y marca el commit con ✅ o ❌. No despliega nada ni usa claves.
+# - backend: los tests de JUnit (mvn test); no necesitan PostgreSQL.
+# - app: los tests de la lógica compartida (sharedLogic) y los JVM de la app. Los de interfaz
+#   (androidTest) no: necesitan emulador y se pasan a mano.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+# Si llega un push nuevo a la misma rama, se cancela la ejecución anterior (ya no importa).
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (mvn test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Tests del backend
+        run: mvn -B test
+      - name: Informes si fallan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports/
+
+  app:
+    name: App (sharedLogic + tests JVM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      # El mismo Java que pide gradle/gradle-daemon-jvm.properties (Zulu 25): así no se descarga otro.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests de sharedLogic y de la app
+        run: ./gradlew :sharedLogic:testAndroidHostTest :app:testDebugUnitTest
+      - name: Informes si fallan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-test-reports
+          path: |
+            sharedLogic/build/reports/tests/
+            app/build/reports/tests/
