@@ -1,0 +1,230 @@
+# Recordatorios de cursos (SM-2, Leitner y FSRS) y «Pausar curso»
+
+Estado: **en curso — Paso 0 aprobado; toca Paso 1 (Bloque A)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
+
+Especificación: [`docs/especificacion.md`](../especificacion.md) (§4.7, §5 Inicio/Ajustes/Ficha y §9 Anillo 1).
+Arquitectura de progreso: [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md).
+Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripcion-curso.md) (nota de `MIGRATION_3_4` y «Pausar curso»), [`docs/tareas/inicio.md`](inicio.md) (decisión A: tarjeta de repasos/recordatorios), [`docs/tareas/ajustes.md`](ajustes.md) y [`docs/analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md).
+
+## Relevo
+
+- **Dónde estamos (2026-12-15):** **Paso 0 aprobado** (`LanguageSetting.kt` e `InSpanishTest.kt`; `:app:lintDebug` en 0 errores, `:app:testDebugUnitTest` y `:app:compileDebugAndroidTestKotlin` en verde; `InSpanishTest` pendiente de pase en emulador).
+- **Alcance acordado:** recordatorios automáticos por curso (Alcance 1) con **3 algoritmos seleccionables en Ajustes** (**SM-2**, **Leitner** y **FSRS**), actualización 100 % automática al hacer ejercicios, notificaciones locales (`WorkManager` + `POST_NOTIFICATIONS`), tarjeta «Recordatorios de hoy» en Inicio y **«Pausar curso»** en `MIGRATION_3_4`.
+- **Deuda técnica acotada incluida:** Paso 0 hecho; quedan `ON DELETE CASCADE` en `MasteredModuleEntity` y `ReminderModule` (Paso 3), partir `CourseDetailHeader.kt` (Paso 6) y actualizar `especificacion.md` §5 (Paso 8).
+- **Pendiente de permiso explícito cuando toque:** añadir `POST_NOTIFICATIONS` en `app/src/main/AndroidManifest.xml` (Paso 4). Sin dependencias nuevas en Gradle.
+- **Siguiente:** Paso 1 (Bloque A: algoritmos SM-2, Leitner y FSRS + traducción de práctica en `sharedLogic`, TDD).
+
+## Acuerdos de flujo
+
+- **Proponer antes de editar (`AGENTS.md` §2):** que un paso esté detallado en este documento **no** autoriza a implementarlo directamente; quien implementa propone primero ficheros, forma del código y tests, y espera OK.
+- **Prompts *just-in-time* (un paso cada vez):** planificar/lanzar el detalle exacto de cada paso justo después de cerrar el anterior, usando los nombres reales de clases, métodos y recursos recién creados.
+- **TDD en lógica pura (`sharedLogic`):** rojo → verde → refactor, usando `kotlin.test` y **sin comas `,` ni paréntesis `()`** en los nombres de tests (compatibilidad iOS).
+- **Tests filtrados por paso, cierre agrupado:** en pasos intermedios se ejecutan solo los tests afectados; los instrumentados de emulador se agrupan al cerrar los Bloques B y C, y la batería completa se pasa en el Paso 8.
+- **Textos y accesibilidad (`AGENTS.md` §6):** todos los textos visibles y descripciones de TalkBack van en `app/src/main/res/values/strings.xml` y `values-en/strings.xml` (`UiText`, `stringResource`, `pluralStringResource`), colores solo desde el tema, zonas táctiles ≥ 48 dp y `@LightDarkPreviews`.
+- **Permisos especiales (`AGENTS.md` §9):** pedir permiso explícito antes de modificar `AndroidManifest.xml`, el tema o borrar/mover ficheros. Nunca hacer commits, push ni cambios de rama.
+- **Casillas:** quien implementa deja «pendiente de revisión» en «Progreso»; la casilla `[x]` la marca quien revisa.
+
+## Objetivo
+
+1. Permitir al estudiante activar **recordatorios de estudio/repaso** sobre cualquier curso inscrito y recibir **notificaciones locales** en el móvil cuando toque volver a practicarlo.
+2. Permitir elegir en **Ajustes** entre los tres algoritmos de repetición espaciada (**SM-2**, **Leitner** y **FSRS**) y configurar la **hora preferida** de los avisos, adaptando los recordatorios activos sin perder historial.
+3. Actualizar el intervalo de forma **100 % automática** al completar ejercicios/pruebas de dominio de cualquier módulo del curso (sin botones manuales de autoevaluación), y mostrar los cursos que toca practicar hoy en la tarjeta **«Recordatorios de hoy»** de Inicio.
+4. Completar la funcionalidad pendiente de **«Pausar curso»** (silenciando sus recordatorios y moviéndolo a una sección «Cursos pausados» en Inicio sin perder progreso) aprovechando la migración `MIGRATION_3_4` de `ProgressDatabase`.
+
+## Alcance
+
+- **Paso 0 — Saneamiento previo de Lint:** corregir los 2 errores previos de `:app:lintDebug` (`LanguageSetting.kt:39` e `InSpanishTest.kt:36`).
+- **Bloque A — Núcleo puro en `sharedLogic` (Dominio + Aplicación, TDD):**
+  - Estrategias de repetición espaciada (`ReminderScheduler` con **SM-2**, **Leitner** y **FSRS**, más `ReminderSchedulers`), traducción pura de resultados de práctica (`MasteryTest` / `StudyStage`) a `ReviewGrade`, adaptación de estado entre algoritmos y regla anti-inflación en el mismo día.
+  - Modelos de recordatorio (`CourseReminder`, `ReminderTime`), puertos (`ReminderStore`, `CoursePauseStore`, `LocalReminderClock`, `ReminderAlarmScheduler`), dobles en memoria (`InMemoryReminderStore`, extensión de `InMemoryProgressStore`), casos de uso y soporte de cursos pausados y recordatorios vencidos en `HomeSummary`.
+  - Ampliación de `AppSettings` y `SettingsStore` con algoritmo elegido y hora preferida.
+- **Bloque B — Persistencia, segundo plano y notificaciones en `app/data/`:**
+  - Persistencia del algoritmo y hora preferida en `SharedPreferencesSettingsStore`.
+  - `ProgressDatabase` v3 → v4 (`MIGRATION_3_4`, esquema congelado `4.json` sin borrado destructivo): columna `enrollments.paused`, reconstrucción de `mastered_modules` con `ON DELETE CASCADE`, nueva tabla `course_reminders` con clave ajena `ON DELETE CASCADE` hacia `enrollments`.
+  - `RoomReminderStore`, implementación de `CoursePauseStore` en `RoomProgressStore` / `ProgressModule`, `ReminderModule` (Facade) conectado a `AppContainer` y limpieza de recordatorios/trabajos al eliminar cuenta (`DeleteAccountViewModel`).
+  - `NotificationChannel` en `GradusApplication`, permiso `POST_NOTIFICATIONS` en `AndroidManifest.xml`, `AndroidLocalReminderClock`, `AndroidReminderNotifier`, `ReminderWorker` y `WorkReminderScheduler` sobre `WorkManager`.
+- **Bloque C — Interfaz y navegación en `app/ui/`:**
+  - **Ajustes:** sección «Recordatorios» con selector de algoritmo (diálogo con `RadioButton` y breve explicación de SM-2, Leitner y FSRS) y selector de hora preferida, reprogramando `WorkManager` al cambiar.
+  - **Ficha del curso y práctica:** dividir `CourseDetailHeader.kt` antes de ampliarlo; activar «Pausar curso» / «Reanudar curso» (con badge «Pausado») y control de recordatorio del curso (con petición amable de `POST_NOTIFICATIONS` en Android 13+); conectar `ExerciseViewModel` para actualizar el recordatorio automáticamente tras terminar una prueba/módulo.
+  - **Inicio y *deep-link*:** tarjeta **«Recordatorios de hoy»** y sección **«Cursos pausados»** en `ScreenHome`; apertura directa del camino del curso (`Route.Course`) al tocar la notificación desde `MainActivity` → `GradusNavHost` respetando `StartState`.
+- **Cierre:** textos ES/EN, previews claro/oscuro, TalkBack, batería completa de tests, prueba manual en emulador y actualización de `docs/especificacion.md` y `docs/arquitectura-progreso.md`.
+
+## Fuera de alcance
+
+- **Alcance 2 (repasos por pregunta/módulo):** registro inmutable de cada respuesta individual (`especificacion.md` §4.4), cuarto estado visual `NEEDS_REVIEW` en `ModuleState` / grafo y pantalla dedicada de sesión de repaso multi-módulo.
+- **Cambios en `backend/`:** ni recordatorios ni «Pausar curso» se sincronizan con el servidor en esta versión (son locales al dispositivo, igual que notas con cámara y etiquetas preferidas).
+- **Botones manuales de autoevaluación** («Fácil / Bien / Difícil / Repetir») para marcar un recordatorio sin hacer ejercicios.
+- **Alarmas exactas al minuto (`AlarmManager` + `SCHEDULE_EXACT_ALARM` + `BOOT_COMPLETED`):** se usa `WorkManager` (ya en el proyecto, sin dependencias ni permisos de alarma exacta).
+- **Dependencias nuevas** en `gradle/libs.versions.toml` (ni `kotlinx-datetime`, ni librerías de FSRS, ni librerías de iconos).
+- **Deuda técnica no relacionada:** mover `account/http/` a `dominio/http/` (`II.2.1`), unificar `GradusDatabase` con `ProgressDatabase`, tests JDBC / refactor de `App.main` / HikariCP / 413–500 en backend, limpiar `gradus/` (`II.2.3`), renombrar los ~50 tests antiguos de `sharedLogic`, mostrar `rating` en `AuthorCourseCard`, redactar `ScreenCourseGuide` o activar «Explorar sin cuenta».
+
+## Decisiones acordadas (2026-12-15)
+
+- **D1. Tres algoritmos seleccionables en Ajustes (Dominio, patrón *Strategy* + *Factory Method*):**
+  - `ReminderAlgorithm`: **`SM2`** (por defecto, coherente con `especificacion.md` §4.7), **`LEITNER`** y **`FSRS`**.
+  - Los tres viven en **Dominio** (`sharedLogic/src/commonMain/.../course/reminder/`) porque son reglas matemáticas puras del negocio sin E/S ni librerías externas. Los casos de uso dependen solo de la interfaz `ReminderScheduler` y obtienen la implementación con `ReminderSchedulers.forAlgorithm(algorithm)`.
+  - **Especificación base de cada algoritmo** (todas devuelven `intervalDays >= 1`):
+    - **SM-2:** `easeFactor` inicial `2.5` (mínimo `1.3`). Mapeo `ReviewGrade → q`: `AGAIN = 1`, `HARD = 3`, `GOOD = 4`, `EASY = 5`. Con `q < 3`: `repetitions = 0`, `intervalDays = 1`, `lapses + 1`. Con `q >= 3`: `repetitions == 0 → 1 día`, `1 → 6 días`, `>= 2 → round(intervalDays * EF)`, y actualización estándar `EF' = max(1.3, EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))`.
+    - **Leitner:** 5 cajas (`0..4`) con intervalos `[1, 3, 7, 14, 30]` días. `GOOD` / `EASY` → `min(box + 1, 4)`; `HARD` → misma caja (`box`); `AGAIN` → caja `0` (`1` día) y `lapses + 1`.
+    - **FSRS (v4.5/v5):** modelo DSR (*Difficulty* en `1.0..10.0`, *Stability* `> 0`, *Retrievability* con `DECAY = -0.5`, `FACTOR = 19.0 / 81.0`), pesos por defecto estándar de FSRS y retención objetivo `0.9`, calculado solo con `kotlin.math`.
+- **D2. Actualización 100 % automática al hacer ejercicios (sin botón manual):**
+  - Al terminar la prueba de dominio o un repaso de cualquier módulo del curso (`StudyStage.Testing → Finished` en `ExerciseViewModel`), se deriva el `ReviewGrade` con una función pura:
+    - `MasteryResult.Failed` → **`AGAIN`**.
+    - `MasteryResult.Passed` y `correctCount == total` con `minCorrect < total` → **`EASY`**.
+    - `MasteryResult.Passed` y `correctCount == minCorrect` con `minCorrect < total` → **`HARD`**.
+    - Resto de `MasteryResult.Passed` (aprobado holgado, o cuando `minCorrect == total` como `1/1` o `3/3`) → **`GOOD`**.
+  - En un módulo sin reserva que termina en `StudyStage.Done` (p. ej. cursos de prueba), cuenta como **`GOOD`**.
+  - **Regla anti-inflación en el mismo día:** si el recordatorio todavía no ha vencido (`now < nextDueAt`) y ya tiene al menos una revisión previa (`lastReviewedAt != null`), un aprobado (`HARD`/`GOOD`/`EASY`) **no** vuelve a multiplicar el intervalo (conserva `nextDueAt` para evitar farmear intervalos haciendo varios módulos seguidos). Un suspenso (`AGAIN`) **sí** se aplica siempre para acortar el intervalo. Si el recordatorio ya venció (`now >= nextDueAt`) o es la primera práctica tras activarlo (`lastReviewedAt == null`), se aplica el algoritmo completo.
+  - Funciona también en cursos dominados al 100 %, porque en el camino siempre se puede abrir cualquier módulo dominado y pulsar «Repasar».
+- **D3. Estado portable y cambio de algoritmo en caliente:**
+  - `ReminderState` conserva un núcleo común (`repetitions`, `lapses`, `intervalDays`, `lastReviewedAt`, `nextDueAt`) junto con los campos propios (`easeFactor`, `leitnerBox`, `stability`, `difficulty`).
+  - Cuando el usuario cambia de algoritmo en Ajustes, una función pura adapta los parámetros propios que falten a partir de `intervalDays`/`repetitions`, recalcula las fechas pendientes que correspondan si aplica (manteniendo ya vencidos los vencidos y conservando el historial) y reprograma `WorkManager`.
+- **D4. Hora preferida global y reloj local sin dependencias nuevas:**
+  - `ReminderTime(hour: Int, minute: Int)` (validado `0..23` y `0..59`, defecto **`19:00`**) guardado en `AppSettings` / `SharedPreferencesSettingsStore` (igual que modo oscuro y etiquetas).
+  - Al activar un recordatorio en un curso, su primer `nextDueAt` se fija para **mañana a la hora preferida** (`intervalDays = 1`).
+  - Como `sharedLogic` (`commonMain`) no tiene `java.time.ZoneId`, el cálculo de «hoy + N días a la hora local `HH:mm` → `Instant`» vive detrás del puerto `LocalReminderClock` en `sharedLogic`, implementado en `app/data/reminder/AndroidLocalReminderClock.kt` con `java.time`.
+- **D5. Persistencia 100 % local en `ProgressDatabase` v4 (`MIGRATION_3_4`):**
+  - Se sube `ProgressDatabase` de v3 a **v4** con migración explícita y esquema exportado `4.json` (sin borrado destructivo):
+    1. `ALTER TABLE enrollments ADD COLUMN paused INTEGER NOT NULL DEFAULT 0`. `ProgressDao.settle` no sobrescribe `paused` (solo hace `INSERT OR IGNORE` + `UPDATE enrolled_at = MIN(...)`), así que la sincronización con el servidor conserva intacto el estado pausado local.
+    2. Reconstruir `mastered_modules` añadiendo `ON DELETE CASCADE` en su clave ajena hacia `enrollments` (cierra la deuda prevista en `MasteredModuleEntity.kt:15`).
+    3. Crear la tabla `course_reminders` con clave primaria `(user_id, course_id)` y clave ajena `(user_id, course_id) → enrollments` con **`ON DELETE CASCADE`**.
+  - Al darse de baja de un curso (`UnenrollFromCourse`), la cascada elimina el recordatorio y el flujo reprograma `WorkManager`. Al eliminar la cuenta (`DeleteAccountViewModel`), un limpiador (`ClearUserReminders`, análogo a `ClearUserDrafts`) elimina recordatorios locales del usuario y cancela/reprograma el trabajo de `WorkManager`.
+- **D6. «Pausar curso» (puerto segregado `CoursePauseStore`):**
+  - Se crea el puerto segregado `CoursePauseStore` (`paused(courseId): Flow<Boolean>`, `pausedCourseIds(): Flow<Set<String>>`, `setPaused(courseId, paused: Boolean)`) implementado por `InMemoryProgressStore` y `RoomProgressStore` (expuesto en `ProgressModule`), sin cambiar `EnrollmentStore` ni romper sus fakes.
+  - Pausar un curso: (a) silencia sus notificaciones y lo excluye de «Recordatorios de hoy» (reprogramando `WorkManager`), (b) alterna «Pausar curso» ↔ «Reanudar curso» en el menú `⋮` de la ficha y muestra un badge «Pausado», (c) lo saca de «Continúa donde lo dejaste» y «Tus cursos» y lo coloca en una sección secundaria **«Cursos pausados»** al final de Inicio para que sea fácil reanudarlo. El camino sigue siendo accesible para consulta/reanudación.
+- **D7. Planificación en segundo plano con `WorkManager`:**
+  - Un único trabajo `enqueueUniqueWork("course-reminders", ExistingWorkPolicy.REPLACE, OneTimeWorkRequest)` con `initialDelay` hasta el próximo `nextDueAt` más temprano de los cursos activos (no pausados) y con recordatorio activado de la sesión actual. **Sin** `NetworkType.CONNECTED` (funciona completamente sin conexión).
+  - Cuando `ReminderWorker` se ejecuta: comprueba la sesión guardada y los recordatorios vencidos no pausados; si hay alguno, muestra notificación (una agrupada o resumen si vencen varios a la vez, evitando spam) y reprograma el trabajo para el siguiente vencimiento futuro. Si no quedan recordatorios activos, cancela el trabajo único.
+  - Se reprograma tras: activar/desactivar un recordatorio, registrar una práctica, pausar/reanudar un curso, cambiar de algoritmo u hora en Ajustes, iniciar/cerrar sesión, darse de baja y eliminar cuenta.
+- **D8. Notificaciones locales y permiso `POST_NOTIFICATIONS`:**
+  - `NotificationChannel` (`gradus_course_reminders`, importancia por defecto) creado en `GradusApplication.onCreate()`.
+  - Permiso `POST_NOTIFICATIONS` en `AndroidManifest.xml` (con OK explícito antes de editar en el Paso 4).
+  - En Android 13+ (`Build.VERSION.SDK_INT >= 33`), el permiso se solicita **solo cuando el usuario activa un recordatorio**. Si se deniega una vez, se muestra explicación breve; si se deniega permanentemente, se ofrece abrir los ajustes del sistema (mismo patrón que cámara en `notas-camara.md`). Rechazar notificaciones **no impide** activar el recordatorio: seguirá apareciendo en «Recordatorios de hoy» en Inicio.
+- **D9. *Deep-link* desde la notificación:**
+  - Tocar la notificación abre `MainActivity` con el extra `EXTRA_REMINDER_COURSE_ID` (soportando arranque en frío en `onCreate` y app ya abierta en `onNewIntent`).
+  - `GradusNavHost` solo consume el destino pendiente cuando `start == StartState.SignedIn`, abriendo `Route.Course(courseId)` encima de `Route.Home` (así «atrás» vuelve a Inicio). Si `start` es `SignedOut`, descarta/ignora el *deep-link* sin saltarse el inicio de sesión.
+- **D10. Deuda técnica acotada incluida:**
+  - Paso 0: arreglar `LanguageSetting.kt:39` e `InSpanishTest.kt:36` para que `:app:lintDebug` pase con 0 errores.
+  - Paso 3: `ON DELETE CASCADE` en `MasteredModuleEntity` y `ReminderModule` separado para no engordar `AppContainer`.
+  - Paso 6: extraer previews y subbloques de `CourseDetailHeader.kt` (hoy 403 líneas) antes de añadir pausa y recordatorio.
+  - Paso 8: corregir la línea desfasada de `docs/especificacion.md` §5 («sin valoraciones ni marcador») junto con la documentación nueva.
+
+## Arquitectura hexagonal (mapa de piezas)
+
+| Capa hexagonal | Ubicación | Piezas principales |
+|---|---|---|
+| **Dominio** *(modelos y reglas puras + Strategy)* | `sharedLogic/src/commonMain/.../course/reminder/`, `home/`, `settings/` | `ReminderAlgorithm`, `ReviewGrade`, `ReminderTime`, `ReminderState`, `CourseReminder`, `ReminderScheduler` (*Strategy*), `Sm2Scheduler`, `LeitnerScheduler`, `FsrsScheduler`, `ReminderSchedulers` (*Factory Method*), `gradeFromStudy`, `adaptStateToAlgorithm`, `dueReminders`, `nextTriggerInstant`, `HomeSummary` (con pausados y vencidos) |
+| **Aplicación** *(casos de uso y puertos)* | `sharedLogic/src/commonMain/.../course/reminder/`, `course/progress/`, `settings/` | Puertos: `ReminderStore`, `CoursePauseStore`, `SettingsStore`, `LocalReminderClock`, `ReminderAlarmScheduler`. Casos de uso: `ToggleCourseReminder`, `RecordCoursePractice`, `UpdateReminderSettings`, `ToggleCoursePause`, `SyncReminderSchedule` |
+| **Infraestructura** *(adaptadores salientes)* | `app/src/main/.../data/reminder/`, `data/progress/`, `data/` | `CourseReminderEntity`, `CourseReminderDao`, `RoomReminderStore`, `RoomProgressStore` (+ `CoursePauseStore`), `ProgressDatabase` v4 (`MIGRATION_3_4`), `ReminderModule`, `ClearUserReminders`, `SharedPreferencesSettingsStore`, `AndroidLocalReminderClock`, `AndroidReminderNotifier`, `ReminderNotificationChannel`, `ReminderWorker`, `WorkReminderScheduler` |
+| **Interfaz** *(adaptadores entrantes)* | `app/src/main/.../ui/screens/{settings,detail,home,exercise}/`, `ui/navigation/`, `MainActivity.kt` | Sección de recordatorios y diálogos en Ajustes, control de pausa y recordatorio en Ficha del curso, actualización automática en `ExerciseViewModel`, tarjeta «Recordatorios de hoy» y sección «Cursos pausados» en Inicio, *deep-link* en `MainActivity` y `GradusNavHost` |
+
+## Plan de tareas
+
+Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → esperar OK → implementar (TDD en lógica pura) → comprobar → explicar**. La lista de tests indicada es la mínima, no la única.
+
+### Paso 0 — Saneamiento previo de Lint
+
+- [x] **0. Arreglar los 2 errores previos de `:app:lintDebug`** (`app/`). *Esfuerzo sugerido:* bajo. *(Aprobado 2026-12-15.)*
+  - `LanguageSetting.kt:39`: anotar o acotar `localeManager()` con `@RequiresApi(Build.VERSION_CODES.TIRAMISU)` para eliminar el error `NewApi`.
+  - `InSpanishTest.kt:36`: sustituir la lectura que dispara Lint en el test instrumentado sin cambiar lo que verifica.
+  - **Aceptación:** `./gradlew :app:lintDebug :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin` en verde con **0 errores** de Lint.
+
+### Bloque A — Lógica pura en `sharedLogic` (TDD)
+
+- [ ] **1. Algoritmos de repetición espaciada y traducción de práctica** (`sharedLogic/.../course/reminder/`). *Esfuerzo sugerido:* medio-alto.
+  - `ReminderAlgorithm` (`SM2`, `LEITNER`, `FSRS`), `ReviewGrade` (`AGAIN`, `HARD`, `GOOD`, `EASY`), `ReminderTime` (invariantes `0..23` / `0..59`, defecto `19:00`), `ReminderState` y `ReminderScheduleResult`.
+  - Interfaz `ReminderScheduler` (*Strategy*), implementaciones puras `Sm2Scheduler`, `LeitnerScheduler` y `FsrsScheduler`, fábrica `ReminderSchedulers.forAlgorithm(...)` (*Factory Method*).
+  - Adaptación pura entre algoritmos al cambiar de estrategia (`adaptTo(algorithm)`) y función pura de traducción de práctica (`reviewGradeFor(correctCount, total, minCorrect, passed)` / sobre `StudyStage`), más la regla anti-inflación en el mismo día (D2).
+  - **Tests mínimos (sin comas ni paréntesis):** progresión de intervalos en SM-2 (`1 → 6 → EF`), límite mínimo `EF = 1.3`, reinicio en `AGAIN`; progresión y techo de cajas Leitner (`1, 3, 7, 14, 30`), `HARD` mantiene caja, `AGAIN` vuelve a caja 0; FSRS primer repaso por cada grado, estabilidad creciente con `elapsedDays`, caída en `AGAIN`, acotamiento `D ∈ [1, 10]` e intervalo `>= 1`; adaptación entre los 3 algoritmos sin NaN ni valores fuera de invariante; mapeo `MasteryTest` (`Failed → AGAIN`, `minCorrect → HARD`, intermedio → `GOOD`, `100 %` → `EASY`, caso `minCorrect == total → GOOD`, `Done → GOOD`); regla anti-inflación mismo día (aprobado antes de vencer conserva fecha, `AGAIN` acorta).
+  - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde sin avisos.
+
+- [ ] **2. Puertos, casos de uso, ajustes y `HomeSummary`** (`sharedLogic/...`). *Esfuerzo sugerido:* medio-alto.
+  - `CourseReminder` (por `courseId`, `enabled`, `state`), puertos `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, `CoursePauseStore` y dobles en memoria (`InMemoryReminderStore`, más `CoursePauseStore` en `InMemoryProgressStore`).
+  - Casos de uso puros:
+    - `ToggleCourseReminder` (activa programando para mañana a la hora preferida y reprograma alarma; desactiva y reprograma).
+    - `RecordCoursePractice` (si el curso tiene recordatorio activo y no está pausado —o según regla—, aplica el algoritmo vigente en `SettingsStore`, guarda y reprograma alarma).
+    - `UpdateReminderSettings` (cambia algoritmo u hora en `SettingsStore`, adapta/recalcula recordatorios activos del usuario y reprograma alarma).
+    - `ToggleCoursePause` (alterna pausa en `CoursePauseStore` y reprograma alarma).
+    - `ComputeNextReminderSchedule` / `dueReminders(reminders, pausedIds, now)` y `nextTriggerInstant(...)`.
+  - Ampliar `AppSettings` y `SettingsStore` (`InMemorySettingsStore`) con `reminderAlgorithm = ReminderAlgorithm.SM2` y `reminderTime = ReminderTime.DEFAULT`.
+  - Ampliar `HomeSummary` con soporte de cursos pausados (`pausedCourseIds: Set<String> = emptySet()` para compatibilidad hacia atrás): `continueWith` excluye pausados, `otherCourses` solo activos y nueva propiedad `pausedCourses` ordenada por actividad.
+  - **Tests mínimos:** activar/desactivar recordatorio, registrar práctica con cada algoritmo, cambiar de algoritmo reprogramando la alarma, pausar/reanudar silencia y reactiva avisos, sin sesión no falla ni filtra datos de otro usuario, `dueReminders` excluye desactivados y pausados, `nextTriggerInstant` elige el mínimo futuro o `now` si vencido, `HomeSummary` con mezcla de activos, terminados y pausados (todos pausados → `continueWith == null`, `isEmpty` sigue distinguiendo sin cursos vs todos pausados).
+  - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde sin avisos.
+
+### Bloque B — Persistencia, segundo plano y notificaciones (`app/data/`)
+
+- [ ] **3. Room `MIGRATION_3_4`, `SharedPreferencesSettingsStore` y `ReminderModule`** (`app/data/`). *Esfuerzo sugerido:* alto.
+  - `SharedPreferencesSettingsStore`: persistir `reminder_algorithm` (por nombre estable, con *fallback* seguro a `SM2` ante valores desconocidos) y `reminder_hour` / `reminder_minute` (defecto `19:00`).
+  - `ProgressDatabase` v3 → v4 con `MIGRATION_3_4` y esquema exportado `app/schemas/.../ProgressDatabase/4.json`:
+    - `EnrollmentEntity` añade `paused: Boolean = false` (columna `paused INTEGER NOT NULL DEFAULT 0`). Verificar que `ProgressDao.settle` preserva `paused`.
+    - `MasteredModuleEntity` añade `onDelete = ForeignKey.CASCADE` y `MIGRATION_3_4` reconstruye la tabla preservando todas las filas.
+    - Nueva entidad `CourseReminderEntity` (tabla `course_reminders`, PK `(user_id, course_id)`, FK hacia `enrollments` con `ON DELETE CASCADE`), `CourseReminderDao` y `RoomReminderStore`.
+  - `ProgressDao` + `RoomProgressStore` implementan `CoursePauseStore` y se expone en `ProgressModule`.
+  - `ReminderModule` (Facade) conectado en `AppContainer` y `ClearUserReminders` conectado a `DeleteAccountViewModel` (limpia filas y cancela trabajo de `WorkManager` al borrar cuenta).
+  - **Tests mínimos:** tests JVM de mappers y `SharedPreferencesSettingsStoreTest` ampliado; tests instrumentados de migración real `v3 → v4` preservando inscripciones, módulos dominados, copias y borradores, verificación de `ON DELETE CASCADE` al borrar una inscripción (borra módulos dominados y recordatorio), `settle` conserva `paused = true`, aislamiento por usuario en `RoomReminderStore` y limpieza al eliminar cuenta.
+  - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y pase instrumentado de `data.progress` / `data.reminder` en verde.
+
+- [ ] **4. `WorkManager`, canal de notificaciones y `POST_NOTIFICATIONS`** (`app/data/reminder/`, `GradusApplication.kt`, `AndroidManifest.xml`). *Esfuerzo sugerido:* alto.
+  - *(Pedir OK explícito antes de tocar `AndroidManifest.xml`.)* Añadir `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`.
+  - `AndroidLocalReminderClock` (`java.time.ZoneId`, conversión `LocalDate` + `ReminderTime` → `Instant` manejando correctamente cambios de horario/DST).
+  - `ReminderNotificationChannel` (creado en `GradusApplication.onCreate`) y `AndroidReminderNotifier` (`NotificationCompat`, textos localizados desde `strings.xml`, `PendingIntent` con `EXTRA_REMINDER_COURSE_ID`, seguro si falta permiso `POST_NOTIFICATIONS` sin lanzar `SecurityException`).
+  - `ReminderWorker` (`CoroutineWorker` con `WorkerFactory` de test, igual que `ProgressSyncWorker` y `CourseUploadWorker`): lee sesión, busca vencidos no pausados, notifica si hay (y reprograma el siguiente futuro).
+  - `WorkReminderScheduler` (implementa `ReminderAlarmScheduler`): `enqueueUniqueWork("course-reminders", ExistingWorkPolicy.REPLACE, ...)` con `initialDelay`, o `cancelUniqueWork` si no hay recordatorios futuros.
+  - Conectar reprogramación también tras `LoginViewModel` / `StartViewModel` / `UnenrollFromCourse` / cierre de sesión (`SessionSignOut`) para que cambiar de usuario no deje avisos de la cuenta anterior.
+  - **Tests mínimos:** tests JVM de `AndroidLocalReminderClock` (medianoche, zona horaria, día siguiente) y lógica del worker con fakes; tests instrumentados con `WorkManagerTestInitHelper` / `TestListenableWorkerBuilder` verificando encolado único sin duplicados, cancelación cuando no hay pendientes, ejecución sin red, y comportamiento seguro sin sesión o sin vencidos.
+  - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y pase instrumentado del Bloque B en verde.
+
+### Bloque C — Interfaz y navegación (`app/ui/`)
+
+- [ ] **5. Ajustes: sección «Recordatorios» (algoritmo y hora preferida)** (`app/ui/screens/settings/`). *Esfuerzo sugerido:* medio.
+  - Añadir textos ES/EN en `values/strings.xml` y `values-en/strings.xml` (título de sección, algoritmo, nombres y descripciones breves de SM-2 / Leitner / FSRS, hora preferida, TalkBack).
+  - Nuevo componente `ReminderAlgorithmDialog` (patrón `RadioButton` + `selectableGroup`, como `LanguageDialog`) y selector de hora (`TimePicker` de Material 3 dentro de diálogo accesible).
+  - Ampliar `SettingsScreenState`, `SettingsActions`, `SettingsViewModel` (inyectando `UpdateReminderSettings`), `SettingsContent` y `SettingsDestination`.
+  - Previews claro/oscuro de la sección y de ambos diálogos.
+  - **Tests mínimos:** `SettingsViewModelTest` (cambio de algoritmo y hora llama al caso de uso y actualiza estado; elegir el mismo no dispara trabajo innecesario), tests JVM de textos (`ReminderTextsTest`) y `ScreenSettingsTest` en emulador (ES/EN, zonas ≥ 48 dp, TalkBack).
+  - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y compilación de instrumentados en verde.
+
+- [ ] **6. Ficha del curso (pausa + recordatorio) y actualización automática en `ExerciseViewModel`** (`app/ui/screens/detail/`, `app/ui/screens/exercise/`). *Esfuerzo sugerido:* alto.
+  - **Refactor previo (deuda `II.3.2`):** extraer previews y subbloques de `CourseDetailHeader.kt` (403 líneas) a ficheros hermanos dentro de `ui/screens/detail/` sin cambiar comportamiento, para mantener los ficheros pequeños.
+  - **«Pausar curso» / «Reanudar curso»:** conectar el ítem del menú `⋮` con `ToggleCoursePause` desde `CourseDetailViewModel`, alternando texto («Pausar curso» ↔ «Reanudar curso») y mostrando un chip/badge «Pausado» en la cabecera cuando proceda.
+  - **Recordatorio del curso:** añadir control en la ficha de curso inscrito (fila/interruptor o ítem dedicado mostrando el estado y la próxima fecha programada, p. ej. «Próximo recordatorio: mañana · 19:00» o «Silenciado mientras el curso esté pausado»). Al activarlo en Android 13+, pedir `POST_NOTIFICATIONS` con flujo amable (explicación + abrir ajustes del sistema si se deniega permanentemente, sin impedir guardar el recordatorio).
+  - **Actualización automática en `ExerciseViewModel`:** al llegar a `StudyStage.Finished` (o `StudyStage.Done`), invocar `RecordCoursePractice` de forma segura (sin bloquear ni interferir con `markMastered` / `progressSync`).
+  - Previews claro/oscuro (recordatorio inactivo, activo con fecha, curso pausado, aviso de permiso).
+  - **Tests mínimos:** `CourseDetailViewModelTest` (pausar/reanudar, activar/desactivar recordatorio, darse de baja limpia estado), `ExerciseViewModelTest` (aprobar perfecto, aprobar justo, suspender y repetir prueba actualizan el recordatorio con el grado correcto; salir a medias no lo toca) y textos ES/EN.
+  - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y compilación de instrumentados en verde.
+
+- [ ] **7. Inicio («Recordatorios de hoy» + «Cursos pausados») y *deep-link* desde notificación** (`app/ui/screens/home/`, `MainActivity.kt`, `GradusNavHost.kt`). *Esfuerzo sugerido:* medio-alto.
+  - Ampliar `HomeViewModel` combinando `EnrollmentsReader`, `CoursePauseStore`, `ReminderStore` y `Clock`: calcula `dueReminders` (ordenados por más atrasados/próximos) y pasa `pausedCourseIds` a `homeSummary`.
+  - Nuevos componentes sin estado en `ui/screens/home/`:
+    - `RemindersTodayCard` (o sección «Recordatorios de hoy» encima de «Continúa donde lo dejaste», oculta si no hay ninguno pendiente hoy, con número de cursos a repasar y toque directo al camino del curso).
+    - Sección secundaria `PausedCoursesSection` («Cursos pausados») al final de `ScreenHome`, visible solo si hay cursos pausados, permitiendo abrir el curso para consultarlo o reanudarlo.
+  - **Deep-link en `MainActivity` + `GradusNavHost`:** extraer `courseId` de `intent` (`onCreate` y `onNewIntent`), pasarlo como destino pendiente a `GradusNavHost` y navegar a `Route.Course(courseId)` sobre `Route.Home` solo cuando `start == StartState.SignedIn`, limpiando el evento tras consumirlo (no se reabre al girar pantalla ni si `SignedOut`).
+  - Previews claro/oscuro (Inicio con recordatorios hoy, con cursos pausados, solo cursos pausados, vacío).
+  - **Tests mínimos:** `HomeViewModelTest` (recordatorios vencidos, excluye pausados y futuros, reactivo al practicar o pausar), tests JVM de textos (`HomeTextsTest`), tests de navegación/deep-link (`StartNavigation` / `GradusNavHost`) y pase instrumentado del Bloque C (`ScreenSettingsTest`, `ScreenCourseDetailTest`, `ScreenHomeTest`).
+  - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y pase instrumentado del Bloque C en verde.
+
+### Cierre
+
+- [ ] **8. Batería completa, prueba manual en emulador y documentación**. *Esfuerzo sugerido:* medio.
+  - Ejecutar con `--rerun`:
+    - `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`
+    - `./gradlew :app:testDebugUnitTest :app:lintDebug`
+    - Pase instrumentado de todas las suites afectadas (Room migración v3→v4, WorkManager, Ajustes, Ficha, Inicio, Navegación).
+  - **Prueba manual en emulador:**
+    1. Activar recordatorio en un curso inscrito → diálogo de permiso `POST_NOTIFICATIONS` (probar aceptar y denegar).
+    2. Cambiar algoritmo en Ajustes (`SM-2` → `Leitner` → `FSRS`) y hora preferida → comprobar persistencia al reabrir la app y actualización de la próxima fecha.
+    3. Comprobar tarjeta «Recordatorios de hoy» en Inicio y notificación real disparada; tocar notificación con la app cerrada y con la app en segundo plano → abre el camino del curso y «atrás» vuelve a Inicio.
+    4. Completar prueba de un módulo (aprobar y suspender) → desaparece de «Recordatorios de hoy» / reprograma fecha automáticamente.
+    5. Pausar curso → desaparece de «Recordatorios de hoy» y «Continúa», aparece en «Cursos pausados» en Inicio, badge «Pausado» en ficha → reanudar vuelve a su sitio.
+    6. Darse de baja de un curso con recordatorio → se borra limpiamente sin errores.
+    7. Revisión en modo claro/oscuro, español/inglés y árbol de accesibilidad / TalkBack.
+  - Actualizar [`docs/especificacion.md`](../especificacion.md) (§4.7 con los 3 algoritmos, §5 Inicio/Ajustes/Ficha corrigiendo también la mención obsoleta «sin valoraciones ni marcador», §8 Room v4) y [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md) (`MIGRATION_3_4`, `ON DELETE CASCADE`, `paused`, `CoursePauseStore` y recordatorios).
+
+## Progreso
+
+- **2026-12-15:** Análisis de deuda técnica y funcionalidades pendientes completado. Decisiones D1–D10 acordadas con los estudiantes (SM-2 + Leitner + FSRS detrás de `ReminderScheduler` en Dominio, 100 % automático al hacer ejercicios sin botón manual, «Pausar curso» + `ON DELETE CASCADE` en `MIGRATION_3_4`, WorkManager + `POST_NOTIFICATIONS`, sin cambios en backend). Documento de planificación creado; **sin código modificado todavía**.
+- **2026-12-15:** Paso 0 implementado y **aprobado en revisión cruzada**: `LanguageSetting.kt` (`@RequiresApi(TIRAMISU)` + chequeo `SDK_INT` explícito) e `InSpanishTest.kt` (`localContext: Context?` capturado y leído fuera del `@Composable`, sin `@Suppress`). Verificado `lint-results-debug.txt` posterior a la edición con **0 errores** y sin menciones a los ficheros tocados; `:app:testDebugUnitTest --rerun` y `:app:compileDebugAndroidTestKotlin` en verde. `InSpanishTest` queda pendiente de ejecutarse en el próximo pase de emulador.
+
+## Siguiente paso
+
+**Paso 1 (Bloque A · `sharedLogic`, TDD):** implementar `ReminderAlgorithm`, `ReviewGrade`, `ReminderTime`, `ReminderState`, `ReminderScheduler` (*Strategy*) con `Sm2Scheduler`, `LeitnerScheduler` y `FsrsScheduler`, `ReminderSchedulers` (*Factory Method*), adaptación entre algoritmos, mapeo de práctica y regla anti-inflación en el mismo día.
