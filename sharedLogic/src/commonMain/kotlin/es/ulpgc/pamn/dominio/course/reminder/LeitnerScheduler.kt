@@ -11,6 +11,11 @@ object LeitnerScheduler : ReminderScheduler {
         ReviewGrade.GOOD, ReviewGrade.EASY -> inBox(memory, minOf(memory.leitnerBox + 1, MemoryState.MAX_LEITNER_BOX))
     }
 
+    // La caja más alta cuyo intervalo cabe en el actual. Se recalcula siempre porque la caja guardada
+    // puede venir de cuando se usó Leitner por última vez. Siempre hay una: el intervalo mínimo es 1.
+    override fun adopt(memory: MemoryState): MemoryState =
+        memory.copy(leitnerBox = INTERVAL_DAYS.indexOfLast { it <= memory.intervalDays })
+
     // Recordado: pasa a la caja `box` con el intervalo de esa caja.
     private fun inBox(memory: MemoryState, box: Int): MemoryState =
         memory.remembered(INTERVAL_DAYS[box]).copy(leitnerBox = box)
