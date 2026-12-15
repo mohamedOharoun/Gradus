@@ -17,6 +17,21 @@ object Sm2Scheduler : ReminderScheduler {
                 .copy(easeFactor = nextEaseFactor(memory.easeFactor, quality(grade)))
     }
 
+    // El intervalo dice en qué fase de SM-2 se está, y las repeticiones se ajustan a ella:
+    // - FIRST_INTERVAL_DAYS: como mucho 1 repetición, para que la siguiente dé 1 o 6 días. Con más,
+    //   multiplicaría 1 día por el factor y con el mínimo 1.3 se quedaría en 1 día para siempre.
+    // - Por debajo de SECOND_INTERVAL_DAYS: al menos 1, para que la siguiente dé 6 días y no 1.
+    // - Desde SECOND_INTERVAL_DAYS: al menos 2, para que crezca desde el intervalo actual.
+    // Una memoria propia de SM-2 ya cumple la regla y sale igual.
+    override fun adopt(memory: MemoryState): MemoryState {
+        val repetitions = when {
+            memory.intervalDays == FIRST_INTERVAL_DAYS -> memory.repetitions.coerceAtMost(1)
+            memory.intervalDays < SECOND_INTERVAL_DAYS -> memory.repetitions.coerceAtLeast(1)
+            else -> memory.repetitions.coerceAtLeast(2)
+        }
+        return memory.copy(repetitions = repetitions)
+    }
+
     // La nota en la escala 0..5 de SM-2.
     private fun quality(grade: ReviewGrade): Int = when (grade) {
         ReviewGrade.AGAIN -> 1

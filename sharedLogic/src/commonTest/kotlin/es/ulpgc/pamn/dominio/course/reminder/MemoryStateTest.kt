@@ -3,6 +3,9 @@ package es.ulpgc.pamn.dominio.course.reminder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MemoryStateTest {
 
@@ -69,6 +72,22 @@ class MemoryStateTest {
     fun `the new interval never goes over the maximum`() {
         assertEquals(MemoryState.MAX_INTERVAL_DAYS, MemoryState().remembered(Int.MAX_VALUE).intervalDays)
         assertEquals(MemoryState.MAX_INTERVAL_DAYS, MemoryState().forgotten(Int.MAX_VALUE).intervalDays)
+    }
+
+    @Test
+    fun `a new memory has no FSRS memory`() {
+        assertNull(MemoryState().fsrs)
+    }
+
+    @Test
+    fun `a new memory was never practiced`() {
+        assertTrue(MemoryState().neverPracticed)
+    }
+
+    @Test
+    fun `a repetition or a lapse counts as practice`() {
+        assertFalse(MemoryState(repetitions = 1).neverPracticed)
+        assertFalse(MemoryState(lapses = 1).neverPracticed)
     }
 
     private companion object {

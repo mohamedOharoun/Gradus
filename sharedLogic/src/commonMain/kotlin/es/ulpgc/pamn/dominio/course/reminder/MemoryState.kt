@@ -1,16 +1,21 @@
 package es.ulpgc.pamn.dominio.course.reminder
 
 // Lo que el algoritmo recuerda de un curso. Inmutable y sin fechas: cuándo toca el siguiente
-// repaso lo calcula otra pieza a partir de `intervalDays`. Tiene los campos de SM-2 (`easeFactor`)
-// y de Leitner (`leitnerBox`); cada algoritmo cambia solo los suyos, para poder pasar de uno a otro
-// sin perder el historial.
+// repaso lo calcula otra pieza a partir de `intervalDays`. Tiene los campos de SM-2 (`easeFactor`),
+// de Leitner (`leitnerBox`) y de FSRS (`fsrs`, null mientras FSRS no haya visto ninguna práctica);
+// cada algoritmo cambia solo los suyos, para poder pasar de uno a otro sin perder el historial.
 data class MemoryState(
     val repetitions: Int = 0,
     val lapses: Int = 0,
     val intervalDays: Int = 1,
     val easeFactor: Double = INITIAL_EASE_FACTOR,
     val leitnerBox: Int = 0,
+    val fsrs: FsrsMemory? = null,
 ) {
+    // Cualquier práctica suma una repetición (aprobado) o un fallo (suspenso).
+    val neverPracticed: Boolean
+        get() = repetitions == 0 && lapses == 0
+
     init {
         require(repetitions >= 0) { "Las repeticiones no pueden ser negativas." }
         require(lapses >= 0) { "Los olvidos no pueden ser negativos." }
