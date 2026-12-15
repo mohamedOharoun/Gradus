@@ -17,6 +17,7 @@ import es.ulpgc.pamn.dominio.course.progress.UnenrollOutcome
 import es.ulpgc.pamn.dominio.course.progress.UnenrollResult
 import es.ulpgc.pamn.dominio.data.course.CourseCopyRequester
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
 import es.ulpgc.pamn.dominio.model.FailureReason
 import es.ulpgc.pamn.dominio.ui.screens.course.problem
 import kotlinx.coroutines.Job
@@ -33,6 +34,7 @@ class CourseDetailViewModel(
     private val progressSync: ProgressSyncRequester,
     private val courseCopy: CourseCopyRequester,
     private val unenroll: UnenrollFromCourse,
+    private val reminderSync: ReminderSyncRequester,
 ) : ViewModel() {
 
     companion object {
@@ -44,6 +46,7 @@ class CourseDetailViewModel(
             progressSync: ProgressSyncRequester,
             courseCopy: CourseCopyRequester,
             unenroll: UnenrollFromCourse,
+            reminderSync: ReminderSyncRequester,
         ) = viewModelFactory {
             initializer {
                 CourseDetailViewModel(
@@ -54,6 +57,7 @@ class CourseDetailViewModel(
                     progressSync = progressSync,
                     courseCopy = courseCopy,
                     unenroll = unenroll,
+                    reminderSync = reminderSync,
                 )
             }
         }
@@ -112,7 +116,11 @@ class CourseDetailViewModel(
         ) return
         state = current.copy(unenrollDialog = UnenrollDialogState.Sending)
         viewModelScope.launch {
-            val nextDialog = dialogAfterUnenroll(unenroll.unenroll(current.course.id))
+            val result = unenroll.unenroll(current.course.id)
+            if (result is UnenrollResult.Finished && result.outcome == UnenrollOutcome.Unenrolled) {
+                reminderSync.requestSync()
+            }
+            val nextDialog = dialogAfterUnenroll(result)
             updateReady { ready ->
                 // Si dejó de estar inscrito mientras viajaba la petición, cerramos aunque fallase.
                 val dialog = if (ready.enrolled) nextDialog else UnenrollDialogState.Closed

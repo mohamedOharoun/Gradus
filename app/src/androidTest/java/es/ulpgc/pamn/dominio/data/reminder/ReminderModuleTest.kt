@@ -6,7 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.ulpgc.pamn.dominio.account.InMemorySessionStore
 import es.ulpgc.pamn.dominio.course.InMemoryCourseCopyStore
 import es.ulpgc.pamn.dominio.course.progress.FakeProgressGateway
-import es.ulpgc.pamn.dominio.course.reminder.ReminderAlarmScheduler
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderState
 import es.ulpgc.pamn.dominio.data.progress.ProgressDatabase
 import es.ulpgc.pamn.dominio.data.progress.ProgressModule
 import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -84,23 +86,44 @@ class ReminderModuleTest {
         assertTrue(progress.coursePauseStore.paused(COURSE).first())
         assertEquals(Cancelled, alarm.events.last())
     }
+
+    @Test
+    fun switching_from_ana_to_beto_schedules_betos_future_reminder() = runBlocking {
+        module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
+        assertEquals(Scheduled(TOMORROW_AT_SEVEN_PM), alarm.events.last())
+
+        // Preparamos el recordatorio futuro de Beto con una fecha distinta a la de Ana.
+        sessions.save(REMINDER_TEST_SESSION_BETO)
+        progress.enrollmentStore.enroll(BETO_COURSE)
+        module.reminderStore.update(BETO_COURSE) {
+            CourseReminder(BETO_COURSE, enabled = true, state = ReminderState(nextDueAt = BETO_DUE))
+        }
+
+        // Volvemos a Ana y confirmamos que la alarma es la de Ana antes del cambio de sesión.
+        sessions.save(REMINDER_TEST_SESSION)
+        module.syncReminderSchedule.sync()
+        assertEquals(Scheduled(TOMORROW_AT_SEVEN_PM), alarm.events.last())
+
+        // Al cambiar de Ana a Beto, sync() programa exactamente la fecha de Beto.
+        sessions.save(REMINDER_TEST_SESSION_BETO)
+        module.syncReminderSchedule.sync()
+        assertEquals(Scheduled(BETO_DUE), alarm.events.last())
+    }
+
+    @Test
+    fun clearUserReminders_removes_the_users_reminders_and_cancels_the_alarm() = runBlocking {
+        module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
+        assertEquals(Scheduled(TOMORROW_AT_SEVEN_PM), alarm.events.last())
+
+        module.clearUserReminders.clearForUser(REMINDER_TEST_SESSION.account.id)
+
+        assertNull(module.reminderStore.reminder(COURSE).first())
+        assertEquals(Cancelled, alarm.events.last())
+    }
 }
 
 private const val COURSE = "graphs"
+private const val BETO_COURSE = "trees"
 private val NOW = Instant.parse("2025-03-10T10:00:00Z")
 private val TOMORROW_AT_SEVEN_PM = Instant.parse("2025-03-11T18:00:00Z")
-
-private data class Scheduled(val at: Instant)
-private data object Cancelled
-
-private class RecordingAlarm : ReminderAlarmScheduler {
-    val events = mutableListOf<Any>()
-
-    override fun schedule(at: Instant) {
-        events += Scheduled(at)
-    }
-
-    override fun cancel() {
-        events += Cancelled
-    }
-}
+private val BETO_DUE = Instant.parse("2025-03-14T18:00:00Z")

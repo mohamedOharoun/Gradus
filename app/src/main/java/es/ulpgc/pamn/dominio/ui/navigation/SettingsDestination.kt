@@ -46,6 +46,7 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
             AppContainer.sessionStore,
             AppContainer.sessionSignOut,
             AppContainer.clearUserDrafts,
+            AppContainer.clearUserReminders,
         ),
     )
     val appSettings by settingsViewModel.appSettings.collectAsStateWithLifecycle()

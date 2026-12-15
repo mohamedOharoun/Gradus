@@ -16,6 +16,7 @@ import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
 import es.ulpgc.pamn.dominio.data.course.CourseCopyRequester
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseProblem
 import es.ulpgc.pamn.dominio.ui.screens.course.SilentEnrollmentStore
 import kotlinx.coroutines.CompletableDeferred
@@ -46,6 +47,8 @@ class CourseDetailViewModelTest {
     private val progressSync = ProgressSyncRequester { syncRequests++ }
     private val requestedCopies = mutableListOf<String>()
     private val courseCopy = CourseCopyRequester { requestedCopies += it }
+    private var reminderSyncRequests = 0
+    private val reminderSync = ReminderSyncRequester { reminderSyncRequests++ }
 
     @Before
     fun setUp() {
@@ -300,6 +303,7 @@ class CourseDetailViewModelTest {
             progressSync = progressSync,
             courseCopy = courseCopy,
             unenroll = unenroll,
+            reminderSync = reminderSync,
         ).create(CourseDetailViewModel::class.java, MutableCreationExtras())
         runCurrent()
 
@@ -308,6 +312,12 @@ class CourseDetailViewModelTest {
         assertEquals(CourseDetailState.Ready(detailTestCourse, enrolled = true), viewModel.state)
         assertEquals(1, syncRequests)
         assertEquals(listOf("g"), requestedCopies)
+        assertEquals(0, reminderSyncRequests)
+
+        viewModel.onOpenUnenrollDialog()
+        viewModel.onConfirmUnenroll()
+        runCurrent()
+        assertEquals(1, reminderSyncRequests)
     }
 
     // --- Ayudantes ---
@@ -333,6 +343,7 @@ class CourseDetailViewModelTest {
             progressSync = progressSync,
             courseCopy = courseCopy,
             unenroll = unenroll ?: UnenrollFromCourse(resolvedSessions, FakeProgressGateway(), resolvedEnrollment),
+            reminderSync = reminderSync,
         )
     }
 

@@ -24,6 +24,12 @@ internal val REMINDER_TEST_SESSION = Session(
     account = Account(id = "ana", name = "Ana", email = "ana@example.com", createdAt = "2026-01-01T00:00:00Z"),
 )
 
+internal val REMINDER_TEST_SESSION_BETO = Session(
+    token = "token-beto",
+    expiresAt = "2099-01-01T00:00:00Z",
+    account = Account(id = "beto", name = "Beto", email = "beto@example.com", createdAt = "2026-01-01T00:00:00Z"),
+)
+
 // Reloj que el test mueve a mano. @Volatile: el worker lo lee desde otro hilo.
 internal class MutableTestClock(@Volatile var current: Instant) : Clock {
     override fun now(): Instant = current
@@ -33,6 +39,21 @@ internal class MutableTestClock(@Volatile var current: Instant) : Clock {
 internal object NoAlarm : ReminderAlarmScheduler {
     override fun schedule(at: Instant) = Unit
     override fun cancel() = Unit
+}
+
+internal data class Scheduled(val at: Instant)
+internal data object Cancelled
+
+internal class RecordingAlarm : ReminderAlarmScheduler {
+    val events = mutableListOf<Any>()
+
+    override fun schedule(at: Instant) {
+        events += Scheduled(at)
+    }
+
+    override fun cancel() {
+        events += Cancelled
+    }
 }
 
 // NotifyDueReminders con almacenes en memoria y un notificador que apunta lo que recibe.

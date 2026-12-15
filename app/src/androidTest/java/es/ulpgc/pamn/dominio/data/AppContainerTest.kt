@@ -7,7 +7,9 @@ import es.ulpgc.pamn.dominio.data.publication.CourseDraftFiles
 import es.ulpgc.pamn.dominio.data.publication.RoomCourseDraftStore
 import es.ulpgc.pamn.dominio.data.publication.UserDraftsCleaner
 import es.ulpgc.pamn.dominio.data.publication.WorkUploadRequester
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncLauncher
 import es.ulpgc.pamn.dominio.data.reminder.RoomReminderStore
+import es.ulpgc.pamn.dominio.data.reminder.UserRemindersCleaner
 import es.ulpgc.pamn.dominio.data.session.SessionMonitor
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -151,5 +153,17 @@ class AppContainerTest {
         assertSame(AppContainer.changeReminderTime, AppContainer.changeReminderTime)
         assertSame(AppContainer.toggleCoursePause, AppContainer.toggleCoursePause)
         assertSame(AppContainer.notifyDueReminders, AppContainer.notifyDueReminders)
+    }
+
+    @Test
+    fun clear_user_reminders_is_user_reminders_cleaner_single_instance() {
+        assertTrue(AppContainer.clearUserReminders is UserRemindersCleaner)
+        assertSame(AppContainer.clearUserReminders, AppContainer.clearUserReminders)
+    }
+
+    @Test
+    fun reminder_sync_is_reminder_sync_launcher_single_instance() {
+        assertTrue(AppContainer.reminderSync is ReminderSyncLauncher)
+        assertSame(AppContainer.reminderSync, AppContainer.reminderSync)
     }
 }

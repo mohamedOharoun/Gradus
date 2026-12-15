@@ -165,6 +165,16 @@ class AppContainerInitTest {
         assertFailsSayingWhatToCall { AppContainer.notifyDueReminders }
     }
 
+    @Test
+    fun clear_user_reminders_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.clearUserReminders }
+    }
+
+    @Test
+    fun reminder_sync_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.reminderSync }
+    }
+
     private fun assertFailsSayingWhatToCall(access: () -> Any) {
         val failure = assertThrows(IllegalStateException::class.java) { access() }
 

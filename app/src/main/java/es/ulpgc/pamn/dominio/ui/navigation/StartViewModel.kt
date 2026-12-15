@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
 import es.ulpgc.pamn.dominio.data.session.SessionUpdate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -34,22 +35,30 @@ import kotlin.time.Duration.Companion.seconds
 class StartViewModel(
     sessions: Flow<SessionUpdate>,
     progressSync: ProgressSyncRequester,
+    reminderSync: ReminderSyncRequester,
     retryDelay: Duration = 2.seconds,
 ) : ViewModel() {
 
     companion object {
-        // Android crea los ViewModel por su cuenta: la factory le dice cómo pasarle el Flow y el requester.
-        fun factory(sessions: Flow<SessionUpdate>, progressSync: ProgressSyncRequester) =
-            viewModelFactory { initializer { StartViewModel(sessions, progressSync) } }
+        // Android crea los ViewModel por su cuenta: la factory le dice cómo pasarle el Flow y los requesters.
+        fun factory(
+            sessions: Flow<SessionUpdate>,
+            progressSync: ProgressSyncRequester,
+            reminderSync: ReminderSyncRequester,
+        ) = viewModelFactory { initializer { StartViewModel(sessions, progressSync, reminderSync) } }
     }
 
     // Eagerly: escucha desde que se crea el ViewModel (vive con la Activity, sobrevive al giro).
-    // Pide sincronizar una sola vez, solo si el primer estado resuelto tras Loading es SignedIn
+    // Recordatorios: pide sincronizar por cada SessionUpdate leído (antes de map y retryWhen, para
+    // que un fallo de lectura que emite SignedOut no la pida); nadie más la pide al entrar y
+    // repetir sync() no hace daño.
+    // Progreso: pide una sola vez y solo si el primer estado resuelto tras Loading es SignedIn
     // (arranque con sesión guardada → Main). En SignedOut → SignedIn (tras Login) no lo pide para
     // no pisar con REPLACE la petición de LoginViewModel; tampoco tras un fallo pasajero de lectura.
     val state: StateFlow<StartState> = run {
         var initialHandled = false
         sessions
+            .onEach { reminderSync.requestSync() }
             .map { it.toStartState() }
             .retryWhen { cause, _ ->
                 if (!cause.isSessionReadFailure()) return@retryWhen false
