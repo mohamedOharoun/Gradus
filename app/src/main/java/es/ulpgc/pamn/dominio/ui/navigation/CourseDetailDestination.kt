@@ -21,6 +21,7 @@ import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsViewModel
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.MyReview
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderViewModel
 import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetHost
 import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetViewModel
@@ -76,6 +77,17 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 progressSync = AppContainer.progressSync,
             ),
         )
+        // El recordatorio del curso (recordatorios.md, paso 6c) también tiene su propio ViewModel. El permiso de
+        // notificaciones y los ajustes del móvil están en CourseReminderPermission.kt.
+        val reminderViewModel: CourseReminderViewModel = viewModel(
+            key = "reminder-${route.courseId}",
+            factory = CourseReminderViewModel.factory(
+                courseId = route.courseId,
+                reminders = AppContainer.reminderStore,
+                toggle = AppContainer.toggleCourseReminder,
+            ),
+        )
+        val reminderActions = rememberCourseReminderActions(reminderViewModel)
         // remember: las lambdas no se crean de nuevo en cada recomposición.
         val opinionsActions = remember(opinionsViewModel, reviewViewModel) {
             opinionsViewModel?.let { viewModel ->
@@ -122,6 +134,8 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
             onSelectTab = { selectedTab = it },
             opinions = opinionsViewModel?.state ?: CourseOpinionsState(),
             opinionsActions = opinionsActions,
+            reminder = reminderViewModel.state,
+            reminderActions = reminderActions,
         )
         CourseReviewSheetHost(
             courseTitle = (detailState as? CourseDetailState.Ready)?.course?.title.orEmpty(),

@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.ulpgc.pamn.dominio.data.demoCourse
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderActions
 import es.ulpgc.pamn.dominio.ui.testing.setContentInEnglish
 import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
@@ -56,6 +57,8 @@ class ScreenCourseDetailPauseTest {
                 onSelectTab = {},
                 opinions = CourseOpinionsState(),
                 opinionsActions = CourseOpinionsActions.Empty,
+                reminder = null,
+                reminderActions = CourseReminderActions.Empty,
             )
         }
     }

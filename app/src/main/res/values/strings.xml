@@ -638,4 +638,20 @@
         <item quantity="one">Toca repasar %d curso</item>
         <item quantity="other">Toca repasar %d cursos</item>
     </plurals>
+
+    <!-- Recordatorio de un curso en su ficha (docs/tareas/recordatorios.md, paso 6c). -->
+    <string name="reminder_course_label">Recordarme este curso</string>
+    <string name="reminder_course_off">Actívalo y te avisaremos cuando toque repasar.</string>
+    <!-- %1$s: «hoy», «mañana» o la fecha; %2$s: la hora. -->
+    <string name="reminder_course_next">Próximo recordatorio: %1$s · %2$s</string>
+    <string name="reminder_today">hoy</string>
+    <string name="reminder_tomorrow">mañana</string>
+    <string name="reminder_course_due">Ya toca practicar este curso.</string>
+    <string name="reminder_course_muted">Silenciado mientras el curso esté pausado.</string>
+    <string name="reminder_permission_ask">Sin permiso no podemos enviarte el aviso. El recordatorio sigue activo: cuando toque, lo verás en Inicio.</string>
+    <string name="reminder_permission_settings">Las notificaciones de Gradus están desactivadas. Actívalas en los ajustes del móvil para recibir el aviso. Mientras tanto, lo verás en Inicio.</string>
+    <string name="reminder_allow_notifications">Permitir notificaciones</string>
+    <string name="reminder_open_settings">Abrir ajustes</string>
+    <!-- Fecha de un recordatorio de otro año: «5 de enero de 2028». Sin translatable="false": cada idioma tiene su orden. -->
+    <string name="reminder_date_year_pattern">d \'de\' MMMM \'de\' yyyy</string>
 </resources>
