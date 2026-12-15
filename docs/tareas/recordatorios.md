@@ -1,6 +1,6 @@
 # Recordatorios de cursos (SM-2, Leitner y FSRS) y «Pausar curso»
 
-Estado: **en curso — Paso 0 y Bloque A (Pasos 1 y 2) aprobados; toca el Paso 3 (Bloque B)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
+Estado: **en curso — Paso 0, Bloque A y subpaso 3a aprobados; toca el 3b (Bloque B)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
 
 Especificación: [`docs/especificacion.md`](../especificacion.md) (§4.7, §5 Inicio/Ajustes/Ficha y §9 Anillo 1).
 Arquitectura de progreso: [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md).
@@ -8,7 +8,7 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 
 ## Relevo
 
-- **Dónde estamos (2026-12-15):** Paso 0 y **Bloque A aprobados**. Toda la lógica está en `sharedLogic`, en `course/reminder/` salvo lo indicado. **Siguiente: Paso 3** (Room v4, preferencias y `ReminderModule`).
+- **Dónde estamos (2026-12-15):** Paso 0, **Bloque A y 3a aprobados**. Toda la lógica está en `sharedLogic`, en `course/reminder/` salvo lo indicado, y `ProgressDatabase` ya es v4 (`CourseReminderEntity`, su Mapper y `CourseReminderDao` en `app/data/reminder/`). **Siguiente: 3b** (almacenes y preferencias).
 - **Puertos que implementa el Bloque B** (el contrato está en sus comentarios): `ReminderStore` (`reminders()`, `reminder(courseId)`, `update(courseId) { actual -> nuevo o null }`), `CoursePauseStore` (en `course/progress/`: `paused(courseId)`, `pausedCourseIds()`, `setPaused(courseId, paused)`), `LocalReminderClock.dueAt(from, days, time)` y `ReminderAlarmScheduler` (`schedule(at)`, `cancel()`).
 - **Casos de uso:** `SyncReminderSchedule.sync()`, `ToggleCourseReminder.setEnabled(courseId, enabled)`, `RecordCoursePractice.record(courseId, grade)`, `ChangeReminderTime.change(time)` y `ToggleCoursePause.setPaused(courseId, paused)`. La nota sale de `ModuleStudy.reviewGrade()` y el algoritmo se cambia con `SettingsStore.setReminderAlgorithm`.
 - **Qué guarda Room por recordatorio:** `CourseReminder(courseId, enabled, state)`; `ReminderState(nextDueAt, lastReviewedAt?, memory)`; `MemoryState(repetitions, lapses, intervalDays, easeFactor, leitnerBox, fsrs?)`; `FsrsMemory(stability, difficulty)`, las dos o ninguna. Sus `require` rechazan valores fuera de rango.
@@ -164,25 +164,30 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 
 ### Bloque B — Persistencia, segundo plano y notificaciones (`app/data/`)
 
-- [ ] **3. Room `MIGRATION_3_4`, `SharedPreferencesSettingsStore` y `ReminderModule`** (`app/data/`). *Esfuerzo sugerido:* alto.
+- [ ] **3. Room `MIGRATION_3_4`, almacenes y `SharedPreferencesSettingsStore`** (`app/data/`). *Esfuerzo sugerido:* alto.
+  - [x] **3a.** Esquema v4: `paused`, `CASCADE` en `mastered_modules`, `course_reminders` (entidad, Mapper y DAO mínimo), `MIGRATION_3_4` y `4.json`. *(Aprobado 2026-12-15.)*
+  - [ ] **3b.** `RoomReminderStore`, `CoursePauseStore` en `RoomProgressStore` / `ProgressModule` y preferencias de recordatorios. Cierra el Paso 3 con el pase de emulador de `data.progress` y `data.reminder`.
   - `SharedPreferencesSettingsStore`: persistir `reminder_algorithm` (por nombre estable, con *fallback* seguro a `SM2` ante valores desconocidos) y `reminder_hour` / `reminder_minute` (defecto `19:00`).
   - `ProgressDatabase` v3 → v4 con `MIGRATION_3_4` y esquema exportado `app/schemas/.../ProgressDatabase/4.json`:
     - `EnrollmentEntity` añade `paused: Boolean = false` (columna `paused INTEGER NOT NULL DEFAULT 0`). Verificar que `ProgressDao.settle` preserva `paused`.
     - `MasteredModuleEntity` añade `onDelete = ForeignKey.CASCADE` y `MIGRATION_3_4` reconstruye la tabla preservando todas las filas.
     - Nueva entidad `CourseReminderEntity` (tabla `course_reminders`, PK `(user_id, course_id)`, FK hacia `enrollments` con `ON DELETE CASCADE`), `CourseReminderDao` y `RoomReminderStore`.
   - `ProgressDao` + `RoomProgressStore` implementan `CoursePauseStore` y se expone en `ProgressModule`.
-  - `ReminderModule` (Facade) conectado en `AppContainer` y `ClearUserReminders` conectado a `DeleteAccountViewModel` (limpia filas y cancela trabajo de `WorkManager` al borrar cuenta).
-  - **Tests mínimos:** tests JVM de mappers y `SharedPreferencesSettingsStoreTest` ampliado; tests instrumentados de migración real `v3 → v4` preservando inscripciones, módulos dominados, copias y borradores, verificación de `ON DELETE CASCADE` al borrar una inscripción (borra módulos dominados y recordatorio), `settle` conserva `paused = true`, aislamiento por usuario en `RoomReminderStore` y limpieza al eliminar cuenta.
+  - `ReminderModule` y `ClearUserReminders` pasan al Paso 4 (4b y 4c), porque necesitan la alarma y el reloj reales.
+  - **Tests mínimos:** tests JVM de mappers y `SharedPreferencesSettingsStoreTest` ampliado; tests instrumentados de migración real `v3 → v4` preservando inscripciones, módulos dominados, copias y borradores, verificación de `ON DELETE CASCADE` al borrar una inscripción (borra módulos dominados y recordatorio), `settle` conserva `paused = true`, y aislamiento por usuario en `RoomReminderStore`.
   - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y pase instrumentado de `data.progress` / `data.reminder` en verde.
 
 - [ ] **4. `WorkManager`, canal de notificaciones y `POST_NOTIFICATIONS`** (`app/data/reminder/`, `GradusApplication.kt`, `AndroidManifest.xml`). *Esfuerzo sugerido:* alto.
+  - [ ] **4a.** `AndroidLocalReminderClock`, `ReminderNotificationChannel`, `AndroidReminderNotifier`, textos ES/EN y permiso en `AndroidManifest.xml`.
+  - [ ] **4b.** `WorkReminderScheduler`, `ReminderWorker`, `ReminderModule` (Facade, con la única instancia de `SyncReminderSchedule`) y `AppContainer`. Ojo: `sync()` usa `REPLACE` sobre el trabajo que se está ejecutando, así que el worker notifica primero y llama a `sync()` al final.
+  - [ ] **4c.** `sync()` al cambiar de sesión y al darse de baja, y `ClearUserReminders` en `DeleteAccountViewModel` (borra las filas del usuario y reprograma). Cierra el Bloque B con el pase de emulador, incluido `InSpanishTest`.
   - *(Pedir OK explícito antes de tocar `AndroidManifest.xml`.)* Añadir `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`.
   - `AndroidLocalReminderClock` (`java.time.ZoneId`, conversión `LocalDate` + `ReminderTime` → `Instant` manejando correctamente cambios de horario/DST).
   - `ReminderNotificationChannel` (creado en `GradusApplication.onCreate`) y `AndroidReminderNotifier` (`NotificationCompat`, textos localizados desde `strings.xml`, `PendingIntent` con `EXTRA_REMINDER_COURSE_ID`, seguro si falta permiso `POST_NOTIFICATIONS` sin lanzar `SecurityException`).
   - `ReminderWorker` (`CoroutineWorker` con `WorkerFactory` de test, igual que `ProgressSyncWorker` y `CourseUploadWorker`): lee sesión, busca vencidos no pausados, notifica si hay (y reprograma el siguiente futuro).
   - `WorkReminderScheduler` (implementa `ReminderAlarmScheduler`): `enqueueUniqueWork("course-reminders", ExistingWorkPolicy.REPLACE, ...)` con `initialDelay`, o `cancelUniqueWork` si no hay recordatorios futuros.
   - Conectar reprogramación también tras `LoginViewModel` / `StartViewModel` / `UnenrollFromCourse` / cierre de sesión (`SessionSignOut`) para que cambiar de usuario no deje avisos de la cuenta anterior.
-  - **Tests mínimos:** tests JVM de `AndroidLocalReminderClock` (medianoche, zona horaria, día siguiente) y lógica del worker con fakes; tests instrumentados con `WorkManagerTestInitHelper` / `TestListenableWorkerBuilder` verificando encolado único sin duplicados, cancelación cuando no hay pendientes, ejecución sin red, y comportamiento seguro sin sesión o sin vencidos.
+  - **Tests mínimos:** tests JVM de `AndroidLocalReminderClock` (medianoche, zona horaria, día siguiente) y lógica del worker con fakes; tests instrumentados con `WorkManagerTestInitHelper` / `TestListenableWorkerBuilder` verificando encolado único sin duplicados, cancelación cuando no hay pendientes, ejecución sin red, comportamiento seguro sin sesión o sin vencidos y limpieza al eliminar cuenta.
   - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y pase instrumentado del Bloque B en verde.
 
 ### Bloque C — Interfaz y navegación (`app/ui/`)
@@ -239,7 +244,8 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 - **2026-12-15:** Subpaso 1b implementado y **aprobado en revisión cruzada** (segunda ronda): 102 tests en `course/reminder/`, con los valores de referencia de FSRS calculados aparte. La revisión encontró dos fallos en la adaptación a SM-2 (un aprobado bajaba a 1 día tras un suspenso en FSRS, y con `easeFactor` mínimo el intervalo se quedaba en 1 día para siempre); se corrigieron deduciendo la fase del intervalo. Con esto queda cerrado el Paso 1.
 - **2026-12-15:** Subpaso 2a implementado y **aprobado en revisión cruzada** (segunda ronda), con 35 tests nuevos. `CoursePauseStore.setPaused` no hace nada si el curso no está inscrito (la baja puede terminar justo al pulsar «Pausar»), y `HomeSummary.courses` sigue incluyendo los pausados para que `HomeViewModel` distinga «sin cursos» de «todos pausados». Algoritmo y hora se guardan solo en memoria en `SharedPreferencesSettingsStore` hasta el Paso 3.
 - **2026-12-15:** Subpaso 2b implementado y **aprobado en revisión cruzada** (segunda ronda), con 76 tests nuevos (178 en `course/reminder/`). `SyncReminderSchedule` lee dentro de un `Mutex` para que dos sincronizaciones a la vez no dejen una alarma vieja, y `ChangeReminderTime` no pisa una fecha que haya cambiado entretanto. La revisión anotó carreras entre cambiar la hora y otra acción casi simultánea: se aceptan porque se corrigen solas en la siguiente práctica. **Con esto queda cerrado el Bloque A.**
+- **2026-12-15:** Subpaso 3a implementado y **aprobado en revisión cruzada** (segunda ronda), con 5 tests JVM y 36 instrumentados en verde en Android 17. `ProgressDatabase` v4 queda congelada en `4.json`. La baja es ahora un solo `DELETE` de la inscripción: la cascada borra dominados y recordatorio, y los Flow siguen avisando. La revisión solo pidió reforzar tests (cruce simétrico de campos en el Mapper y lectura de filas con media pareja de FSRS). Falta probar en Android 10 (API 29), por ejemplo `@Upsert`: conviene hacerlo al cerrar el Bloque B.
 
 ## Siguiente paso
 
-**Paso 3 (Bloque B · `app/data/`):** guardar algoritmo y hora en `SharedPreferencesSettingsStore`, `ProgressDatabase` v4 con `MIGRATION_3_4`, `RoomReminderStore`, `CoursePauseStore` en `RoomProgressStore` y `ReminderModule`.
+**Subpaso 3b (Bloque B · `app/data/`):** `RoomReminderStore`, `CoursePauseStore` en `RoomProgressStore` y `ProgressModule`, y guardar algoritmo y hora en `SharedPreferencesSettingsStore`.
