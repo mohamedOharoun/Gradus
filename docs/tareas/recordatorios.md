@@ -1,6 +1,6 @@
 # Recordatorios de cursos (SM-2, Leitner y FSRS) y «Pausar curso»
 
-Estado: **en curso — Pasos 0 y 1 aprobados; toca el subpaso 2a (Bloque A)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
+Estado: **en curso — Pasos 0 y 1 y subpaso 2a aprobados; toca 2b (Bloque A)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
 
 Especificación: [`docs/especificacion.md`](../especificacion.md) (§4.7, §5 Inicio/Ajustes/Ficha y §9 Anillo 1).
 Arquitectura de progreso: [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md).
@@ -12,8 +12,8 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 - **Alcance acordado:** recordatorios automáticos por curso (Alcance 1) con **3 algoritmos seleccionables en Ajustes** (**SM-2**, **Leitner** y **FSRS**), actualización 100 % automática al hacer ejercicios, notificaciones locales (`WorkManager` + `POST_NOTIFICATIONS`), tarjeta «Recordatorios de hoy» en Inicio y **«Pausar curso»** en `MIGRATION_3_4`.
 - **Deuda técnica acotada incluida:** Paso 0 hecho; quedan `ON DELETE CASCADE` en `MasteredModuleEntity` y `ReminderModule` (Paso 3), partir `CourseDetailHeader.kt` (Paso 6) y actualizar `especificacion.md` §5 (Paso 8).
 - **Pendiente de permiso explícito cuando toque:** añadir `POST_NOTIFICATIONS` en `app/src/main/AndroidManifest.xml` (Paso 4). Sin dependencias nuevas en Gradle.
-- **Bloque A en cuatro subpasos:** 1a y 1b (**aprobados**), 2a y 2b (ver «Plan de tareas»).
-- **Siguiente:** subpaso 2a (`AppSettings` / `SettingsStore`, `CoursePauseStore` y pausados en `HomeSummary`).
+- **Bloque A en cuatro subpasos:** 1a, 1b y 2a (**aprobados**) y 2b (ver «Plan de tareas»).
+- **Siguiente:** subpaso 2b (puertos de recordatorios, dobles en memoria y casos de uso); con él se cierra el Bloque A.
 
 ## Acuerdos de flujo
 
@@ -143,7 +143,7 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
   - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde sin avisos.
 
 - [ ] **2. Puertos, casos de uso, ajustes y `HomeSummary`** (`sharedLogic/...`). *Esfuerzo sugerido:* medio-alto.
-  - [ ] **2a.** `AppSettings` / `SettingsStore` (con *stub* en `SharedPreferencesSettingsStore`), `CoursePauseStore` y pausados en `HomeSummary`.
+  - [x] **2a.** `AppSettings` / `SettingsStore` (con *stub* en `SharedPreferencesSettingsStore`), `CoursePauseStore` y pausados en `HomeSummary`. *(Aprobado 2026-12-15.)*
   - [ ] **2b.** `CourseReminder`, `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, dobles en memoria y casos de uso.
   - `CourseReminder` (por `courseId`, `enabled`, `state`), puertos `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, `CoursePauseStore` y dobles en memoria (`InMemoryReminderStore`, más `CoursePauseStore` en `InMemoryProgressStore`).
   - Casos de uso puros:
@@ -232,7 +232,8 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 - **2026-12-15:** Paso 0 implementado y **aprobado en revisión cruzada**: `LanguageSetting.kt` (`@RequiresApi(TIRAMISU)` + chequeo `SDK_INT` explícito) e `InSpanishTest.kt` (`localContext: Context?` capturado y leído fuera del `@Composable`, sin `@Suppress`). Verificado `lint-results-debug.txt` posterior a la edición con **0 errores** y sin menciones a los ficheros tocados; `:app:testDebugUnitTest --rerun` y `:app:compileDebugAndroidTestKotlin` en verde. `InSpanishTest` queda pendiente de ejecutarse en el próximo pase de emulador.
 - **2026-12-15:** Subpaso 1a implementado y **aprobado en revisión cruzada** (segunda ronda), con 47 tests en `course/reminder/`. Cada algoritmo cambia solo sus campos de `MemoryState` y las transiciones comunes (`remembered` / `forgotten`) acotan el intervalo a `1..36_500` días. `elapsedDays` es `Double` porque entre dos prácticas de días seguidos puede no pasar un día entero; solo lo usará FSRS.
 - **2026-12-15:** Subpaso 1b implementado y **aprobado en revisión cruzada** (segunda ronda): 102 tests en `course/reminder/`, con los valores de referencia de FSRS calculados aparte. La revisión encontró dos fallos en la adaptación a SM-2 (un aprobado bajaba a 1 día tras un suspenso en FSRS, y con `easeFactor` mínimo el intervalo se quedaba en 1 día para siempre); se corrigieron deduciendo la fase del intervalo. Con esto queda cerrado el Paso 1.
+- **2026-12-15:** Subpaso 2a implementado y **aprobado en revisión cruzada** (segunda ronda), con 35 tests nuevos. `CoursePauseStore.setPaused` no hace nada si el curso no está inscrito (la baja puede terminar justo al pulsar «Pausar»), y `HomeSummary.courses` sigue incluyendo los pausados para que `HomeViewModel` distinga «sin cursos» de «todos pausados». Algoritmo y hora se guardan solo en memoria en `SharedPreferencesSettingsStore` hasta el Paso 3.
 
 ## Siguiente paso
 
-**Subpaso 2a (Bloque A · `sharedLogic` y *stub* en `app/`, TDD):** algoritmo y hora en `AppSettings` / `SettingsStore`, puerto `CoursePauseStore` en `InMemoryProgressStore` y cursos pausados en `HomeSummary`.
+**Subpaso 2b (Bloque A · `sharedLogic`, TDD):** `CourseReminder`, `ReminderStore`, `LocalReminderClock`, `ReminderAlarmScheduler`, dobles en memoria y casos de uso.

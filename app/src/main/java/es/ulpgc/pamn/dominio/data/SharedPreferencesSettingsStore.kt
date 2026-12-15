@@ -1,6 +1,8 @@
 package es.ulpgc.pamn.dominio.data
 
 import android.content.SharedPreferences
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.settings.AppSettings
 import es.ulpgc.pamn.dominio.settings.PreferredTags
 import es.ulpgc.pamn.dominio.settings.SettingsStore
@@ -28,6 +30,16 @@ class SharedPreferencesSettingsStore(private val prefs: SharedPreferences) : Set
     override suspend fun setPreferredTags(tags: PreferredTags) {
         prefs.edit().putString(KEY_PREFERRED_TAGS, tags.values.joinToString(SEPARATOR)).apply()
         state.update { it.copy(preferredTags = tags) }
+    }
+
+    // Algoritmo y hora de recordatorios: por ahora solo en memoria; se guardarán en el móvil en el
+    // Paso 3 de docs/tareas/recordatorios.md.
+    override suspend fun setReminderAlgorithm(algorithm: ReminderAlgorithm) {
+        state.update { it.copy(reminderAlgorithm = algorithm) }
+    }
+
+    override suspend fun setReminderTime(time: ReminderTime) {
+        state.update { it.copy(reminderTime = time) }
     }
 
     // Sin la clave = nunca se ha tocado el interruptor = null (sigue al sistema, decisión B).

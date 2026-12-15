@@ -10,11 +10,13 @@ import kotlin.time.Instant
 // - pendingModules: ids de los módulos que faltan por subir. Invariante: pendingModules ⊆ mastered.keys.
 // Por defecto nada está pendiente (así entra lo que llega del servidor); lo que se hace en el
 // móvil (enrolledIn, masteredIn) lo marca.
+// `paused`: si el estudiante pausó el curso en este móvil; es un dato local que nunca se sube al servidor.
 internal data class CourseProgress(
     val enrollment: Enrollment,
     val mastered: Map<String, MasteredModule> = emptyMap(),
     val enrollmentPending: Boolean = false,
     val pendingModules: Set<String> = emptySet(),
+    val paused: Boolean = false,
 )
 
 // Todo el progreso de un usuario: courseId → su progreso en ese curso.
@@ -47,10 +49,22 @@ internal data class UserProgress(val courses: Map<String, CourseProgress> = empt
     fun withoutCourse(courseId: String): UserProgress =
         if (courseId !in courses) this else UserProgress(courses - courseId)
 
+    // Pausa o reanuda el curso sin tocar inscripción, módulos dominados ni marcas pendientes.
+    // Si no está inscrito o ya tenía ese estado, devuelve this para no copiar innecesariamente.
+    fun withPaused(courseId: String, paused: Boolean): UserProgress {
+        val course = courses[courseId] ?: return this
+        if (course.paused == paused) return this
+        return UserProgress(courses + (courseId to course.copy(paused = paused)))
+    }
+
     fun isEnrolledIn(courseId: String): Boolean = courseId in courses
 
     // Los ids de todos los cursos en los que está inscrito.
     fun enrolledCourseIds(): Set<String> = courses.keys
 
     fun masteredIds(courseId: String): Set<String> = courses[courseId]?.mastered?.keys.orEmpty()
+
+    fun isPaused(courseId: String): Boolean = courses[courseId]?.paused == true
+
+    fun pausedCourseIds(): Set<String> = courses.filterValues { it.paused }.keys
 }
