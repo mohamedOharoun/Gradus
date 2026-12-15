@@ -1,6 +1,6 @@
 # Recordatorios de cursos (SM-2, Leitner y FSRS) y «Pausar curso»
 
-Estado: **en curso — Paso 0, Bloque A y Paso 3 aprobados; toca el 4a (Bloque B)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
+Estado: **en curso — Paso 0, Bloque A, Paso 3 y subpaso 4a aprobados; toca el 4b (Bloque B)** (2026-12-15). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
 
 Especificación: [`docs/especificacion.md`](../especificacion.md) (§4.7, §5 Inicio/Ajustes/Ficha y §9 Anillo 1).
 Arquitectura de progreso: [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md).
@@ -8,13 +8,12 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 
 ## Relevo
 
-- **Dónde estamos (2026-12-15):** Paso 0, **Bloque A y Paso 3 aprobados**. La lógica está en `sharedLogic`, en `course/reminder/` salvo lo indicado. En `app/data/` ya están `ProgressDatabase` v4, `RoomReminderStore(dao, sessions)` con `courseReminderDao()`, `ProgressModule.coursePauseStore` y las preferencias de algoritmo y hora. Nada de esto está aún en `AppContainer`. **Siguiente: 4a** (reloj, canal y notificaciones).
+- **Dónde estamos (2026-12-15):** Paso 0, **Bloque A, Paso 3 y 4a aprobados**. La lógica está en `sharedLogic`, en `course/reminder/` salvo lo indicado. En `app/data/` ya están `ProgressDatabase` v4, `RoomReminderStore(dao, sessions)` con `courseReminderDao()`, `ProgressModule.coursePauseStore` las preferencias de algoritmo y hora, `AndroidLocalReminderClock` y `AndroidReminderNotifier(context).notify(List<ReminderNotice>)`. Los recordatorios y la pausa aún no están en `AppContainer`. **Siguiente: 4b** (worker, alarma y `ReminderModule`).
 - **Puertos que implementa el Bloque B** (el contrato está en sus comentarios): `ReminderStore` (`reminders()`, `reminder(courseId)`, `update(courseId) { actual -> nuevo o null }`), `CoursePauseStore` (en `course/progress/`: `paused(courseId)`, `pausedCourseIds()`, `setPaused(courseId, paused)`), `LocalReminderClock.dueAt(from, days, time)` y `ReminderAlarmScheduler` (`schedule(at)`, `cancel()`).
 - **Casos de uso:** `SyncReminderSchedule.sync()`, `ToggleCourseReminder.setEnabled(courseId, enabled)`, `RecordCoursePractice.record(courseId, grade)`, `ChangeReminderTime.change(time)` y `ToggleCoursePause.setPaused(courseId, paused)`. La nota sale de `ModuleStudy.reviewGrade()` y el algoritmo se cambia con `SettingsStore.setReminderAlgorithm`.
 - **Qué guarda Room por recordatorio:** `CourseReminder(courseId, enabled, state)`; `ReminderState(nextDueAt, lastReviewedAt?, memory)`; `MemoryState(repetitions, lapses, intervalDays, easeFactor, leitnerBox, fsrs?)`; `FsrsMemory(stability, difficulty)`, las dos o ninguna. Sus `require` rechazan valores fuera de rango.
 - **Cuidado en el Paso 4:** una sola instancia de `SyncReminderSchedule` en la app (su `Mutex` evita alarmas viejas). `ReminderWorker` usa `dueReminders(...)` para notificar y `sync()` para reprogramar. La baja y los cambios de sesión también deben llamar a `sync()`.
 - **Inicio (Paso 7):** `homeSummary(enrolled, pausedCourseIds)`, `HomeCourse.isPaused` y `HomeSummary.pausedCourses`; los vencidos, con `dueReminders(...)`.
-- **Permiso dado (2026-12-15):** los estudiantes autorizan añadir solo la línea de `POST_NOTIFICATIONS` a `AndroidManifest.xml` en el 4a.
 - **Pendiente:** pasar `InSpanishTest` en el emulador (4c). Sin dependencias nuevas en Gradle.
 
 ## Acuerdos de flujo
@@ -178,7 +177,7 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
   - **Aceptación:** `:app:testDebugUnitTest`, `:app:lintDebug` y pase instrumentado de `data.progress` / `data.reminder` en verde.
 
 - [ ] **4. `WorkManager`, canal de notificaciones y `POST_NOTIFICATIONS`** (`app/data/reminder/`, `GradusApplication.kt`, `AndroidManifest.xml`). *Esfuerzo sugerido:* alto.
-  - [ ] **4a.** `AndroidLocalReminderClock`, `ReminderNotificationChannel`, `AndroidReminderNotifier`, textos ES/EN y permiso en `AndroidManifest.xml`.
+  - [x] **4a.** `AndroidLocalReminderClock`, `ReminderNotificationChannel`, `AndroidReminderNotifier`, textos ES/EN y permiso en `AndroidManifest.xml`. *(Aprobado 2026-12-15.)*
   - [ ] **4b.** `WorkReminderScheduler`, `ReminderWorker`, `ReminderModule` (Facade, con la única instancia de `SyncReminderSchedule`) y `AppContainer`. Ojo: `sync()` usa `REPLACE` sobre el trabajo que se está ejecutando, así que el worker notifica primero y llama a `sync()` al final.
   - [ ] **4c.** `sync()` al cambiar de sesión y al darse de baja, y `ClearUserReminders` en `DeleteAccountViewModel` (borra las filas del usuario y reprograma). Cierra el Bloque B con el pase de emulador, incluido `InSpanishTest`.
   - *(OK explícito dado el 2026-12-15, solo para esta línea.)* Añadir `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`.
@@ -246,7 +245,8 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 - **2026-12-15:** Subpaso 2b implementado y **aprobado en revisión cruzada** (segunda ronda), con 76 tests nuevos (178 en `course/reminder/`). `SyncReminderSchedule` lee dentro de un `Mutex` para que dos sincronizaciones a la vez no dejen una alarma vieja, y `ChangeReminderTime` no pisa una fecha que haya cambiado entretanto. La revisión anotó carreras entre cambiar la hora y otra acción casi simultánea: se aceptan porque se corrigen solas en la siguiente práctica. **Con esto queda cerrado el Bloque A.**
 - **2026-12-15:** Subpaso 3a implementado y **aprobado en revisión cruzada** (segunda ronda), con 5 tests JVM y 36 instrumentados en verde en Android 17. `ProgressDatabase` v4 queda congelada en `4.json`. La baja es ahora un solo `DELETE` de la inscripción: la cascada borra dominados y recordatorio, y los Flow siguen avisando. La revisión solo pidió reforzar tests (cruce simétrico de campos en el Mapper y lectura de filas con media pareja de FSRS). Falta probar en Android 10 (API 29), por ejemplo `@Upsert`: conviene hacerlo al cerrar el Bloque B.
 - **2026-12-15:** Subpaso 3b implementado y **aprobado en revisión cruzada** (segunda ronda). `CourseReminderDao.updateIfEnrolled` comprueba la inscripción, lee y escribe en una sola transacción. `SessionStore.watchForUser` (`data/session/SessionFlow.kt`) es la función común para los `Flow` por usuario. Los nombres de `ReminderAlgorithm` quedan fijados por un test, porque se guardan en el móvil. Pase del Paso 3 en Android 17: 201 tests en `data.progress` y `data.reminder`, más `SharedPreferencesSettingsStoreTest` y `AppContainerTest`, en verde y con 0 errores de Lint. **Con esto queda cerrado el Paso 3.**
+- **2026-12-15:** Subpaso 4a implementado y **aprobado en revisión cruzada** (segunda ronda), con 9 tests JVM y 21 instrumentados en verde en Android 17. Si vencen varios cursos sale un solo aviso con la lista, que abre la app sin `EXTRA_REMINDER_COURSE_ID`; con uno solo, lleva el extra. La comprobación de `POST_NOTIFICATIONS` con `ContextCompat` vale también antes de Android 13. La revisión corrigió una carrera en los tests: cancelar notificaciones es asíncrono. Pendiente de prueba manual en el Paso 7: que tras dos avisos de cursos distintos se abra el del segundo (`FLAG_UPDATE_CURRENT`).
 
 ## Siguiente paso
 
-**Subpaso 4a (Bloque B · `app/data/reminder/`):** `AndroidLocalReminderClock`, `ReminderNotificationChannel`, `AndroidReminderNotifier`, textos ES/EN y permiso `POST_NOTIFICATIONS`.
+**Subpaso 4b (Bloque B · `app/data/reminder/`):** `WorkReminderScheduler`, `ReminderWorker`, `ReminderModule` con la única instancia de `SyncReminderSchedule`, y `AppContainer`.
