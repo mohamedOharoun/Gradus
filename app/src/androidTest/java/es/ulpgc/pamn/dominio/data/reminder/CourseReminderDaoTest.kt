@@ -7,6 +7,7 @@ import es.ulpgc.pamn.dominio.data.progress.RoomProgressRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,6 +105,28 @@ class CourseReminderDaoTest {
         assertEquals("llegó $failure", IllegalArgumentException::class.java, failure?.javaClass)
     }
 
+    @Test
+    fun delete_reminders_removes_only_rows_of_the_requested_user_and_keeps_enrollments() = runTest {
+        val enrolledAt = Instant.parse("2026-12-01T10:00:00Z")
+        progress.dao.insertEnrollment(EnrollmentEntity(USER, COURSE, enrolledAt, pending = false))
+        progress.dao.insertEnrollment(EnrollmentEntity(USER, OTHER_COURSE, enrolledAt, pending = false))
+        progress.dao.insertEnrollment(EnrollmentEntity(OTHER_USER, COURSE, enrolledAt, pending = false))
+
+        val anaSecond = first.copy(courseId = OTHER_COURSE)
+        val beto = first.copy(userId = OTHER_USER, nextDueAt = Instant.parse("2026-12-22T09:00:00Z"))
+        reminders.upsert(first)
+        reminders.upsert(anaSecond)
+        reminders.upsert(beto)
+
+        reminders.deleteReminders(USER)
+
+        assertNull(reminders.reminder(USER, COURSE))
+        assertNull(reminders.reminder(USER, OTHER_COURSE))
+        assertEquals(beto, reminders.reminder(OTHER_USER, COURSE))
+        assertTrue(reminders.isEnrolled(USER, COURSE))
+        assertTrue(reminders.isEnrolled(USER, OTHER_COURSE))
+    }
+
     // SQL directo, sin pasar por el constructor de la entidad.
     private fun insertRawRow(fsrsStability: Double?, fsrsDifficulty: Double?) =
         progress.database.openHelper.writableDatabase.execSQL(
@@ -115,6 +138,8 @@ class CourseReminderDaoTest {
 
     private companion object {
         const val USER = "ana"
+        const val OTHER_USER = "beto"
         const val COURSE = "graphs"
+        const val OTHER_COURSE = "trees"
     }
 }

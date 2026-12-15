@@ -32,11 +32,14 @@ class ReminderModule(
     notifier: ReminderNotifier,
     clock: Clock = Clock.System,
 ) {
-    private val store = RoomReminderStore(database.courseReminderDao(), sessions)
+    private val dao = database.courseReminderDao()
+    private val store = RoomReminderStore(dao, sessions)
 
     val reminderStore: ReminderStore get() = store
 
     val syncReminderSchedule = SyncReminderSchedule(store, pauses, alarm, clock)
+
+    val clearUserReminders: ClearUserReminders = UserRemindersCleaner(dao, syncReminderSchedule)
 
     val toggleCourseReminder =
         ToggleCourseReminder(store, enrolled, settings, localClock, syncReminderSchedule, clock)

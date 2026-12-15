@@ -5,6 +5,7 @@ import androidx.lifecycle.viewmodel.MutableCreationExtras
 import es.ulpgc.pamn.dominio.account.Account
 import es.ulpgc.pamn.dominio.account.Session
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
 import es.ulpgc.pamn.dominio.data.session.SessionUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +44,8 @@ class StartViewModelTest {
     private val sessions = MutableSharedFlow<SessionUpdate>(extraBufferCapacity = 8)
     private var syncRequests = 0
     private val progressSync = ProgressSyncRequester { syncRequests++ }
+    private var reminderSyncRequests = 0
+    private val reminderSync = ReminderSyncRequester { reminderSyncRequests++ }
 
     @Before
     fun setUp() {
@@ -58,7 +61,8 @@ class StartViewModelTest {
     private fun TestScope.startViewModel(
         source: Flow<SessionUpdate> = sessions,
         sync: ProgressSyncRequester = progressSync,
-    ): StartViewModel = StartViewModel(source, sync).also { runCurrent() }
+        reminders: ReminderSyncRequester = reminderSync,
+    ): StartViewModel = StartViewModel(source, sync, reminders).also { runCurrent() }
 
     private fun TestScope.emit(update: SessionUpdate) {
         sessions.tryEmit(update)
@@ -202,7 +206,7 @@ class StartViewModelTest {
     @Test
     fun `a passing failure goes Loading then SignedOut then SignedIn, never back to Loading`() = runTest {
         val store = FlakySessions(listOf(IOException("disk")), SessionUpdate.Active(ana))
-        val viewModel = StartViewModel(store.flow, progressSync)
+        val viewModel = StartViewModel(store.flow, progressSync, reminderSync)
         val seen = mutableListOf<StartState>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect { seen += it } }
         runCurrent()
@@ -237,7 +241,8 @@ class StartViewModelTest {
 
     @Test
     fun `the factory builds a view model that follows the session`() = runTest {
-        val viewModel = StartViewModel.factory(sessions, progressSync).create(StartViewModel::class.java, MutableCreationExtras())
+        val viewModel = StartViewModel.factory(sessions, progressSync, reminderSync)
+            .create(StartViewModel::class.java, MutableCreationExtras())
         runCurrent()
         emitActive(ana)
         assertEquals(StartState.SignedIn, viewModel.state.value)
@@ -322,9 +327,116 @@ class StartViewModelTest {
 
     @Test
     fun `the factory wires the sync requester to the view model`() = runTest {
-        StartViewModel.factory(sessions, progressSync).create(StartViewModel::class.java, MutableCreationExtras())
+        StartViewModel.factory(sessions, progressSync, reminderSync)
+            .create(StartViewModel::class.java, MutableCreationExtras())
         runCurrent()
         emitActive(ana)
         assertEquals(1, syncRequests)
+    }
+
+    // --- Sincronización de recordatorios al abrir y en cada cambio de sesión (recordatorios.md, 4c) ---
+
+    @Test
+    fun `while Loading it does not request reminder sync`() = runTest {
+        startViewModel()
+        assertEquals(0, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+    }
+
+    @Test
+    fun `starting with a saved session requests reminder sync once`() = runTest {
+        startViewModel()
+        assertEquals(0, reminderSyncRequests)
+
+        emitActive(ana)
+
+        assertEquals(1, reminderSyncRequests)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun `starting without a saved session requests reminder sync once`() = runTest {
+        startViewModel()
+        assertEquals(0, reminderSyncRequests)
+
+        emitMissing()
+
+        assertEquals(1, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+    }
+
+    @Test
+    fun `logging in, switching accounts and signing out each request reminder sync once`() = runTest {
+        startViewModel()
+        assertEquals(0, reminderSyncRequests)
+
+        emitMissing()
+        assertEquals(1, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+
+        emitActive(ana)
+        assertEquals(2, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+
+        emitActive(beto)
+        assertEquals(3, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+
+        emitMissing(voluntary = true)
+        assertEquals(4, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+
+        emitActive(ana)
+        assertEquals(5, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+
+        emitMissing(voluntary = false)
+        assertEquals(6, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+    }
+
+    @Test
+    fun `read failures do not request reminder sync, but the later good read does`() = runTest {
+        val store = FlakySessions(
+            listOf(IOException("disk"), ProviderException("keystore busy")),
+            SessionUpdate.Active(ana),
+        )
+        startViewModel(store.flow)
+        assertEquals(0, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(0, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(1, reminderSyncRequests)
+        assertEquals(0, syncRequests)
+    }
+
+    @Test
+    fun `an unexpected read error does not request reminder sync`() {
+        assertThrows(IllegalStateException::class.java) {
+            runTest {
+                startViewModel(FlakySessions(listOf(IllegalStateException("bug")), SessionUpdate.Missing(false)).flow)
+            }
+        }
+        assertEquals(0, reminderSyncRequests)
+    }
+
+    @Test
+    fun `the factory wires reminderSync to the view model`() = runTest {
+        StartViewModel.factory(sessions, progressSync, reminderSync)
+            .create(StartViewModel::class.java, MutableCreationExtras())
+        runCurrent()
+        assertEquals(0, reminderSyncRequests)
+
+        emitActive(ana)
+        assertEquals(1, reminderSyncRequests)
+
+        emitMissing()
+        assertEquals(2, reminderSyncRequests)
     }
 }

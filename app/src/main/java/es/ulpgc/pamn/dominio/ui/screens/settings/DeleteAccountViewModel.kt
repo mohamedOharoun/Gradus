@@ -12,6 +12,7 @@ import es.ulpgc.pamn.dominio.account.DeleteAccountOutcome
 import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.account.applying
 import es.ulpgc.pamn.dominio.data.publication.ClearUserDrafts
+import es.ulpgc.pamn.dominio.data.reminder.ClearUserReminders
 import es.ulpgc.pamn.dominio.data.session.SessionSignOut
 import es.ulpgc.pamn.dominio.model.DeleteAccountForm
 import es.ulpgc.pamn.dominio.model.Submission
@@ -24,6 +25,7 @@ class DeleteAccountViewModel(
     private val sessions: SessionStore,
     private val signOut: SessionSignOut = SessionSignOut { sessions.clear() },
     private val clearUserDrafts: ClearUserDrafts = ClearUserDrafts {},
+    private val clearUserReminders: ClearUserReminders = ClearUserReminders {},
 ) : ViewModel() {
 
     companion object {
@@ -32,8 +34,11 @@ class DeleteAccountViewModel(
             sessions: SessionStore,
             signOut: SessionSignOut,
             clearUserDrafts: ClearUserDrafts = ClearUserDrafts {},
+            clearUserReminders: ClearUserReminders = ClearUserReminders {},
         ) = viewModelFactory {
-            initializer { DeleteAccountViewModel(accounts, sessions, signOut, clearUserDrafts) }
+            initializer {
+                DeleteAccountViewModel(accounts, sessions, signOut, clearUserDrafts, clearUserReminders)
+            }
         }
     }
 
@@ -72,10 +77,11 @@ class DeleteAccountViewModel(
             return
         }
         when (val outcome = accounts.deleteAccount(session, form.password)) {
-            // La cuenta ya no existe: limpiamos borradores locales antes de cerrar sesión para que
-            // navegar fuera no cancele el viewModelScope a mitad de la limpieza.
+            // La cuenta ya no existe: limpiamos borradores y recordatorios locales antes de cerrar
+            // sesión para que navegar fuera no cancele el viewModelScope a mitad de la limpieza.
             DeleteAccountOutcome.Deleted -> {
                 clearUserDrafts.clearForUser(session.account.id)
+                clearUserReminders.clearForUser(session.account.id)
                 signOut.signOut()
                 state = DeleteAccountState.LoggedOut
             }

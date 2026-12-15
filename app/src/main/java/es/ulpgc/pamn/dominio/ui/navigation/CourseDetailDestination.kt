@@ -42,6 +42,7 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 progressSync = AppContainer.progressSync,
                 courseCopy = AppContainer.courseCopy,
                 unenroll = AppContainer.unenrollFromCourse,
+                reminderSync = AppContainer.reminderSync,
             ),
         )
         // La pestaña elegida sobrevive a girar la pantalla (rememberSaveable); la pantalla no guarda estado.

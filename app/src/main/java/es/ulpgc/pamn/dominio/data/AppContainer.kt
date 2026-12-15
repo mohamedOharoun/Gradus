@@ -51,8 +51,11 @@ import es.ulpgc.pamn.dominio.data.publication.UserDraftsCleaner
 import es.ulpgc.pamn.dominio.data.publication.WorkUploadRequester
 import es.ulpgc.pamn.dominio.data.reminder.AndroidLocalReminderClock
 import es.ulpgc.pamn.dominio.data.reminder.AndroidReminderNotifier
+import es.ulpgc.pamn.dominio.data.reminder.ClearUserReminders
 import es.ulpgc.pamn.dominio.data.reminder.NotifyDueReminders
 import es.ulpgc.pamn.dominio.data.reminder.ReminderModule
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncLauncher
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
 import es.ulpgc.pamn.dominio.data.reminder.WorkReminderScheduler
 import es.ulpgc.pamn.dominio.data.session.DataStoreSessionStore
 import es.ulpgc.pamn.dominio.data.session.SessionMonitor
@@ -160,6 +163,10 @@ object AppContainer {
     val changeReminderTime: ChangeReminderTime get() = reminders.changeReminderTime
     val toggleCoursePause: ToggleCoursePause get() = reminders.toggleCoursePause
     val notifyDueReminders: NotifyDueReminders get() = reminders.notifyDueReminders
+    val clearUserReminders: ClearUserReminders get() = reminders.clearUserReminders
+
+    // Sincroniza la alarma de recordatorios en appScope (arranque, cambio de sesión y baja).
+    val reminderSync: ReminderSyncRequester by lazy { ReminderSyncLauncher(syncReminderSchedule, appScope) }
 
     // Pide sincronizar el progreso con WorkManager (los ViewModels lo reciben como ProgressSyncRequester).
     val progressSync: ProgressSyncRequester by lazy {

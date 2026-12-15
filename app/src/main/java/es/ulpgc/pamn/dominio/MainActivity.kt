@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
 
     // Vive con la Activity (sobrevive al giro) y escucha la sesión guardada desde que se crea.
     private val startViewModel: StartViewModel by viewModels {
-        StartViewModel.factory(AppContainer.sessionUpdates, AppContainer.progressSync)
+        StartViewModel.factory(AppContainer.sessionUpdates, AppContainer.progressSync, AppContainer.reminderSync)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
