@@ -160,5 +160,13 @@ class HomeTextsTest {
         assertEquals(UiText.plural(R.plurals.home_unavailable, 1), unavailableText(1))
         assertEquals(UiText.plural(R.plurals.home_unavailable, 3), unavailableText(3))
     }
-}
 
+    // ── «Recordatorios de hoy» (paso 7a) ──
+
+    // Plural: «Te toca repasar 1 curso.» / «Te toca repasar 3 cursos.» (la cuenta es el argumento del plural).
+    @Test
+    fun `the reminders line says how many courses are due`() {
+        assertEquals(UiText.plural(R.plurals.home_reminders_count, 1), remindersCountText(1))
+        assertEquals(UiText.plural(R.plurals.home_reminders_count, 3), remindersCountText(3))
+    }
+}

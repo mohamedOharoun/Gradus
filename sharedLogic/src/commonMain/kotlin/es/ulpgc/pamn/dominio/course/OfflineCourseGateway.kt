@@ -1,7 +1,5 @@
 package es.ulpgc.pamn.dominio.course
 
-import es.ulpgc.pamn.dominio.course.http.CourseDecoding
-import es.ulpgc.pamn.dominio.course.http.decodeCourseVersion
 import es.ulpgc.pamn.dominio.course.http.encodeCourseVersion
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
 
@@ -29,13 +27,6 @@ class OfflineCourseGateway(
         -> outcome
     }
 
-    private suspend fun loadCopy(id: String): CourseOutcome.Found? {
-        val json = copies.load(id) ?: return null
-        return when (val decoded = decodeCourseVersion(json)) {
-            is CourseDecoding.Decoded -> CourseOutcome.Found(decoded.course)
-            is CourseDecoding.Malformed,
-            is CourseDecoding.UnsupportedFormat,
-            -> null
-        }
-    }
+    private suspend fun loadCopy(id: String): CourseOutcome.Found? =
+        copies.loadCourse(id)?.let(CourseOutcome::Found)
 }

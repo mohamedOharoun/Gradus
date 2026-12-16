@@ -31,6 +31,7 @@ import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailState
 import es.ulpgc.pamn.dominio.ui.screens.detail.DetailStickyHeader
 import es.ulpgc.pamn.dominio.ui.screens.detail.DetailTab
 import es.ulpgc.pamn.dominio.ui.screens.detail.ScreenCourseDetail
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderActions
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import kotlin.time.Instant
 
@@ -177,6 +178,8 @@ private fun DetailOnOpinionsTabPreview() {
             onSelectTab = {},
             opinions = state(ready(hasMore = true)),
             opinionsActions = CourseOpinionsActions.Empty,
+            reminder = null,
+            reminderActions = CourseReminderActions.Empty,
         )
     }
 }
@@ -192,20 +195,24 @@ private fun StickyHeaderWithCompactBarPreview() {
                     title = "Teoría de grafos para principiantes",
                     showCompactBar = true,
                     showMenu = true,
+                    paused = false,
                     selected = DetailTab.OPINIONS,
                     opinionsTotal = 18,
                     onSelect = {},
                     onBack = {},
+                    onTogglePause = {},
                     onOpenUnenrollDialog = {},
                 )
                 DetailStickyHeader(
                     title = "",
                     showCompactBar = false,
                     showMenu = false,
+                    paused = false,
                     selected = DetailTab.ABOUT,
                     opinionsTotal = null,
                     onSelect = {},
                     onBack = {},
+                    onTogglePause = {},
                     onOpenUnenrollDialog = {},
                 )
             }

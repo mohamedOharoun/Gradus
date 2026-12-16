@@ -1,5 +1,7 @@
 package es.ulpgc.pamn.dominio.ui.screens.settings
 
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.settings.AppLanguage
 
 // Lo que enseña la pantalla de Ajustes (ajustes.md, tarea 5). A Ajustes solo se llega con la
@@ -14,6 +16,9 @@ data class SettingsScreenState(
     // Fase 3b: el idioma de la app y si se puede elegir (Android 13+; decisión V).
     val language: AppLanguage = AppLanguage.SYSTEM,
     val canChooseLanguage: Boolean = true,
+    // Recordatorios (recordatorios.md, paso 5): el algoritmo de repaso y la hora preferida de los avisos.
+    val reminderAlgorithm: ReminderAlgorithm = ReminderAlgorithm.DEFAULT,
+    val reminderTime: ReminderTime = ReminderTime.DEFAULT,
 )
 
 // Lo que se puede hacer en Ajustes.
@@ -28,4 +33,7 @@ class SettingsActions(
     val onEditTags: () -> Unit = {},
     // Fase 3b: abre la elección de idioma.
     val onChooseLanguage: () -> Unit = {},
+    // Recordatorios: abren la elección de algoritmo y de hora.
+    val onChooseReminderAlgorithm: () -> Unit = {},
+    val onChooseReminderTime: () -> Unit = {},
 )

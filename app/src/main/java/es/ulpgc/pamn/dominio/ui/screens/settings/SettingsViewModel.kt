@@ -9,6 +9,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import es.ulpgc.pamn.dominio.account.AccountGateway
 import es.ulpgc.pamn.dominio.account.SessionStore
+import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.data.session.SessionSignOut
 import es.ulpgc.pamn.dominio.data.settings.LanguageSetting
 import es.ulpgc.pamn.dominio.settings.AppLanguage
@@ -24,6 +27,7 @@ class SettingsViewModel(
     private val sessions: SessionStore,
     private val settings: SettingsStore,
     private val languages: LanguageSetting,
+    private val changeReminderTime: ChangeReminderTime,
     private val signOut: SessionSignOut = SessionSignOut { sessions.clear() },
 ) : ViewModel() {
 
@@ -33,9 +37,10 @@ class SettingsViewModel(
             sessions: SessionStore,
             settings: SettingsStore,
             languages: LanguageSetting,
+            changeReminderTime: ChangeReminderTime,
             signOut: SessionSignOut,
         ) = viewModelFactory {
-            initializer { SettingsViewModel(accounts, sessions, settings, languages, signOut) }
+            initializer { SettingsViewModel(accounts, sessions, settings, languages, changeReminderTime, signOut) }
         }
     }
 
@@ -90,6 +95,35 @@ class SettingsViewModel(
         if (chosen == language) return
         language = chosen
         languages.choose(chosen)
+    }
+
+    // ── Recordatorios (recordatorios.md, paso 5) ──
+
+    // El diálogo de recordatorios abierto (o null). Un solo estado: solo cabe uno a la vez, y vive aquí
+    // para que girar el móvil no lo cierre. Lo elegido se lee de `appSettings`: no se guarda copia.
+    var reminderPicker by mutableStateOf<ReminderPicker?>(null)
+        private set
+
+    fun onOpenReminderPicker(picker: ReminderPicker) {
+        reminderPicker = picker
+    }
+
+    fun onDismissReminderPicker() {
+        reminderPicker = null
+    }
+
+    // Cambiar el algoritmo no mueve fechas: se usa desde la próxima práctica.
+    fun onReminderAlgorithmChosen(chosen: ReminderAlgorithm) {
+        reminderPicker = null
+        if (chosen == settings.settings.value.reminderAlgorithm) return
+        viewModelScope.launch { settings.setReminderAlgorithm(chosen) }
+    }
+
+    // La hora siempre por el caso de uso: guarda, mueve los recordatorios y reprograma la alarma.
+    fun onReminderTimeChosen(chosen: ReminderTime) {
+        reminderPicker = null
+        if (chosen == settings.settings.value.reminderTime) return
+        viewModelScope.launch { changeReminderTime.change(chosen) }
     }
 
     // Decisión B: al tocar el interruptor, el modo queda fijado y se recuerda.

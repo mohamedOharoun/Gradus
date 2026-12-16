@@ -16,6 +16,7 @@ import es.ulpgc.pamn.dominio.ui.screens.detail.DetailTab
 import es.ulpgc.pamn.dominio.ui.screens.detail.ScreenCourseDetail
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderActions
 import es.ulpgc.pamn.dominio.ui.testing.setContentInEnglish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import org.junit.Rule
@@ -51,6 +52,8 @@ class CourseInEnglishTest {
                     onSelectTab = {},
                     opinions = CourseOpinionsState(),
                     opinionsActions = CourseOpinionsActions.Empty,
+                    reminder = null,
+                    reminderActions = CourseReminderActions.Empty,
                 )
             }
         }
@@ -81,6 +84,8 @@ class CourseInEnglishTest {
                     onSelectTab = {},
                     opinions = CourseOpinionsState(),
                     opinionsActions = CourseOpinionsActions.Empty,
+                    reminder = null,
+                    reminderActions = CourseReminderActions.Empty,
                 )
             }
         }

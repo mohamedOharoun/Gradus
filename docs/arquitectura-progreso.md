@@ -24,7 +24,8 @@ Paquete `course/progress/` (Kotlin puro, sin textos):
 | `ProgressStore` | Puerto: `mastered(courseId): Flow<Set<String>>` y `suspend markMastered(courseId, moduleId)` | *Strategy* |
 | `ProgressSnapshot(enrollments)` → `EnrollmentSnapshot(enrollment, mastered)` | Lo que se envía o se recibe al sincronizar, con la forma del contrato (lo dominado dentro de su inscripción). Las listas no tienen orden garantizado; `isEmpty` = nada que subir (`ProgressSync` llama igual, B-10) | *Value object* / DTO de dominio |
 | `ProgressSyncStore` | Puerto de la sincronización: `suspend pending(userId)` y `suspend settle(userId, sent, remote)`; el usuario va por parámetro (decisión 11) | *Strategy* |
-| `InMemoryProgressStore(sessions, clock)` | Implementa **los tres puertos** con un solo `MutableStateFlow`; en la app se usa `RoomProgressStore` (queda para tests en `sharedLogic`) | *Interface Segregation* (un objeto, tres puertos pequeños); inyección de dependencias (`SessionStore`, `Clock`) |
+| `CoursePauseStore` | Puerto: `paused(courseId): Flow<Boolean>`, `pausedCourseIds(): Flow<Set<String>>` y `suspend setPaused(courseId, paused)`. La pausa es solo de este móvil. Lo implementan `InMemoryProgressStore` y `RoomProgressStore` | *Strategy*; *Interface Segregation* |
+| `InMemoryProgressStore(sessions, clock)` | Implementa **los tres puertos** de progreso (y, entre otros, `CoursePauseStore`) con un solo `MutableStateFlow`; en la app se usa `RoomProgressStore` (queda para tests en `sharedLogic`) | *Interface Segregation* (un objeto, tres puertos pequeños); inyección de dependencias (`SessionStore`, `Clock`) |
 | `UserProgress` → `CourseProgress` (`internal`) | El estado de un usuario: `courses: courseId → CourseProgress(enrollment, mastered, enrollmentPending, pendingModules)`, con transformación pura `withoutCourse(courseId)` para la baja | Valor inmutable con transformaciones puras (enfoque funcional) |
 | `UserProgress.pending()` y `.settled(sent, remote)` (`internal`, `UserProgressSync.kt`) | Las transformaciones puras de la sincronización | Funciones puras (extensión) |
 | `SyncResponse(remote, skipped)` | Un 200 de la sincronización en el modelo de la app: todo el progreso remoto (`ProgressSnapshot`) y lo omitido | *Value object* |
@@ -71,16 +72,16 @@ Paquete `app/.../data/progress/` (Room, solo Android; desde 7a–7c, conectado a
 | Pieza | Qué es | Patrón |
 |---|---|---|
 | `EnrollmentEntity` | Tabla `enrollments(user_id, course_id, enrolled_at, pending)`, clave primaria `(user_id, course_id)` | Entidad de persistencia (fila de tabla) |
-| `MasteredModuleEntity` | Tabla `mastered_modules(user_id, course_id, module_id, mastered_at, pending)`, clave primaria `(user_id, course_id, module_id)` y clave foránea `(user_id, course_id)` → `enrollments`. En v3 la clave foránea no lleva `onDelete = CASCADE` (esquema congelado; pendiente para la futura `MIGRATION_3_4` de «Pausar curso»): el borrado en cascada se garantiza con `@Transaction` en `ProgressDao.deleteEnrollmentWithMastered`. La clave foránea es el principio de la clave primaria, así que su índice la cubre | Entidad de persistencia |
+| `MasteredModuleEntity` | Tabla `mastered_modules(user_id, course_id, module_id, mastered_at, pending)`, clave primaria `(user_id, course_id, module_id)` y clave foránea `(user_id, course_id)` → `enrollments`. Desde v4 (`MIGRATION_3_4`) la clave foránea lleva `ON DELETE CASCADE`: borrar la inscripción borra sus módulos dominados (y su recordatorio, en `course_reminders`). La clave foránea es el principio de la clave primaria, así que su índice la cubre | Entidad de persistencia |
 | `InstantConverter` | `Instant` ↔ `Long` en nanosegundos desde 1970: exacto y conserva el orden (`MIN` = la más antigua). Rango: 1677-09-21T00:12:43.145224192Z a 2262-04-11T23:47:16.854775807Z; fuera, `IllegalArgumentException` | *Adapter* (*TypeConverter*), funciones puras |
-| `ProgressDao` | Insertar y leer (7a); `insert…IfAbsent` (`INSERT OR IGNORE`) y los `Flow` `watchEnrolled` / `watchMasteredIds` (7b); sincronización (7c: `pendingRows` y `settle`, `@Transaction`, nunca `DELETE`); baja y marcado seguro (B4): `deleteMasteredModules`, `deleteEnrollment`, `deleteEnrollmentWithMastered` (`@Transaction`, borra `mastered_modules` antes que `enrollments`) y `markMasteredIfEnrolled` (`@Transaction`, comprueba e inserta sin carreras con una baja concurrente) | *DAO* (*Data Access Object*); *Unit of Work* (`@Transaction`) |
+| `ProgressDao` | Insertar y leer (7a); `insert…IfAbsent` (`INSERT OR IGNORE`) y los `Flow` `watchEnrolled` / `watchMasteredIds` (7b); sincronización (7c: `pendingRows` y `settle`, `@Transaction`, nunca `DELETE`); baja y marcado seguro (B4): `deleteEnrollment` (un solo `DELETE`; la cascada hace el resto) y `markMasteredIfEnrolled` (`@Transaction`, comprueba e inserta sin carreras con una baja concurrente); pausa: `watchPaused`, `watchPausedCourseIds` y `updatePaused` | *DAO* (*Data Access Object*); *Unit of Work* (`@Transaction`) |
 | `ProgressRows(enrollments, modules)`, `ProgressSnapshot.toRows(userId)` y `ProgressRows.toSnapshot()` | Las filas de las dos tablas y su traducción a la forma del contrato. `toRows` pone el usuario y `pending = false`; `toSnapshot` mete cada módulo en la inscripción de su mismo usuario y curso (un módulo sin ella se queda fuera) | *Mapper*, funciones puras |
-| `RoomProgressStore(dao, sessions, clock)` | Implementa **los tres puertos** (`ProgressStore`, `EnrollmentStore` y `ProgressSyncStore`) con Room, igual que `InMemoryProgressStore` | *Adapter* de los puertos; *Interface Segregation*; inyección de dependencias (`ProgressDao`, `SessionStore`, `Clock`) |
-| `ProgressModule(database, sessions, gateway)` | Crea **un** `RoomProgressStore` y lo expone como `progressStore`, `enrollmentStore` y `syncStore`: los tres son el mismo objeto. Sobre ese **mismo** objeto construye `sync` (`ProgressSync`), `sessionSync` (`SessionProgressSync`) y `unenroll` (`UnenrollFromCourse`, B4). Recibe la base ya creada (y no el `Context`) para probarlo con una base en memoria | *Facade*; inyección de dependencias |
+| `RoomProgressStore(dao, sessions, clock)` | Implementa **los tres puertos** (`ProgressStore`, `EnrollmentStore` y `ProgressSyncStore`; además, `CoursePauseStore`) con Room, igual que `InMemoryProgressStore` | *Adapter* de los puertos; *Interface Segregation*; inyección de dependencias (`ProgressDao`, `SessionStore`, `Clock`) |
+| `ProgressModule(database, sessions, gateway)` | Crea **un** `RoomProgressStore` y lo expone como `progressStore`, `enrollmentStore`, `syncStore` y `coursePauseStore` (entre otros): todos son el mismo objeto. Sobre ese **mismo** objeto construye `sync` (`ProgressSync`), `sessionSync` (`SessionProgressSync`) y `unenroll` (`UnenrollFromCourse`, B4). Recibe la base ya creada (y no el `Context`) para probarlo con una base en memoria | *Facade*; inyección de dependencias |
 | `ProgressSyncRequester` | `fun interface` con `requestSync()` (no `suspend`): pedir sincronizar sin esperar al resultado. Es lo que reciben los ViewModels (8b); en sus tests basta una lambda | *Command* |
 | `ProgressSyncWorker` (`CoroutineWorker`) (13b-1) | Ejecuta `sessionSync.run()` y traduce `backgroundSyncDecision(result, runAttemptCount)` a `Result` (`Done` → `success`, `Retry` → `retry`, `GiveUp` → `failure`). Constructor público de 2 argumentos usa `AppContainer.sessionProgressSync`; constructor `internal` + `ProgressSyncWorker.factory(sessionSync)` permiten probarlo sin `AppContainer`. No captura excepciones (errores de almacén pasan a `FAILED` en WorkManager; cancelación se propaga) | *Worker*; *Factory method* (`factory`) |
 | `WorkSyncRequester(workManager)` (13b-1) | Implementa `ProgressSyncRequester` encolando trabajo único `"progress-sync"` (`ExistingWorkPolicy.REPLACE`, `NetworkType.CONNECTED`, `BackoffPolicy.EXPONENTIAL` de 30 s) | *Command*; *Adapter* sobre WorkManager |
-| `ProgressDatabase` y `create(context, name = DATABASE_NAME)` | Versión 3 (`enrollments`, `mastered_modules`, `course_copies` y `course_drafts`), **esquema congelado** (`exportSchema = true`, `app/schemas/es.ulpgc.pamn.dominio.data.progress.ProgressDatabase/3.json`, `MIGRATION_2_3`) y sin borrado destructivo (futuros cambios exigen `Migration`; la baja en B4 no sube versión). El fichero es `gradus-progress.db`; los tests pasan otro nombre | *Factory method* |
+| `ProgressDatabase` y `create(context, name = DATABASE_NAME)` | Versión 4 (`enrollments`, con la columna `paused`, `mastered_modules`, `course_copies`, `course_drafts` y `course_reminders`), **esquema congelado** (`exportSchema = true`, `app/schemas/es.ulpgc.pamn.dominio.data.progress.ProgressDatabase/4.json`, `MIGRATION_2_3` y `MIGRATION_3_4`, con `ON DELETE CASCADE` hacia `enrollments`) y sin borrado destructivo (futuros cambios exigen `Migration`). El fichero es `gradus-progress.db`; los tests pasan otro nombre | *Factory method* |
 
 Paquete `app/.../data/course/` (copias locales de cursos en Room; solo Android, desde 12b-1):
 
@@ -162,8 +163,8 @@ Cómo está hecho `RoomProgressStore` (7b, 7c y B4):
   el token). La clave foránea queda como segunda capa. Como Room serializa los `@Transaction`, no
   puede entrelazarse con una baja concurrente (decisión B-5).
 - **`unenroll(userId, courseId)`** (no lee la sesión: decisión B-2) llama a
-  `dao.deleteEnrollmentWithMastered(userId, courseId)` (`@Transaction`), que borra primero
-  `mastered_modules` y después `enrollments` para respetar la clave foránea sin `CASCADE` en v3. Es
+  `dao.deleteEnrollment(userId, courseId)`: un solo `DELETE` de la inscripción, y la cascada borra
+  sus módulos dominados y su recordatorio. Es
   idempotente, no toca otros cursos, otros usuarios ni `course_copies`, y los `Flow` de Room emiten
   `false` y `emptySet()` al confirmarse la transacción.
 - **Leer:** un `flow { … }` que lee la sesión **al empezar a escuchar** y luego emite el `Flow` de Room
@@ -239,8 +240,8 @@ Inscribirse → estudiar → dominar → sincronizar → (opcional) darse de baj
       ni almacén.
    2. Llama una sola vez a `gateway.unenroll(session, courseId)` (`DELETE /api/progress/enrollments/{courseId}`).
    3. Solo si responde `204` (`Unenrolled`) llama a `enrollments.unenroll(session.account.id, courseId)`,
-      borrando inscripción, módulos dominados y pendientes de ese usuario en ese curso (sin tocar
-      otros cursos, otros usuarios, `course_copies` ni notas).
+      borrando inscripción, módulos dominados, pendientes y recordatorio de ese usuario en ese curso
+      (sin tocar otros cursos, otros usuarios, `course_copies` ni notas).
    4. Si responde `401` (`SessionExpired`), llama a `sessions.clearIfCurrent(session)` y **no** borra
       progreso local. Con `Unreachable` o `ServerFailure` no toca ni la sesión ni el almacén.
    5. Devuelve `UnenrollResult.Finished(outcome)`.
@@ -265,9 +266,8 @@ Reglas que nunca se rompen (p. ej. no hay módulo dominado sin inscripción).
   tras darse de baja sí arranca limpio con la nueva fecha y `pending = true`.
 - **Baja en línea (servidor primero) y protección contra carreras:** la baja borra primero en el
   servidor (`DELETE`) y solo borra en local tras un `204`. Con `401` cierra sesión con
-  `clearIfCurrent(session)` sin borrar progreso local. En Room v3 (sin `onDelete = CASCADE` en la FK;
-  reservado para la futura `MIGRATION_3_4` de «Pausar curso»), `deleteEnrollmentWithMastered` borra
-  `mastered_modules` antes que `enrollments` en `@Transaction`, y `markMasteredIfEnrolled` también va
+  `clearIfCurrent(session)` sin borrar progreso local. En local, la baja es un solo `DELETE` de la
+  inscripción (`ON DELETE CASCADE` borra módulos dominados y recordatorio), y `markMasteredIfEnrolled` también va
   en `@Transaction`, por lo que Room serializa ambas operaciones y no pueden entrelazarse. La baja no
   borra `course_copies`, notas ni entregas con foto.
 - **Un módulo pendiente está dominado:** `pendingModules ⊆ mastered.keys` (los tests lo comprueban
@@ -297,6 +297,16 @@ Reglas que nunca se rompen (p. ej. no hay módulo dominado sin inscripción).
   al cambiar de sesión.
 - **Cualquier otra implementación de los puertos** (Room, en la parte C) tiene que cumplir todo lo
   anterior; los comentarios de `ProgressStore` y `EnrollmentStore` lo dicen.
+
+## Recordatorios
+
+- `ReminderStore` es el puerto; `RoomReminderStore` lo implementa sobre `course_reminders`.
+- Casos de uso de `course/reminder/`: `ToggleCourseReminder`, `RecordCoursePractice`,
+  `ToggleCoursePause` y `ChangeReminderTime`. Los cuatro reprograman la alarma (`SyncReminderSchedule`):
+  la interfaz no llama a `sync()` tras usarlos.
+- `ReminderModule` (*Facade*) comparte un solo almacén y un solo `SyncReminderSchedule`.
+- La alarma es el trabajo único de WorkManager `course-reminders`.
+- Detalle y decisiones: [`tareas/recordatorios.md`](tareas/recordatorios.md).
 
 ## Contrato ↔ DTO
 
@@ -376,7 +386,7 @@ estado y los desenlaces son del gateway (`HttpProgressGateway`, mismo paquete).
      de programación (se llegó a dominar sin comprobar `studyAccess`). Taparla escondería el fallo.
   4. Nunca escribas lo dominado por otro camino que no sea `markMastered`.
 - **Inscribirse y darse de baja desde la ficha (o desde otra pantalla):** `CourseDetailViewModel(courseId,
-  gateway, enrollment, progress, progressSync, courseCopy, unenroll)` (en `ui/screens/detail/`, cableado
+  gateway, enrollment, progress, progressSync, courseCopy, unenroll, reminderSync, pauses, togglePause)` (en `ui/screens/detail/`, cableado
   en `CourseDetailDestination.kt`) combina `enrollment.enrolled(courseId)` y `progress.mastered(courseId)`
   con `combine`, pide sincronizar y precargar la copia local tras terminar `enroll`, y ejecuta la baja en
   línea mediante `UnenrollFromCourse`. No captures la `IllegalStateException` de `enroll` sin sesión
@@ -437,16 +447,16 @@ estado y los desenlaces son del gateway (`HttpProgressGateway`, mismo paquete).
   `ksp(room-compiler)` y `kotlinx-coroutines-test` en `androidTestImplementation`) y el esquema exportado
   `app/schemas/es.ulpgc.pamn.dominio.data.progress.ProgressDatabase/2.json`. `dev/joel` también toca los tres
   ficheros de Gradle: al resolver conflictos, conserva las líneas de los dos lados.
-- **Arranque y salida según la sesión (11c-3 y merge con `dev/joel`):** `GradusNavHost` recibe `start: StartState` y ya no empieza siempre en `Route.Welcome`; `MainActivity` crea el `StartViewModel` (con `AppContainer.sessionUpdates`) y aplica el modo oscuro reactivo de `settingsStore`. Conservar en `GradusNavHost`: el `Box` de `Loading` con su `return`, la ruta inicial con `remember(start == StartState.Loading)`, el único `LaunchedEffect(exit)` (`MainExit.ToWelcome` → `leaveToWelcome()`, `MainExit.ToLogin` → `leaveMain()`) antes del `NavHost` y la condición `&& start == StartState.SignedIn` en Login. Las pantallas dentro de `Main` (`SettingsRoute`, `EditProfile`, `ChangePassword`) **no** navegan fuera de `Main`: solo borran la sesión (con `sessionSignOut` si es salida voluntaria o `sessionStore.clear()` ante un 401). Lo prueban `SessionMonitorTest`, `StartViewModelTest`, `StartNavigationTest` y `GradusNavHostStartTest`.
+- **Arranque y salida según la sesión (11c-3 y merge con `dev/joel`):** `GradusNavHost` recibe `start: StartState` y ya no empieza siempre en `Route.Welcome`; `MainActivity` crea el `StartViewModel` (con `AppContainer.sessionUpdates`) y aplica el modo oscuro reactivo de `settingsStore`. Conservar en `GradusNavHost`: el `Box` de `Loading` con su `return`, la ruta inicial con `remember(start == StartState.Loading)`, un solo `LaunchedEffect(exit)` para salir de `Main` (`MainExit.ToWelcome` → `leaveToWelcome()`, `MainExit.ToLogin` → `leaveMain()`) antes del `NavHost`, los parámetros `pendingCourseId` y `onPendingCourseHandled` con su segundo `LaunchedEffect(pendingAction)` (abre o descarta el curso del aviso) y la condición `&& start == StartState.SignedIn` en Login. Las pantallas dentro de `Main` (`SettingsRoute`, `EditProfile`, `ChangePassword`) **no** navegan fuera de `Main`: solo borran la sesión (con `sessionSignOut` si es salida voluntaria o `sessionStore.clear()` ante un 401). Lo prueban `SessionMonitorTest`, `StartViewModelTest`, `StartNavigationTest` y `GradusNavHostStartTest`.
 - **Gradle con DataStore (11b) y WorkManager (13b-1):** `datastore = "1.3.0"` (`androidx-datastore`), `work = "2.12.0"` (`androidx-work-runtime` y `androidx-work-testing`) en `gradle/libs.versions.toml`, e `implementation(libs.androidx.datastore)`, `implementation(libs.androidx.work.runtime)` y `androidTestImplementation(libs.androidx.work.testing)` en `app/build.gradle.kts`.
 - **`app/.../data/AppContainer.kt`, progreso, copias y notas (desde 7d; WorkManager 13b; copias 12b; merge `dev/joel`; baja B4):**
   `private var appContext: Context?`, `private fun requireContext()` y `fun init(context)` (solo cuenta la
-  primera llamada, desde `GradusApplication.onCreate`). Hay dos bases Room separadas: `progressDatabase` (`ProgressDatabase` v3 congelada en `gradus-progress.db`, compartida entre `progress`, `courseGateway` con `OfflineCourseGateway` + `RoomCourseCopyStore` y `courseDraftStore`) y `database` (`GradusDatabase` en `gradus.db` para `notesStore`). Encima de `progress`: `val progressStore: ProgressStore`, `val enrollmentStore: EnrollmentStore`, `val sessionProgressSync: SessionProgressSync` y `val unenrollFromCourse: UnenrollFromCourse` (tienen que salir del **mismo** `ProgressModule`; lo comprueba `AppContainerTest`). `val progressSync: ProgressSyncRequester` usa `WorkSyncRequester`, y `val courseCopy: CourseCopyRequester` usa `CourseCopyLauncher(courseGateway, appScope)`. La sesión usa una **única** instancia de `DataStoreSessionStore` (`persistentSessions`) envuelta en `sessionMonitor: SessionMonitor`, expuesto como `sessionStore: SessionStore`, `sessionSignOut: SessionSignOut` y `sessionUpdates: Flow<SessionUpdate>`. Todo lo que usa `Context` pasa por `requireContext()` (lo comprueban `AppContainerInitTest` y `AppContainerTest`).
+  primera llamada, desde `GradusApplication.onCreate`). Hay dos bases Room separadas: `progressDatabase` (`ProgressDatabase` v4 en `gradus-progress.db`, compartida entre `progress`, `courseGateway` con `OfflineCourseGateway` + `RoomCourseCopyStore` y `courseDraftStore`) y `database` (`GradusDatabase` en `gradus.db` para `notesStore`). Encima de `progress`: `val progressStore: ProgressStore`, `val enrollmentStore: EnrollmentStore`, `val sessionProgressSync: SessionProgressSync` y `val unenrollFromCourse: UnenrollFromCourse` (tienen que salir del **mismo** `ProgressModule`; lo comprueba `AppContainerTest`). `val progressSync: ProgressSyncRequester` usa `WorkSyncRequester`, y `val courseCopy: CourseCopyRequester` usa `CourseCopyLauncher(courseGateway, appScope)`. La sesión usa una **única** instancia de `DataStoreSessionStore` (`persistentSessions`) envuelta en `sessionMonitor: SessionMonitor`, expuesto como `sessionStore: SessionStore`, `sessionSignOut: SessionSignOut` y `sessionUpdates: Flow<SessionUpdate>`. Todo lo que usa `Context` pasa por `requireContext()` (lo comprueban `AppContainerInitTest` y `AppContainerTest`).
 - **`GradusApplication` y el manifiesto (7d):** `GradusApplication : Application` llama a
   `AppContainer.init(this)` en `onCreate`, y `AndroidManifest.xml` lleva `android:name=".GradusApplication"`
   (junto a `android:localeConfig="@xml/locales_config"` y el permiso `CAMERA`). Sin `GradusApplication`,
   usar progreso, sesión, copias, notas o ajustes lanza `IllegalStateException` («AppContainer.init(context) must be called first»). Solo `accountGateway` y `submissionGateway` no necesitan `Context`.
-- **Fábricas con parámetros nuevos (9b, 8b, 13b-2, 12b-2, merge `dev/joel` y ficha del curso):** `CourseViewModel.factory(courseId, gateway, progress, enrollment, notes)`, `ExerciseViewModel.factory(course, moduleId, progress, enrollment, progressSync, submissions, sessions, photos, cleanup, random)`, `CourseDetailViewModel.factory(courseId, gateway, enrollment, progress, progressSync, courseCopy, unenroll)`, `LoginViewModel.factory(accountGateway, sessionStore, progressSync)`, `StartViewModel.factory(sessions, progressSync)`, `SettingsViewModel.factory(accounts, sessions, settings, languages, signOut)` y `DeleteAccountViewModel.factory(accounts, sessions, signOut)`.
+- **Fábricas con parámetros nuevos (9b, 8b, 13b-2, 12b-2, merge `dev/joel` y ficha del curso):** `CourseViewModel.factory(courseId, gateway, progress, enrollment, notes)`, `ExerciseViewModel.factory(course, moduleId, progress, enrollment, progressSync, submissions, sessions, photos, cleanup, practice, random)`, `CourseDetailViewModel.factory(courseId, gateway, enrollment, progress, progressSync, courseCopy, unenroll, reminderSync, pauses, togglePause)`, `CourseReminderViewModel.factory(courseId, reminders, toggle, clock)`, `HomeViewModel.factory(sessions, enrollments, pauses, reminders, gateway, clock)`, `LoginViewModel.factory(accountGateway, sessionStore, progressSync)`, `StartViewModel.factory(sessions, progressSync, reminderSync)`, `SettingsViewModel.factory(accounts, sessions, settings, languages, changeReminderTime, signOut)` y `DeleteAccountViewModel.factory(accounts, sessions, signOut, clearUserDrafts, clearUserReminders)`.
 - **`ExerciseViewModel` ya no se alcanza sin inscripción (9b):** el camino no abre la hoja ni la práctica sin
   inscripción (`tapModule`), y la entrada de `Route.Exercise` en `MainNavGraph` vuelve atrás según
   `exerciseViewModel.access` antes de componer `ScreenExercise`. Por eso `markMastered` ya no lanza en

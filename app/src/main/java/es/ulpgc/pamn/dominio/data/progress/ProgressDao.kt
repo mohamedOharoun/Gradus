@@ -122,28 +122,38 @@ interface ProgressDao {
 
     // --- Baja local y marcado protegido en transacción (B4) ---
 
-    @Query("DELETE FROM mastered_modules WHERE user_id = :userId AND course_id = :courseId")
-    suspend fun deleteMasteredModules(userId: String, courseId: String)
-
+    // Baja: desde v4 las claves foráneas de mastered_modules y course_reminders llevan ON DELETE
+    // CASCADE, así que este único DELETE (atómico por sí solo) borra también los dominados y el
+    // recordatorio de ese usuario en ese curso. Si no hay fila, no cambia nada.
     @Query("DELETE FROM enrollments WHERE user_id = :userId AND course_id = :courseId")
     suspend fun deleteEnrollment(userId: String, courseId: String)
 
-    // Borra primero los módulos dominados y luego la inscripción en una misma transacción para
-    // respetar la clave foránea de v3 (sin onDelete = CASCADE). Room serializa los @Transaction,
-    // así que una baja no puede entrelazarse con markMasteredIfEnrolled.
-    @Transaction
-    suspend fun deleteEnrollmentWithMastered(userId: String, courseId: String) {
-        deleteMasteredModules(userId, courseId)
-        deleteEnrollment(userId, courseId)
-    }
-
     // Comprueba la inscripción e inserta el módulo en la misma transacción: evita carreras con una
-    // baja concurrente. Devuelve false si el usuario no está inscrito (el almacén lanza la
-    // IllegalStateException del puerto).
+    // baja concurrente (la baja espera a que la transacción termine). Devuelve false si el usuario
+    // no está inscrito (el almacén lanza la IllegalStateException del puerto).
     @Transaction
     suspend fun markMasteredIfEnrolled(module: MasteredModuleEntity): Boolean {
         if (enrollment(module.userId, module.courseId) == null) return false
         insertMasteredModuleIfAbsent(module)
         return true
     }
+
+    // --- Pausa local de cursos (recordatorios.md, D6 / 3b) ---
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM enrollments " +
+            "WHERE user_id = :userId AND course_id = :courseId AND paused = 1)",
+    )
+    fun watchPaused(userId: String, courseId: String): Flow<Boolean>
+
+    @Query("SELECT course_id FROM enrollments WHERE user_id = :userId AND paused = 1")
+    fun watchPausedCourseIds(userId: String): Flow<List<String>>
+
+    // Un solo UPDATE: solo toca la fila si el valor cambia, no crea inscripción si no existe y
+    // deja intactos enrolled_at y pending.
+    @Query(
+        "UPDATE enrollments SET paused = :paused " +
+            "WHERE user_id = :userId AND course_id = :courseId AND paused != :paused",
+    )
+    suspend fun updatePaused(userId: String, courseId: String, paused: Boolean)
 }

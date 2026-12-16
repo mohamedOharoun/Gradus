@@ -3,6 +3,8 @@ package es.ulpgc.pamn.dominio.ui.screens.settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.ui.components.LightDarkPreviews
 import es.ulpgc.pamn.dominio.ui.screens.ScreenSettings
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
@@ -16,6 +18,21 @@ private fun ScreenSettingsPreview() {
     GradusTheme {
         val dark = isSystemInDarkTheme()
         ScreenSettings(SettingsScreenState("Mohamed Oharoun", "nombre@ejemplo.com", darkMode = dark), noActions)
+    }
+}
+
+// La sección «Recordatorios» con otro algoritmo y otra hora que los de por defecto.
+@LightDarkPreviews
+@Composable
+private fun ScreenSettingsRemindersPreview() {
+    GradusTheme {
+        ScreenSettings(
+            SettingsScreenState(
+                "Mohamed Oharoun", "nombre@ejemplo.com", darkMode = isSystemInDarkTheme(),
+                reminderAlgorithm = ReminderAlgorithm.FSRS, reminderTime = ReminderTime(7, 30),
+            ),
+            noActions,
+        )
     }
 }
 

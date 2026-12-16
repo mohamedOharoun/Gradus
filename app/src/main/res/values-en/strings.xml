@@ -89,6 +89,20 @@
     <string name="settings_dark_mode">Dark mode</string>
     <string name="settings_preferred_tags">Preferred tags</string>
     <string name="settings_log_out">Log out</string>
+    <!-- Settings: reminders (recordatorios.md, step 5) -->
+    <string name="settings_section_reminders">Reminders</string>
+    <string name="reminder_algorithm_label">Review algorithm</string>
+    <string name="reminder_algorithm_note">It decides how many days pass between reviews. If you change it, dates already scheduled stay the same: it applies from your next practice.</string>
+    <string name="reminder_algorithm_sm2_name">SM-2</string>
+    <string name="reminder_algorithm_sm2_description">The wait grows each time you pass: more if it was easy, less if it was hard.</string>
+    <string name="reminder_algorithm_leitner_name">Leitner</string>
+    <string name="reminder_algorithm_leitner_description">Five boxes with fixed waits, from 1 to 30 days. Do well and you move up a box; fail and you go back to the first.</string>
+    <string name="reminder_algorithm_fsrs_name">FSRS</string>
+    <string name="reminder_algorithm_fsrs_description">It estimates how much you remember and reminds you before you forget.</string>
+    <string name="reminder_time_label">Preferred time</string>
+    <string name="reminder_time_note">We\'ll remind you around this time. Upcoming reminders move to the new time.</string>
+    <string name="reminder_mode_type">Type the time</string>
+    <string name="reminder_mode_clock">Pick on the clock</string>
     <string name="action_change">Change</string>
     <string name="action_edit">Edit</string>
     <string name="action_add">Add</string>
@@ -181,6 +195,7 @@
     <string name="detail_go_to_course">Go to course</string>
     <string name="detail_more_options">More options</string>
     <string name="detail_pause_course">Pause course</string>
+    <string name="detail_resume_course">Resume course</string>
     <string name="detail_unenroll">Unenroll</string>
     <string name="detail_unenrolling">Unenrolling…</string>
     <string name="detail_unenroll_title">Unenroll from course?</string>
@@ -323,7 +338,6 @@
     <string name="tab_search">Search</string>
     <string name="tab_my_courses">My courses</string>
     <string name="tab_settings">Settings</string>
-    <string name="home_hello">Hello!</string>
     <string name="placeholder_note">Placeholder screen</string>
 
     <!-- Course card and course page (step 9a). Title, author and tags are written by people: passed as data. -->
@@ -338,6 +352,7 @@
     <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">published in %1$s</string>
     <string name="course_enrolled">Enrolled</string>
+    <string name="course_paused">Paused</string>
     <string name="course_open">Open course</string>
 
     <!-- Search: results (step 9b) -->
@@ -602,4 +617,38 @@
         <item quantity="other">%d courses couldn\'t be loaded. Check your connection.</item>
     </plurals>
     <string name="home_unreachable_title">No connection</string>
+    <string name="home_reminders_title">Today\'s reminders</string>
+    <plurals name="home_reminders_count">
+        <item quantity="one">You have %d course to review.</item>
+        <item quantity="other">You have %d courses to review.</item>
+    </plurals>
+    <string name="home_paused_title">Paused courses</string>
+
+    <!-- Review notices (docs/tareas/recordatorios.md, step 4a). The course title is written by its author: it goes in as data. -->
+    <string name="reminder_channel_name">Review reminders</string>
+    <string name="reminder_channel_description">We let you know when it\'s time to review a course.</string>
+    <string name="reminder_notice_title">Time to review “%1$s”</string>
+    <string name="reminder_notice_title_untitled">Time to review a course</string>
+    <string name="reminder_notice_list_untitled">A course</string>
+    <string name="reminder_notice_body">A few minutes today help it stick.</string>
+    <plurals name="reminder_notice_title_many">
+        <item quantity="one">Time to review %d course</item>
+        <item quantity="other">Time to review %d courses</item>
+    </plurals>
+
+    <!-- A course reminder in its detail screen (docs/tareas/recordatorios.md, step 6c). -->
+    <string name="reminder_course_label">Remind me about this course</string>
+    <string name="reminder_course_off">Turn it on and we\'ll remind you when it\'s time to review.</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. -->
+    <string name="reminder_course_next">Next reminder: %1$s · %2$s</string>
+    <string name="reminder_today">today</string>
+    <string name="reminder_tomorrow">tomorrow</string>
+    <string name="reminder_course_due">It\'s time to practice this course.</string>
+    <string name="reminder_course_muted">Muted while the course is paused.</string>
+    <string name="reminder_permission_ask">Without permission we can\'t notify you. The reminder stays on: you\'ll see it on Home when it\'s time.</string>
+    <string name="reminder_permission_settings">Gradus notifications are off. Turn them on in your phone\'s settings to get the reminder. Until then, you\'ll see it on Home.</string>
+    <string name="reminder_allow_notifications">Allow notifications</string>
+    <string name="reminder_open_settings">Open settings</string>
+    <!-- Date of a reminder in another year: "January 5, 2028". No translatable="false": each language has its own order. -->
+    <string name="reminder_date_year_pattern">MMMM d, yyyy</string>
 </resources>

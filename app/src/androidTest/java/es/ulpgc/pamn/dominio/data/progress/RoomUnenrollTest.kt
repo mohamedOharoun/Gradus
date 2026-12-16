@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.time.Duration.Companion.minutes
 
-// Baja local con RoomProgressStore (B4): borra inscripción y módulos dominados en @Transaction,
+// Baja local con RoomProgressStore (B4): borra inscripción y módulos dominados (cascada de v4),
 // aísla otros cursos/usuarios/copias, es idempotente, actúa sobre userId explícito (sin leer la
 // sesión), limpia pending, permite reinscripción limpia y bloquea markMastered tras la baja.
 @RunWith(AndroidJUnit4::class)

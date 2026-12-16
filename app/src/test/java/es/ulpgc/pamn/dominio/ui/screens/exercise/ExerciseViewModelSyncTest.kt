@@ -8,6 +8,7 @@ import es.ulpgc.pamn.dominio.course.exercise.SingleChoice
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecorder
 import es.ulpgc.pamn.dominio.submission.FakeSubmissionGateway
 import es.ulpgc.pamn.dominio.ui.screens.course.loggedInStore
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +143,7 @@ class ExerciseViewModelSyncTest {
                 spy = MarkedFlagProgressStore(loggedInStore()) // con sesión, pero sin inscripción
                 val viewModel = ExerciseViewModel(
                     course, module.id, spy, loggedInStore(), requester,
-                    FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, Random(0),
+                    FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, PracticeRecorder { _, _ -> }, Random(0),
                 )
                 runCurrent()
                 pass(viewModel)
@@ -159,7 +160,7 @@ class ExerciseViewModelSyncTest {
         spy = MarkedFlagProgressStore(store)
         val viewModel = ExerciseViewModel(
             course, module.id, spy, store, requester,
-            FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, Random(0),
+            FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, PracticeRecorder { _, _ -> }, Random(0),
         )
         runCurrent()
         return viewModel

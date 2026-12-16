@@ -40,18 +40,26 @@ desbloquea cuando se dominan sus prerrequisitos, y los repasos espaciados evitan
    (con un valor por defecto y, si hace falta, uno propio por módulo); ver §2.6 y §5 de
    `backend/docs/especificacion-cursos-v1.md`. El modelo va detrás de una interfaz para poder
    cambiarlo más adelante (por ejemplo, por BKT).
-4. Hoy se guardan por cuenta en Room (`ProgressDatabase` v3) las inscripciones, el **hecho**
-   «módulo dominado en la fecha Y» (no se recalcula si el autor cambia `minCorrect`) y los
-   borradores locales de cursos; el progreso se sincroniza con el servidor mediante
-   `POST /api/progress/sync` y WorkManager en segundo plano, y la baja de un curso se ejecuta en
-   línea con `DELETE /api/progress/enrollments/{courseId}`. Más adelante se añadirá el registro
-   inmutable de cada respuesta individual (pregunta, acierto, fecha) para programar los repasos SM-2
-   (ver `tareas/seguimiento-progreso.md`).
+4. Hoy se guardan por cuenta en Room (`ProgressDatabase` v4) las inscripciones, el **hecho** «módulo
+   dominado en la fecha Y» (no se recalcula si el autor cambia `minCorrect`), la pausa de cada
+   curso, los recordatorios y los borradores locales de cursos; el progreso se sincroniza con el
+   servidor mediante `POST /api/progress/sync` y WorkManager en segundo plano, y la baja de un curso
+   se ejecuta en línea con `DELETE /api/progress/enrollments/{courseId}`. Sigue pendiente el
+   registro inmutable de cada respuesta individual (pregunta, acierto, fecha): servirá para los
+   repasos por módulo, sin atarlo a SM-2 (ver `tareas/seguimiento-progreso.md`).
 5. Si se falla el repaso de un módulo dominado, se marca como «necesita repaso», pero **no** se
    vuelven a bloquear los módulos que dependen de él. *(Decisión provisional.)*
 6. Las tarjetas autoevaluadas (cuando existan, ver §7) cuentan para los repasos, pero no para
    desbloquear módulos.
-7. Los repasos se programan con SM-2.
+7. Hoy hay recordatorios **por curso** (`tareas/recordatorios.md`):
+   - Los activa el estudiante y son locales del móvil.
+   - El algoritmo (SM-2, Leitner o FSRS) y la hora preferida se eligen en Ajustes.
+   - Con el recordatorio activado, la fecha se recalcula sola al terminar un módulo (con prueba de
+     dominio, se apruebe o no, o sin ella), sin botones de autoevaluación. Aprobar antes de que
+     venza no la mueve (salvo en la primera práctica); suspender nunca la retrasa.
+   - Cambiar de algoritmo no mueve las fechas ya programadas: se usa desde la siguiente práctica.
+     Cambiar la hora sí mueve las que aún no han vencido.
+   - Los repasos por módulo (puntos 5 y 6) siguen sin hacerse.
 
 ## 5. Pantallas
 
@@ -72,7 +80,9 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
 
 **Con sesión** (barra inferior: Inicio, Buscar, Mis cursos, Ajustes):
 
-- **Inicio:** saludo, repasos de hoy, curso en progreso y cursos inscritos con su porcentaje.
+- **Inicio:** saludo, «Recordatorios de hoy» (solo los cursos que ya toca repasar), «Continúa donde
+  lo dejaste», «Tus cursos» con su porcentaje y «Cursos pausados». Un curso pausado abre su ficha;
+  los demás, su camino.
 - **Buscar:**
   - Búsqueda por título o descripción mientras se escribe, con el número de resultados.
   - Cada tarjeta muestra la valoración media y el número de valoraciones (o «Sin valoraciones»),
@@ -99,7 +109,7 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
     (módulos o ejercicios eliminados).
   - Cuatro estados: **Publicado**, **Aceptado** (listo para publicar), **Pendiente** (en espera de
     red para validarse o publicarse en segundo plano) y **Rechazado** (con errores de validación).
-  - Los borradores se guardan localmente por cuenta en Room (`ProgressDatabase` v3, con el JSON
+  - Los borradores se guardan localmente por cuenta en Room (`ProgressDatabase` v4, con el JSON
     como fichero privado), se completan en segundo plano con WorkManager al recuperar la conexión
     (con aviso en pantalla si falta red o caduca la sesión) y se borran al eliminar la cuenta.
   - Filtro desplegable por estado con contadores (conservado entre pestañas), papelera con
@@ -108,14 +118,15 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
   - Perfil (nombre y correo) y cambio de contraseña.
   - Modo oscuro e idioma.
   - Etiquetas preferidas: se ofrecen a un toque en los filtros de Buscar.
+  - Recordatorios: algoritmo de repaso y hora preferida.
   - Cerrar sesión y eliminar cuenta.
 
 **Dentro de un curso** (sin barra inferior; ver `tareas/ficha-e-inscripcion-curso.md`,
 `tareas/camino-curso-y-ejercicios.md` y `tareas/cursos-backend-app.md`):
 
 - **Ficha del curso** (`tareas/ficha-e-inscripcion-curso.md`):
-  - Al pulsar un curso en **Buscar**, se abre su ficha con dos estados (sin valoraciones ni
-    marcador en esta versión):
+  - Al pulsar un curso en **Buscar**, se abre su ficha con dos pestañas, «Sobre el curso» y
+    «Opiniones», y dos estados:
     - **No inscrito:** cabecera tintada con título, autor, número de módulos y fecha de
       publicación; cuerpo con descripción, lista «Qué aprenderás» (módulos en orden de aprendizaje)
       y etiquetas del curso como chips al final; y botón inferior fijo **«Inscribirse al curso»**.
@@ -124,12 +135,17 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
     - **Ya inscrito:** cabecera tintada con menú `⋮`, fecha de publicación y bloque de progreso
       (porcentaje, barra lineal y «X de Y módulos dominados»), mismo cuerpo y botón inferior fijo
       **«Ir al curso →»**.
-  - El menú `⋮` ofrece **«Pausar curso»** (provisional, sin acción todavía) y **«Darse de baja»**
-    (en línea, con diálogo destructivo de confirmación): confirma contra el servidor
-    (`DELETE /api/progress/enrollments/{courseId}`), borra únicamente la inscripción y los módulos
-    dominados de esa cuenta en servidor y móvil (sin borrar notas con cámara, entregas con foto ni
-    la copia local del curso) y devuelve la ficha al estado no inscrito. Si no hay conexión o el
-    servidor falla, avisa dentro del diálogo y no borra nada.
+  - El menú `⋮` ofrece **«Pausar curso»** y **«Darse de baja»**. Pausar silencia sus recordatorios y
+    lo mueve a «Cursos pausados» sin perder progreso; la opción pasa a **«Reanudar curso»** y la ficha
+    muestra «Pausado».
+  - Tarjeta **«Recordarme este curso»**, solo si está inscrito, con la próxima fecha. En Android 13 o
+    posterior pide permiso de notificaciones al activarla; sin permiso, el recordatorio sigue activo
+    y se ve en Inicio.
+  - **«Darse de baja»** (en línea, con diálogo destructivo de confirmación): confirma contra el
+    servidor (`DELETE /api/progress/enrollments/{courseId}`), borra la inscripción y los módulos
+    dominados de esa cuenta en servidor y móvil, y el recordatorio en el móvil (sin borrar notas con
+    cámara, entregas con foto ni la copia local del curso) y devuelve la ficha al estado no
+    inscrito. Si no hay conexión o el servidor falla, avisa dentro del diálogo y no borra nada.
 - **Camino del curso:**
   - Para empezar a estudiar hace falta inscribirse desde la ficha del curso. Sin inscripción, el
     camino sirve solo de vista previa (tocar un módulo avisa y no abre la práctica).
@@ -187,7 +203,11 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
   - Las fotos son temporales en el móvil: se borran al entregarlas o al salir del paso. En el servidor
     solo las puede ver quien las subió y se borran con su cuenta.
 
-**Pendiente de diseñar:** repasos.
+- **Aviso de recordatorio:** llega hacia la hora preferida. Si toca un solo curso, al tocarlo se
+  abre su camino y «atrás» vuelve a Inicio. Si tocan varios, es un solo aviso con la lista y solo
+  abre la app.
+
+**Pendiente de diseñar:** repasos por módulo.
 
 ## 6. Formato de los cursos
 
@@ -235,7 +255,7 @@ Previstos para versiones posteriores del formato:
 |---|---|
 | Kotlin nativo | App en Kotlin con Jetpack Compose; la lógica, en Kotlin puro |
 | API del dispositivo | Cámara (CameraX, dentro de la app) para fotografiar apuntes y asociarlos a módulos, y para entregar los ejercicios con foto |
-| SQLite | Room: `ProgressDatabase` v3 (`gradus-progress.db`) para inscripciones, módulos dominados por cuenta, copias locales de cursos sin conexión y borradores locales de cursos (con el JSON como fichero privado), y `GradusDatabase` (`gradus.db`) para las notas con cámara (fotos como ficheros; en la base de datos, su ruta, curso, módulo, fecha y pie). Pendiente: registro de respuestas. Además, la sesión se guarda cifrada con DataStore y Android Keystore |
+| SQLite | Room: `ProgressDatabase` v4 (`gradus-progress.db`) para inscripciones, pausa de cursos, recordatorios, módulos dominados por cuenta, copias locales de cursos sin conexión y borradores locales de cursos (con el JSON como fichero privado), y `GradusDatabase` (`gradus.db`) para las notas con cámara (fotos como ficheros; en la base de datos, su ruta, curso, módulo, fecha y pie). Pendiente: registro de respuestas. Además, la sesión se guarda cifrada con DataStore y Android Keystore |
 | Backend | Anillo 2: servidor Javalin (Java) con PostgreSQL: cuentas, catálogo, subida validada, descarga, entregas con foto, progreso (`POST /api/progress/sync` y `DELETE /api/progress/enrollments/{courseId}`) y valoraciones. La app lo llama con Ktor Client desde `sharedLogic` y sincroniza en segundo plano con WorkManager |
 
 ## 9. Plan por anillos

@@ -92,6 +92,20 @@
     <string name="settings_dark_mode">Modo oscuro</string>
     <string name="settings_preferred_tags">Etiquetas preferidas</string>
     <string name="settings_log_out">Cerrar sesión</string>
+    <!-- Ajustes: recordatorios (recordatorios.md, paso 5) -->
+    <string name="settings_section_reminders">Recordatorios</string>
+    <string name="reminder_algorithm_label">Algoritmo de repaso</string>
+    <string name="reminder_algorithm_note">Decide cuántos días pasan entre un repaso y el siguiente. Si lo cambias, las fechas ya programadas no se mueven: se usa desde tu próxima práctica.</string>
+    <string name="reminder_algorithm_sm2_name">SM-2</string>
+    <string name="reminder_algorithm_sm2_description">La espera crece con cada aprobado: más si te resulta fácil y menos si te cuesta.</string>
+    <string name="reminder_algorithm_leitner_name">Leitner</string>
+    <string name="reminder_algorithm_leitner_description">Cinco cajas con esperas fijas, de 1 a 30 días. Si te sale bien, subes de caja; si suspendes, vuelves a la primera.</string>
+    <string name="reminder_algorithm_fsrs_name">FSRS</string>
+    <string name="reminder_algorithm_fsrs_description">Calcula cuánto recuerdas y te avisa antes de que lo olvides.</string>
+    <string name="reminder_time_label">Hora preferida</string>
+    <string name="reminder_time_note">Te avisaremos hacia esta hora. Los próximos recordatorios pasan a la hora nueva.</string>
+    <string name="reminder_mode_type">Escribir la hora</string>
+    <string name="reminder_mode_clock">Elegir en el reloj</string>
     <string name="action_change">Cambiar</string>
     <string name="action_edit">Editar</string>
     <string name="action_add">Añadir</string>
@@ -188,6 +202,7 @@
     <string name="detail_go_to_course">Ir al curso</string>
     <string name="detail_more_options">Más opciones</string>
     <string name="detail_pause_course">Pausar curso</string>
+    <string name="detail_resume_course">Reanudar curso</string>
     <string name="detail_unenroll">Darse de baja</string>
     <string name="detail_unenrolling">Dando de baja…</string>
     <string name="detail_unenroll_title">¿Darse de baja del curso?</string>
@@ -332,7 +347,6 @@
     <string name="tab_search">Buscar</string>
     <string name="tab_my_courses">Mis cursos</string>
     <string name="tab_settings">Ajustes</string>
-    <string name="home_hello">¡Hola!</string>
     <string name="placeholder_note">Pantalla provisional</string>
 
     <!-- Tarjeta y ficha de un curso (paso 9a). Título, autor y etiquetas los escribe la persona: van como dato. -->
@@ -347,6 +361,7 @@
     <string name="course_meta_after_rating">· %1$s</string>
     <string name="course_published">publicado en %1$s</string>
     <string name="course_enrolled">Inscrito</string>
+    <string name="course_paused">Pausado</string>
     <string name="course_open">Abrir curso</string>
 
     <!-- Buscar: resultados (paso 9b) -->
@@ -611,4 +626,38 @@
         <item quantity="other">No se han podido cargar %d cursos. Comprueba la conexión.</item>
     </plurals>
     <string name="home_unreachable_title">Sin conexión</string>
+    <string name="home_reminders_title">Recordatorios de hoy</string>
+    <plurals name="home_reminders_count">
+        <item quantity="one">Te toca repasar %d curso.</item>
+        <item quantity="other">Te toca repasar %d cursos.</item>
+    </plurals>
+    <string name="home_paused_title">Cursos pausados</string>
+
+    <!-- Avisos de repaso (docs/tareas/recordatorios.md, paso 4a). El título del curso lo escribe su autor: va como dato. -->
+    <string name="reminder_channel_name">Recordatorios de repaso</string>
+    <string name="reminder_channel_description">Te avisamos cuando toca repasar un curso.</string>
+    <string name="reminder_notice_title">Toca repasar «%1$s»</string>
+    <string name="reminder_notice_title_untitled">Toca repasar un curso</string>
+    <string name="reminder_notice_list_untitled">Un curso</string>
+    <string name="reminder_notice_body">Unos minutos hoy ayudan a que no se olvide.</string>
+    <plurals name="reminder_notice_title_many">
+        <item quantity="one">Toca repasar %d curso</item>
+        <item quantity="other">Toca repasar %d cursos</item>
+    </plurals>
+
+    <!-- Recordatorio de un curso en su ficha (docs/tareas/recordatorios.md, paso 6c). -->
+    <string name="reminder_course_label">Recordarme este curso</string>
+    <string name="reminder_course_off">Actívalo y te avisaremos cuando toque repasar.</string>
+    <!-- %1$s: «hoy», «mañana» o la fecha; %2$s: la hora. -->
+    <string name="reminder_course_next">Próximo recordatorio: %1$s · %2$s</string>
+    <string name="reminder_today">hoy</string>
+    <string name="reminder_tomorrow">mañana</string>
+    <string name="reminder_course_due">Ya toca practicar este curso.</string>
+    <string name="reminder_course_muted">Silenciado mientras el curso esté pausado.</string>
+    <string name="reminder_permission_ask">Sin permiso no podemos enviarte el aviso. El recordatorio sigue activo: cuando toque, lo verás en Inicio.</string>
+    <string name="reminder_permission_settings">Las notificaciones de Gradus están desactivadas. Actívalas en los ajustes del móvil para recibir el aviso. Mientras tanto, lo verás en Inicio.</string>
+    <string name="reminder_allow_notifications">Permitir notificaciones</string>
+    <string name="reminder_open_settings">Abrir ajustes</string>
+    <!-- Fecha de un recordatorio de otro año: «5 de enero de 2028». Sin translatable="false": cada idioma tiene su orden. -->
+    <string name="reminder_date_year_pattern">d \'de\' MMMM \'de\' yyyy</string>
 </resources>

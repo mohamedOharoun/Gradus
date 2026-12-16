@@ -295,9 +295,9 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 #### 1. Dos bases de datos Room separadas con criterios distintos *(Severidad: Media)*
 - **Ubicación:**
   - `app/.../data/notes/GradusDatabase.kt`: fichero `gradus.db`, versión 1, `exportSchema = false`, solo contiene `NoteEntity`.
-  - `app/.../data/progress/ProgressDatabase.kt`: fichero `gradus-progress.db`, versión 3, `exportSchema = true` con esquemas congelados en `app/schemas/` y `MIGRATION_2_3`, contiene `EnrollmentEntity`, `MasteredModuleEntity`, `CourseCopyEntity` y `CourseDraftEntity`.
+  - `app/.../data/progress/ProgressDatabase.kt`: fichero `gradus-progress.db`, versión 4, `exportSchema = true` con esquemas congelados en `app/schemas/`, `MIGRATION_2_3` y `MIGRATION_3_4`, contiene `EnrollmentEntity`, `MasteredModuleEntity`, `CourseCopyEntity`, `CourseDraftEntity` y `CourseReminderEntity`.
   - Además coexisten `DataStoreSessionStore` (DataStore cifrado) y `SharedPreferencesSettingsStore` (SharedPreferences).
-- **Qué ocurre hoy:** `GradusDatabase` quedó como base independiente de la primera iteración de notas, mientras todas las tablas posteriores (progreso, copias de cursos, borradores de publicación) fueron entrando en `ProgressDatabase` (cuyo nombre ya se ha quedado corto para lo que guarda). Además, `MasteredModuleEntity` tiene pendiente añadir `onDelete = ForeignKey.CASCADE` en la futura `MIGRATION_3_4` (hoy suplido con `@Transaction` en `ProgressDao.deleteEnrollmentWithMastered`).
+- **Qué ocurre hoy:** `GradusDatabase` quedó como base independiente de la primera iteración de notas, mientras todas las tablas posteriores (progreso, copias de cursos, borradores de publicación) fueron entrando en `ProgressDatabase` (cuyo nombre ya se ha quedado corto para lo que guarda).
 - **Por qué importa:** gestionar dos bases SQLite complica las migraciones, la limpieza al cerrar sesión o eliminar cuenta (hoy las notas con cámara no se borran ni están vinculadas por `user_id` de la misma forma) y la comprensión para quien entra nuevo al código.
 - **Solución concreta:** activar `exportSchema = true` en `GradusDatabase` si sigue separada, o planificar una unificación controlada en una sola base Room si se añaden más entidades locales (como notas por usuario o caché de valoraciones).
 
@@ -321,10 +321,24 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 - **Por qué importa:** añadir valoraciones, opiniones y futuras funcionalidades hará `AppContainer` y `CourseDetailViewModel` cada vez más verbosos.
 - **Solución concreta:** seguir el buen patrón que ya iniciasteis con `ProgressModule`: agrupar en módulos ligeros por dominio (`PublicationModule`, `NotesModule`, `CourseDetailDependencies` o similar) dentro de `app/data/`, y evitar meter toda la lógica de valoraciones dentro de `CourseDetailViewModel` si crece demasiado (delegando la máquina de estados pura de valoraciones en un objeto/estado de `sharedLogic` o un coordinador pequeño).
 
-#### 4. Opción provisional «Pausar curso» sin implementar en `CourseDetailHeader.kt` *(Severidad: Baja-Media — UX)*
-- **Ubicación:** `app/.../ui/screens/detail/CourseDetailHeader.kt` (`CourseOptionsMenu`, comentario «Decisión C-6: «Pausar curso» es provisional y solo cierra el menú»).
-- **Qué ocurre hoy:** un usuario inscrito ve la opción «Pausar curso» en el menú de tres puntos, pero pulsarla no hace nada ni informa de que aún no está disponible.
-- **Solución concreta:** ocultarla hasta que exista la funcionalidad (con `MIGRATION_3_4`) o implementar el estado pausado en su propia tarea, para no dejar botones inertes en la versión entregable.
+#### 4. ~~Opción provisional «Pausar curso» sin implementar~~ *(Resuelto el 2026-12-16)*
+- Implementada junto con los recordatorios de cursos (`docs/tareas/recordatorios.md`).
+
+#### 5. El próximo recordatorio solo se ve en la ficha del curso *(Severidad: Media — UX)*
+- **Ubicación:** `ui/screens/detail/reminder/CourseReminderCard.kt`, `ui/navigation/HomeRoute.kt` y `ui/screens/course/ScreenCourse.kt`.
+- **Qué ocurre hoy:** la fecha del próximo repaso, el interruptor del recordatorio y la pausa solo están en la ficha. A la ficha de un curso activo solo se llega desde Buscar, porque Inicio abre el camino.
+- **Por qué importa:** casi nadie encontrará los recordatorios ni la pausa, aunque funcionen. Lo detectaron los estudiantes en las pruebas a mano.
+- **Solución concreta:** enseñar la fecha en el camino (con acceso a la ficha) y en Inicio. Necesita antes su diseño en Figma y su propio documento de tarea; las ideas están en «Mejoras futuras» de `docs/tareas/recordatorios.md`.
+
+#### 6. Si falla la limpieza local al eliminar la cuenta, no se cierra la sesión *(Severidad: Media — bug)*
+- **Ubicación:** `ui/screens/settings/DeleteAccountViewModel.kt` (`delete`, caso `Deleted`).
+- **Qué ocurre hoy:** con la cuenta ya borrada en el servidor, si `clearUserDrafts` o `clearUserReminders` lanzan una excepción, `signOut()` no llega a ejecutarse. La excepción no se captura, así que además puede cerrar la app.
+- **Por qué importa:** el móvil se queda con la sesión de una cuenta que ya no existe, hasta que el servidor responda 401. Es poco probable (haría falta un fallo de Room o de ficheros).
+- **Solución concreta:** que un fallo de cada limpieza no impida la otra ni el cierre de sesión (relanzando siempre `CancellationException`), con un test para cada caso.
+
+#### 7. Recordatorios y pausa no se sincronizan entre dispositivos *(Severidad: Baja — deuda deliberada)*
+- **Qué ocurre hoy:** recordatorios, pausa, algoritmo y hora preferida son locales del móvil. Al cambiar de móvil se pierden, aunque el progreso sí se recupera.
+- **Solución concreta:** ampliar `POST /api/progress/sync` o crear un servicio nuevo en `backend/`.
 
 ---
 
@@ -346,6 +360,7 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 | **2** | **Justo antes de empezar valoraciones en app** | Actualizar `AGENTS.md` §6 (textos en `strings.xml`) + mover infraestructura HTTP compartida fuera de `account/http/` a `dominio/http/` | Bajo (refactor mecánico) |
 | **3** | **Antes de tocar `CourseDetailHeader` / `AuthorCourseCard`** | Partir `CourseDetailHeader.kt` (y `AuthorCourseCard.kt`) en piezas más pequeñas | Bajo-Medio |
 | **4** | **Durante valoraciones en app** | Diseñar actualización/invalidación limpia de `CachingCourseGateway` + compatibilidad offline `rating = null` en `CourseVersionDto` | Incluido en la feature |
-| **5** | **Antes de añadir más pantallas o entregar PAMN** | Ocultar o implementar «Pausar curso» provisional; agrupar `AppContainer` en módulos; revisar `GradusDatabase` (`exportSchema`) | Medio |
+| **5** | **Antes de añadir más pantallas o entregar PAMN** | Enseñar el próximo recordatorio en Inicio y en el camino (II.3.5); cerrar la sesión aunque falle la limpieza al eliminar la cuenta (II.3.6); agrupar `AppContainer` en módulos; revisar `GradusDatabase` (`exportSchema`) | Medio |
 | **6** | **Al introducir CI/CD o antes de «Mejor valorados»** | Extraer montaje de rutas de `App.main` + tests de integración JDBC; decidir estrategia SQL/desnormalización para «Mejor valorados»; manejador uniforme 413 | Medio-Alto |
 | **7** | **Limpieza puntual / cierre del proyecto** | Unificar `courseNotFound` en backend; limpiar plantilla KMP (`gradus/`); verificar sincronización visual en Yaak | Bajo |
+| **8** | **Solo si hace falta usar varios móviles** | Sincronizar recordatorios, pausa y preferencias con el backend (II.3.7) | Medio-Alto |
