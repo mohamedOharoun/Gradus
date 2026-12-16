@@ -12,9 +12,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,8 +29,10 @@ import org.junit.runner.RunWith
 
 // El arranque y salida de Main en la interfaz: qué se ve con cada StartState, cómo se sale de Main
 // según el motivo (ToLogin vs ToWelcome) y que la pila se restaura aunque el NavHost se componga
-// después de Loading. Con fakes y sin AppContainer.sessionStore: nunca toca la sesión real de la app.
-// Las pantallas que se abren (Inicio y la guía provisional CourseGuide) no usan AppContainer.
+// después de Loading. La cuenta y el sessionStore que recibe el NavHost son fakes: no escribe en la sesión
+// real de la app. Inicio (HomeRoute) sí usa AppContainer: lee la sesión y las inscripciones reales y puede
+// consultar la red; por eso aquí solo se comprueba que la pestaña «Inicio» esté seleccionada (NavHostTestSupport),
+// no su contenido. La guía provisional CourseGuide no usa AppContainer.
 @RunWith(AndroidJUnit4::class)
 class GradusNavHostStartTest {
 
@@ -78,6 +77,8 @@ class GradusNavHostStartTest {
                         accountGateway = FakeAccountGateway(),
                         sessionStore = sessions,
                         progressSync = ProgressSyncRequester { },
+                        pendingCourseId = null,
+                        onPendingCourseHandled = { },
                         navController = navController,
                     )
                 }
@@ -90,22 +91,7 @@ class GradusNavHostStartTest {
         rule.waitForIdle()
     }
 
-    private fun label(destination: NavDestination): String = when {
-        destination.hasRoute<Route.Welcome>() -> "Welcome"
-        destination.hasRoute<Route.Register>() -> "Register"
-        destination.hasRoute<Route.Login>() -> "Login"
-        destination.hasRoute<Route.Home>() -> "Home"
-        destination.hasRoute<Route.Search>() -> "Search"
-        destination.hasRoute<Route.MyCourses>() -> "MyCourses"
-        destination.hasRoute<Route.CourseGuide>() -> "CourseGuide"
-        destination.hasRoute<Route.Settings>() -> "Settings"
-        else -> destination.route.orEmpty()
-    }
-
-    // La pila de pantallas, de la más antigua a la actual (sin los grafos: Main es un grafo).
-    private fun stack(): List<String> = rule.runOnIdle {
-        navController.currentBackStack.value.map { it.destination }.filter { it !is NavGraph }.map(::label)
-    }
+    private fun stack(): List<String> = rule.navStack(navController)
 
     // Pantalla provisional dentro de Main que no toca AppContainer (a diferencia de MyCoursesRoute o SettingsRoute).
     private fun goToCourseGuide() {
@@ -155,7 +141,7 @@ class GradusNavHostStartTest {
     fun with_session_it_starts_in_home() {
         launch()
         emitStart(StartState.SignedIn)
-        rule.onNodeWithText("¡Hola!").assertIsDisplayed()
+        rule.assertHomeTabSelected()
         assertEquals(listOf("Home"), stack())
     }
 
@@ -187,7 +173,7 @@ class GradusNavHostStartTest {
         emitStart(StartState.SignedOut(MainExit.ToWelcome))
         rule.onNodeWithText("Iniciar sesión").performClick()
         fillAndSubmitLogin()
-        rule.onNodeWithText("¡Hola!").assertIsDisplayed()
+        rule.assertHomeTabSelected()
         assertEquals(listOf("Home"), stack())
     }
 
@@ -208,7 +194,7 @@ class GradusNavHostStartTest {
         emitStart(StartState.SignedIn)
         emitStart(StartState.SignedOut(MainExit.ToLogin))
         fillAndSubmitLogin()
-        rule.onNodeWithText("¡Hola!").assertIsDisplayed()
+        rule.assertHomeTabSelected()
         assertEquals(listOf("Home"), stack())
     }
 
@@ -222,7 +208,7 @@ class GradusNavHostStartTest {
         fillAndSubmitLogin()
         assertEquals(listOf("Welcome", "Login"), stack())
         emitStart(StartState.SignedIn)
-        rule.onNodeWithText("¡Hola!").assertIsDisplayed()
+        rule.assertHomeTabSelected()
         assertEquals(listOf("Home"), stack())
     }
 
@@ -259,7 +245,7 @@ class GradusNavHostStartTest {
         emitStart(StartState.SignedOut())
         rule.onNodeWithText("Iniciar sesión").performClick()
         fillAndSubmitLogin()
-        rule.onNodeWithText("¡Hola!").assertIsDisplayed()
+        rule.assertHomeTabSelected()
         assertEquals(listOf("Home"), stack())
         goToCourseGuide()
         recreateWhileLoading()

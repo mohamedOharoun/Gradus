@@ -123,4 +123,61 @@ class AppContainerInitTest {
 
         assertTrue(failure.message.orEmpty().contains("AppContainer.init(context)"))
     }
+
+    // Recordatorios (recordatorios.md, 4b): Room, ajustes, WorkManager y notificaciones necesitan Context.
+    @Test
+    fun reminder_store_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.reminderStore }
+    }
+
+    @Test
+    fun course_pause_store_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.coursePauseStore }
+    }
+
+    @Test
+    fun sync_reminder_schedule_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.syncReminderSchedule }
+    }
+
+    @Test
+    fun toggle_course_reminder_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.toggleCourseReminder }
+    }
+
+    @Test
+    fun record_course_practice_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.recordCoursePractice }
+    }
+
+    @Test
+    fun change_reminder_time_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.changeReminderTime }
+    }
+
+    @Test
+    fun toggle_course_pause_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.toggleCoursePause }
+    }
+
+    @Test
+    fun notify_due_reminders_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.notifyDueReminders }
+    }
+
+    @Test
+    fun clear_user_reminders_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.clearUserReminders }
+    }
+
+    @Test
+    fun reminder_sync_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.reminderSync }
+    }
+
+    private fun assertFailsSayingWhatToCall(access: () -> Any) {
+        val failure = assertThrows(IllegalStateException::class.java) { access() }
+
+        assertTrue(failure.message.orEmpty().contains("AppContainer.init(context)"))
+    }
 }

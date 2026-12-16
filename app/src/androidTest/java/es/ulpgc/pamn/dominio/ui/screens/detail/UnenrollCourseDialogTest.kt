@@ -14,6 +14,7 @@ import es.ulpgc.pamn.dominio.course.Module
 import es.ulpgc.pamn.dominio.model.FailureReason
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderActions
 import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 import org.junit.Assert.assertEquals
@@ -52,6 +53,8 @@ class UnenrollCourseDialogTest {
                 onSelectTab = {},
                 opinions = CourseOpinionsState(),
                 opinionsActions = CourseOpinionsActions.Empty,
+                reminder = null,
+                reminderActions = CourseReminderActions.Empty,
             )
         }
     }

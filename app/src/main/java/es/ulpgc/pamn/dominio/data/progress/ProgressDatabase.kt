@@ -11,8 +11,11 @@ import es.ulpgc.pamn.dominio.data.course.CourseCopyDao
 import es.ulpgc.pamn.dominio.data.course.CourseCopyEntity
 import es.ulpgc.pamn.dominio.data.publication.CourseDraftDao
 import es.ulpgc.pamn.dominio.data.publication.CourseDraftEntity
+import es.ulpgc.pamn.dominio.data.reminder.CourseReminderDao
+import es.ulpgc.pamn.dominio.data.reminder.CourseReminderEntity
 
-// La base de datos local de progreso, copias de cursos y borradores de publicación (Room sobre SQLite).
+// La base de datos local de progreso, copias de cursos, borradores de publicación y recordatorios
+// de cursos (Room sobre SQLite).
 // Esquemas congelados y exportados en app/schemas/ sin borrado destructivo: cada incremento de
 // versión exige su Migration explícita.
 @Database(
@@ -21,8 +24,9 @@ import es.ulpgc.pamn.dominio.data.publication.CourseDraftEntity
         MasteredModuleEntity::class,
         CourseCopyEntity::class,
         CourseDraftEntity::class,
+        CourseReminderEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(InstantConverter::class)
@@ -33,6 +37,8 @@ abstract class ProgressDatabase : RoomDatabase() {
     abstract fun courseCopyDao(): CourseCopyDao
 
     abstract fun courseDraftDao(): CourseDraftDao
+
+    abstract fun courseReminderDao(): CourseReminderDao
 
     companion object {
         const val DATABASE_NAME = "gradus-progress.db"
@@ -62,10 +68,63 @@ abstract class ProgressDatabase : RoomDatabase() {
             }
         }
 
+        // v4 («Pausar curso» y recordatorios). Room la ejecuta dentro de una transacción y activa las
+        // claves foráneas después; por eso no se usa PRAGMA foreign_keys (dentro de una transacción
+        // no tendría efecto). El SQL coincide con los createSql de 4.json.
+        // 1. paused con DEFAULT 0: las inscripciones existentes quedan sin pausar.
+        // 2. SQLite no permite cambiar una clave foránea con ALTER TABLE: se crea la tabla nueva con
+        //    ON DELETE CASCADE, se copian las filas nombrando las columnas, se borra la vieja y se
+        //    renombra la nueva.
+        // 3. La tabla nueva de recordatorios.
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `enrollments` ADD COLUMN `paused` INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL(
+                    "CREATE TABLE `mastered_modules_new` (" +
+                        "`user_id` TEXT NOT NULL, " +
+                        "`course_id` TEXT NOT NULL, " +
+                        "`module_id` TEXT NOT NULL, " +
+                        "`mastered_at` INTEGER NOT NULL, " +
+                        "`pending` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`user_id`, `course_id`, `module_id`), " +
+                        "FOREIGN KEY(`user_id`, `course_id`) REFERENCES `enrollments`(`user_id`, `course_id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL(
+                    "INSERT INTO `mastered_modules_new` " +
+                        "(`user_id`, `course_id`, `module_id`, `mastered_at`, `pending`) " +
+                        "SELECT `user_id`, `course_id`, `module_id`, `mastered_at`, `pending` " +
+                        "FROM `mastered_modules`",
+                )
+                db.execSQL("DROP TABLE `mastered_modules`")
+                db.execSQL("ALTER TABLE `mastered_modules_new` RENAME TO `mastered_modules`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `course_reminders` (" +
+                        "`user_id` TEXT NOT NULL, " +
+                        "`course_id` TEXT NOT NULL, " +
+                        "`enabled` INTEGER NOT NULL, " +
+                        "`next_due_at` INTEGER NOT NULL, " +
+                        "`last_reviewed_at` INTEGER, " +
+                        "`repetitions` INTEGER NOT NULL, " +
+                        "`lapses` INTEGER NOT NULL, " +
+                        "`interval_days` INTEGER NOT NULL, " +
+                        "`ease_factor` REAL NOT NULL, " +
+                        "`leitner_box` INTEGER NOT NULL, " +
+                        "`fsrs_stability` REAL, " +
+                        "`fsrs_difficulty` REAL, " +
+                        "PRIMARY KEY(`user_id`, `course_id`), " +
+                        "FOREIGN KEY(`user_id`, `course_id`) REFERENCES `enrollments`(`user_id`, `course_id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+            }
+        }
+
         // Método fábrica (factory method). Los tests pasan otro nombre para no tocar la base real.
         fun create(context: Context, name: String = DATABASE_NAME): ProgressDatabase =
             Room.databaseBuilder(context.applicationContext, ProgressDatabase::class.java, name)
-                .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

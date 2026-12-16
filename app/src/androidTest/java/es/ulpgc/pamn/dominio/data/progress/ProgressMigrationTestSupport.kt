@@ -1,0 +1,140 @@
+package es.ulpgc.pamn.dominio.data.progress
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import es.ulpgc.pamn.dominio.data.publication.CourseDraftEntity
+
+// Ayudas comunes de los tests de migración, sin añadir room-testing: el DDL exacto de los esquemas
+// exportados en app/schemas/es.ulpgc.pamn.dominio.data.progress.ProgressDatabase/ y una base física
+// antigua creada con SQLiteOpenHelper. Al abrirla con ProgressDatabase.create, Room ejecuta las
+// migraciones y valida el esquema resultante.
+
+// DDL exacto de 2.json.
+internal val V2_SCHEMA: List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS `enrollments` (" +
+        "`user_id` TEXT NOT NULL, " +
+        "`course_id` TEXT NOT NULL, " +
+        "`enrolled_at` INTEGER NOT NULL, " +
+        "`pending` INTEGER NOT NULL, " +
+        "PRIMARY KEY(`user_id`, `course_id`))",
+    "CREATE TABLE IF NOT EXISTS `mastered_modules` (" +
+        "`user_id` TEXT NOT NULL, " +
+        "`course_id` TEXT NOT NULL, " +
+        "`module_id` TEXT NOT NULL, " +
+        "`mastered_at` INTEGER NOT NULL, " +
+        "`pending` INTEGER NOT NULL, " +
+        "PRIMARY KEY(`user_id`, `course_id`, `module_id`), " +
+        "FOREIGN KEY(`user_id`, `course_id`) REFERENCES `enrollments`(`user_id`, `course_id`) " +
+        "ON UPDATE NO ACTION ON DELETE NO ACTION )",
+    "CREATE TABLE IF NOT EXISTS `course_copies` (" +
+        "`course_id` TEXT NOT NULL, " +
+        "`json` TEXT NOT NULL, " +
+        "PRIMARY KEY(`course_id`))",
+)
+internal const val V2_IDENTITY_HASH = "d83a836c328e03cfa20d53f199de8140"
+
+// DDL exacto de 3.json: el de 2.json más los borradores y su índice.
+internal val V3_SCHEMA: List<String> = V2_SCHEMA + listOf(
+    "CREATE TABLE IF NOT EXISTS `course_drafts` (" +
+        "`id` TEXT NOT NULL, " +
+        "`user_id` TEXT NOT NULL, " +
+        "`target_course_id` TEXT, " +
+        "`file_path` TEXT NOT NULL, " +
+        "`title` TEXT NOT NULL, " +
+        "`module_count` INTEGER, " +
+        "`status_kind` TEXT NOT NULL, " +
+        "`pending_action` TEXT, " +
+        "`pending_notice` TEXT, " +
+        "`rejection_kind` TEXT, " +
+        "`report_json` TEXT, " +
+        "`updated_at` INTEGER NOT NULL, " +
+        "PRIMARY KEY(`id`))",
+    "CREATE INDEX IF NOT EXISTS `index_course_drafts_user_id` ON `course_drafts` (`user_id`)",
+)
+internal const val V3_IDENTITY_HASH = "9c73c238cc6190562248740e59d5d2a7"
+
+// Crea una base física en la versión dada con su esquema y el identityHash que Room espera, y deja
+// que el test la rellene con SQL directo.
+internal fun createLegacyDatabase(
+    context: Context,
+    name: String,
+    version: Int,
+    schema: List<String>,
+    identityHash: String,
+    populate: (SQLiteDatabase) -> Unit,
+) {
+    val helper = object : SQLiteOpenHelper(context, name, null, version) {
+        override fun onCreate(db: SQLiteDatabase) {
+            schema.forEach(db::execSQL)
+            db.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
+            db.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '$identityHash')")
+        }
+
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    }
+    helper.use { populate(it.writableDatabase) }
+}
+
+private val legacyConverter = InstantConverter()
+
+private fun Boolean.asSqlite(): Int = if (this) 1 else 0
+
+// Antes de v4 no existe `paused`: se ignora el de la entidad (siempre false en estos tests).
+internal fun SQLiteDatabase.insertEnrollment(enrollment: EnrollmentEntity) =
+    execSQL(
+        "INSERT INTO enrollments (user_id, course_id, enrolled_at, pending) VALUES (?, ?, ?, ?)",
+        arrayOf<Any>(
+            enrollment.userId,
+            enrollment.courseId,
+            legacyConverter.toEpochNanos(enrollment.enrolledAt),
+            enrollment.pending.asSqlite(),
+        ),
+    )
+
+internal fun SQLiteDatabase.insertMasteredModule(module: MasteredModuleEntity) =
+    execSQL(
+        "INSERT INTO mastered_modules (user_id, course_id, module_id, mastered_at, pending) VALUES (?, ?, ?, ?, ?)",
+        arrayOf<Any>(
+            module.userId,
+            module.courseId,
+            module.moduleId,
+            legacyConverter.toEpochNanos(module.masteredAt),
+            module.pending.asSqlite(),
+        ),
+    )
+
+internal fun SQLiteDatabase.insertCourseCopy(courseId: String, json: String) =
+    execSQL("INSERT INTO course_copies (course_id, json) VALUES (?, ?)", arrayOf<Any>(courseId, json))
+
+// Solo existe desde v3.
+internal fun SQLiteDatabase.insertCourseDraft(draft: CourseDraftEntity) =
+    execSQL(
+        "INSERT INTO course_drafts (id, user_id, target_course_id, file_path, title, module_count, " +
+            "status_kind, pending_action, pending_notice, rejection_kind, report_json, updated_at) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        arrayOf<Any?>(
+            draft.id,
+            draft.userId,
+            draft.targetCourseId,
+            draft.filePath,
+            draft.title,
+            draft.moduleCount,
+            draft.statusKind,
+            draft.pendingAction,
+            draft.pendingNotice,
+            draft.rejectionKind,
+            draft.reportJson,
+            legacyConverter.toEpochNanos(draft.updatedAt),
+        ),
+    )
+
+// ¿Existe el índice en la tabla?
+internal fun ProgressDatabase.hasIndex(table: String, index: String): Boolean =
+    openHelper.readableDatabase.query("PRAGMA index_list(`$table`)").use { cursor ->
+        val nameColumn = cursor.getColumnIndexOrThrow("name")
+        while (cursor.moveToNext()) {
+            if (cursor.getString(nameColumn) == index) return true
+        }
+        false
+    }

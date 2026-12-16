@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
+    <!-- Avisos de repaso (docs/tareas/recordatorios.md, D8): en Android 13+ se pide al activar un recordatorio. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- localeConfig: los idiomas que se pueden elegir para la app (docs/tareas/ajustes.md, fase 3, decisión O). -->
     <application
         android:name=".GradusApplication"

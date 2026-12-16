@@ -6,7 +6,10 @@ import es.ulpgc.pamn.dominio.course.progress.FakeProgressGateway
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
 import es.ulpgc.pamn.dominio.course.progress.UnenrollOutcome
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
 import es.ulpgc.pamn.dominio.model.FailureReason
+import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
+import es.ulpgc.pamn.dominio.ui.testing.ReminderTestKit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +29,9 @@ import org.junit.Test
 // Ciclo del diálogo de baja en línea y concurrencia con emisiones de Room en CourseDetailViewModel (C1).
 @OptIn(ExperimentalCoroutinesApi::class)
 class CourseDetailUnenrollViewModelTest {
+
+    private var reminderSyncRequests = 0
+    private val reminderSync = ReminderSyncRequester { reminderSyncRequests++ }
 
     @Before
     fun setUp() {
@@ -139,10 +145,11 @@ class CourseDetailUnenrollViewModelTest {
         assertEquals(UnenrollDialogState.Closed, ready.unenrollDialog)
         assertFalse(ready.enrolled)
         assertEquals(emptySet<String>(), ready.mastered)
+        assertEquals(1, reminderSyncRequests)
     }
 
     @Test
-    fun `unreachable shows failure and allows retrying until unenrolled`() = runTest {
+    fun `unreachable shows failure without requesting reminder sync, and retrying until unenrolled requests it once`() = runTest {
         var calls = 0
         val gateway = FakeProgressGateway(unenrollAnswer = { _, _ ->
             if (calls++ == 0) UnenrollOutcome.Unreachable else UnenrollOutcome.Unenrolled
@@ -157,16 +164,18 @@ class CourseDetailUnenrollViewModelTest {
         runCurrent()
         assertEquals(UnenrollDialogState.Failed(FailureReason.UNREACHABLE), viewModel.ready().unenrollDialog)
         assertTrue(viewModel.ready().enrolled)
+        assertEquals(0, reminderSyncRequests)
 
         viewModel.onConfirmUnenroll()
         assertEquals(UnenrollDialogState.Sending, viewModel.ready().unenrollDialog)
         runCurrent()
         assertEquals(UnenrollDialogState.Closed, viewModel.ready().unenrollDialog)
         assertFalse(viewModel.ready().enrolled)
+        assertEquals(1, reminderSyncRequests)
     }
 
     @Test
-    fun `server failure shows failure and allows retrying`() = runTest {
+    fun `server failure shows failure without requesting reminder sync, and retrying until unenrolled requests it once`() = runTest {
         var calls = 0
         val gateway = FakeProgressGateway(unenrollAnswer = { _, _ ->
             if (calls++ == 0) UnenrollOutcome.ServerFailure else UnenrollOutcome.Unenrolled
@@ -180,15 +189,17 @@ class CourseDetailUnenrollViewModelTest {
         viewModel.onConfirmUnenroll()
         runCurrent()
         assertEquals(UnenrollDialogState.Failed(FailureReason.SERVER_FAILURE), viewModel.ready().unenrollDialog)
+        assertEquals(0, reminderSyncRequests)
 
         viewModel.onConfirmUnenroll()
         runCurrent()
         assertEquals(UnenrollDialogState.Closed, viewModel.ready().unenrollDialog)
         assertFalse(viewModel.ready().enrolled)
+        assertEquals(1, reminderSyncRequests)
     }
 
     @Test
-    fun `session expired closes the dialog and leaves session cleared by use case`() = runTest {
+    fun `session expired closes the dialog without requesting reminder sync`() = runTest {
         val sessions = detailSessionStore()
         val store = InMemoryProgressStore(sessions).also { it.enroll("g") }
         val gateway = FakeProgressGateway(unenrollAnswer = { _, _ -> UnenrollOutcome.SessionExpired })
@@ -201,10 +212,11 @@ class CourseDetailUnenrollViewModelTest {
 
         assertEquals(UnenrollDialogState.Closed, viewModel.ready().unenrollDialog)
         assertNull(sessions.current())
+        assertEquals(0, reminderSyncRequests)
     }
 
     @Test
-    fun `no session closes the dialog without calling the gateway`() = runTest {
+    fun `no session closes the dialog without calling the gateway or requesting reminder sync`() = runTest {
         val sessions = detailSessionStore()
         val store = InMemoryProgressStore(sessions).also { it.enroll("g") }
         val gateway = FakeProgressGateway()
@@ -218,6 +230,7 @@ class CourseDetailUnenrollViewModelTest {
 
         assertEquals(UnenrollDialogState.Closed, viewModel.ready().unenrollDialog)
         assertEquals(0, gateway.unenrollCalls.size)
+        assertEquals(0, reminderSyncRequests)
     }
 
     // --- Concurrencia con emisiones de Room ---
@@ -336,6 +349,9 @@ class CourseDetailUnenrollViewModelTest {
         progressSync = {},
         courseCopy = {},
         unenroll = UnenrollFromCourse(sessions, progressGateway, store),
+        reminderSync = reminderSync,
+        pauses = store,
+        togglePause = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = store).toggleCoursePause,
     )
 
     private fun CourseDetailViewModel.ready(): CourseDetailState.Ready = state as CourseDetailState.Ready

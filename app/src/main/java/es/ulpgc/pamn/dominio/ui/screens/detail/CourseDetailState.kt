@@ -23,13 +23,15 @@ sealed interface CourseDetailState {
 
     data class Problem(val problem: CourseProblem) : CourseDetailState
 
-    // `mastered`: ids de los módulos dominados (del ProgressStore); `enrolled`: del EnrollmentStore.
+    // `mastered`: ids de los módulos dominados (del ProgressStore); `enrolled`: del EnrollmentStore;
+    // `paused`: del CoursePauseStore, y solo es true si además está inscrito.
     data class Ready(
         val course: Course,
         val mastered: Set<String> = emptySet(),
         val enrolled: Boolean = false,
         val enrolling: Boolean = false,
         val unenrollDialog: UnenrollDialogState = UnenrollDialogState.Closed,
+        val paused: Boolean = false,
     ) : CourseDetailState {
         // «Qué vas a aprender», en el orden del camino. Se calcula una vez, al crear el estado.
         val modules: List<Module> = course.learningOrder()
@@ -48,6 +50,7 @@ data class CourseDetailActions(
     val onEnroll: () -> Unit = {},
     val onStart: () -> Unit = {},
     val onOpenUnenrollDialog: () -> Unit = {},
+    val onTogglePause: () -> Unit = {},
     val onConfirmUnenroll: () -> Unit = {},
     val onDismissUnenrollDialog: () -> Unit = {},
     val onRetry: () -> Unit = {},

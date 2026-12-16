@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.ui.screens.settings
 
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import es.ulpgc.pamn.dominio.account.Account
 import es.ulpgc.pamn.dominio.account.DeleteAccountOutcome
 import es.ulpgc.pamn.dominio.account.FakeAccountGateway
@@ -284,6 +285,98 @@ class DeleteAccountViewModelTest {
             runCurrent()
 
             assertEquals("should not clear drafts for $outcome", 0, cleared)
+        }
+    }
+
+    @Test
+    fun `deleting the account clears drafts, then reminders, then signs out`() = runTest {
+        sessions.save(session)
+        val events = mutableListOf<String>()
+        val viewModel = DeleteAccountViewModel(
+            FakeAccountGateway(DeleteAccountOutcome.Deleted),
+            sessions,
+            signOut = {
+                events.add("signOut")
+                sessions.clear()
+            },
+            clearUserDrafts = { userId -> events.add("drafts:$userId") },
+            clearUserReminders = { userId -> events.add("reminders:$userId") },
+        )
+        viewModel.onOpen()
+        viewModel.onPasswordChange("Gradus2026!")
+
+        viewModel.onConfirm()
+        runCurrent()
+
+        assertEquals(listOf("drafts:u1", "reminders:u1", "signOut"), events)
+        assertEquals(DeleteAccountState.LoggedOut, viewModel.state)
+    }
+
+    @Test
+    fun `the factory wires clearUserReminders in order`() = runTest {
+        sessions.save(session)
+        val events = mutableListOf<String>()
+        val viewModel = DeleteAccountViewModel.factory(
+            FakeAccountGateway(DeleteAccountOutcome.Deleted),
+            sessions,
+            signOut = {
+                events.add("signOut")
+                sessions.clear()
+            },
+            clearUserDrafts = { userId -> events.add("drafts:$userId") },
+            clearUserReminders = { userId -> events.add("reminders:$userId") },
+        ).create(DeleteAccountViewModel::class.java, MutableCreationExtras())
+        viewModel.onOpen()
+        viewModel.onPasswordChange("Gradus2026!")
+
+        viewModel.onConfirm()
+        runCurrent()
+
+        assertEquals(listOf("drafts:u1", "reminders:u1", "signOut"), events)
+    }
+
+    @Test
+    fun `an expired session does not clear local reminders`() = runTest {
+        sessions.save(session)
+        var cleared = 0
+        val viewModel = DeleteAccountViewModel(
+            FakeAccountGateway(DeleteAccountOutcome.SessionExpired),
+            sessions,
+            clearUserReminders = { cleared++ },
+        )
+        viewModel.onOpen()
+        viewModel.onPasswordChange("Gradus2026!")
+
+        viewModel.onConfirm()
+        runCurrent()
+
+        assertEquals(0, cleared)
+        assertEquals(DeleteAccountState.LoggedOut, viewModel.state)
+    }
+
+    @Test
+    fun `failed account deletions do not clear local reminders`() = runTest {
+        val outcomes = listOf(
+            DeleteAccountOutcome.WrongPassword,
+            DeleteAccountOutcome.AuthorOfCourses,
+            DeleteAccountOutcome.Unreachable,
+        )
+
+        outcomes.forEach { outcome ->
+            sessions.save(session)
+            var cleared = 0
+            val viewModel = DeleteAccountViewModel(
+                FakeAccountGateway(outcome),
+                sessions,
+                clearUserReminders = { cleared++ },
+            )
+            viewModel.onOpen()
+            viewModel.onPasswordChange("Gradus2026!")
+
+            viewModel.onConfirm()
+            runCurrent()
+
+            assertEquals("should not clear reminders for $outcome", 0, cleared)
         }
     }
 }

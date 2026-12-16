@@ -21,6 +21,7 @@ import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.ui.screens.settings.AccountSection
 import es.ulpgc.pamn.dominio.ui.screens.settings.AppearanceSection
 import es.ulpgc.pamn.dominio.ui.screens.settings.InterestsSection
+import es.ulpgc.pamn.dominio.ui.screens.settings.RemindersSection
 import es.ulpgc.pamn.dominio.ui.screens.settings.SessionSection
 import es.ulpgc.pamn.dominio.ui.screens.settings.SettingsActions
 import es.ulpgc.pamn.dominio.ui.screens.settings.SettingsScreenState
@@ -50,6 +51,7 @@ fun ScreenSettings(
             )
             AccountSection(state, actions)
             AppearanceSection(state, actions)
+            RemindersSection(state, actions)
             InterestsSection(state, actions)
             SessionSection(actions)
         }

@@ -143,7 +143,7 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
                 factory = ExerciseViewModel.factory(
                     course, route.moduleId, AppContainer.progressStore, AppContainer.enrollmentStore,
                     AppContainer.progressSync, AppContainer.submissionGateway, AppContainer.sessionStore,
-                    AppContainer.submissionPhotos, AppContainer.backgroundScope,
+                    AppContainer.submissionPhotos, AppContainer.backgroundScope, AppContainer.practiceRecorder,
                 ),
             )
             // La puerta la decide el ViewModel: mientras se comprueba no se enseña nada; sin inscripción

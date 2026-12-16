@@ -13,8 +13,8 @@ import es.ulpgc.pamn.dominio.home.homeSummary
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-// Los cursos de ejemplo del Figma «Inicio», solo para las previews. Pasan por homeSummary (la lógica de
-// verdad): el porcentaje, el siguiente módulo y el orden no se escriben a mano.
+// Los cursos de ejemplo del Figma «Inicio», para las previews y los tests instrumentados de Inicio. Pasan por
+// homeSummary (la lógica de verdad): el porcentaje, el siguiente módulo y el orden no se escriben a mano.
 internal object HomePreviewData {
 
     private val start = Instant.parse("2026-10-01T10:00:00Z")
@@ -31,15 +31,33 @@ internal object HomePreviewData {
         return EnrolledCourse(course, Enrollment(id, start), (1..mastered).map { MasteredModule("m$it", at) })
     }
 
-    val summary: HomeSummary = homeSummary(
-        listOf(
-            enrolled("estructuras", "Estructuras de datos", "Ana Ruiz", size = 20, mastered = 12, daysAgo = 0),
-            enrolled("kotlin", "Kotlin desde cero", "Equipo PAMN", size = 20, mastered = 7, daysAgo = 1),
-            enrolled("algebra", "Álgebra lineal", "Luis Pérez", size = 20, mastered = 16, daysAgo = 2),
-            enrolled("redes", "Redes de computadores", "Marta Gil", size = 18, mastered = 2, daysAgo = 3),
-        ),
-    )
+    private val estructuras = enrolled("estructuras", "Estructuras de datos", "Ana Ruiz", size = 20, mastered = 12, daysAgo = 0)
+    private val kotlin = enrolled("kotlin", "Kotlin desde cero", "Equipo PAMN", size = 20, mastered = 7, daysAgo = 1)
+    private val algebra = enrolled("algebra", "Álgebra lineal", "Luis Pérez", size = 20, mastered = 16, daysAgo = 2)
+    private val redes = enrolled("redes", "Redes de computadores", "Marta Gil", size = 18, mastered = 2, daysAgo = 3)
+    private val all = listOf(estructuras, kotlin, algebra, redes)
+
+    val summary: HomeSummary = homeSummary(all)
 
     // «Tus cursos» del Figma: los tres de abajo (sin el de «Continúa»).
     val courses: List<HomeCourse> = summary.otherCourses
+
+    // «Recordatorios de hoy»: Álgebra (el más atrasado) y Kotlin. Siguen en «Tus cursos»: un curso vencido sale en las dos.
+    val dueCourses: List<HomeCourse> = listOf("algebra", "kotlin").map { id -> summary.courses.first { it.course.id == id } }
+
+    // «Cursos pausados»: Kotlin y Redes.
+    val pausedCourses: List<HomeCourse> = homeSummary(all, pausedCourseIds = setOf("kotlin", "redes")).pausedCourses
+
+    // Inicio con las cuatro secciones y pocos cursos: Estructuras (Continúa), Álgebra (vence y sigue en «Tus
+    // cursos») y Redes (pausado).
+    val compactSummary: HomeSummary = homeSummary(listOf(estructuras, algebra, redes), pausedCourseIds = setOf("redes"))
+    val compactDueCourses: List<HomeCourse> = compactSummary.courses.filter { it.course.id == "algebra" }
+
+    // Para la preview de Inicio entera: aún menos cursos, para que «Cursos pausados» quepa en el recorte.
+    // Estructuras vence y sale también en «Continúa»; Redes está pausado; no hay «Tus cursos».
+    val previewSummary: HomeSummary = homeSummary(listOf(estructuras, redes), pausedCourseIds = setOf("redes"))
+    val previewDueCourses: List<HomeCourse> = previewSummary.courses.filter { it.course.id == "estructuras" }
+
+    // Todos los cursos pausados: sin «Continúa» ni «Tus cursos».
+    val allPausedSummary: HomeSummary = homeSummary(all, pausedCourseIds = all.map { it.course.id }.toSet())
 }

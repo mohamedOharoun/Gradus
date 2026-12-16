@@ -9,6 +9,7 @@ import es.ulpgc.pamn.dominio.course.CourseGateway
 import es.ulpgc.pamn.dominio.course.CourseOutcome
 import es.ulpgc.pamn.dominio.course.FakeCourseGateway
 import es.ulpgc.pamn.dominio.course.Module
+import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.FakeProgressGateway
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
@@ -16,8 +17,11 @@ import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
 import es.ulpgc.pamn.dominio.data.course.CourseCopyRequester
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
+import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseProblem
 import es.ulpgc.pamn.dominio.ui.screens.course.SilentEnrollmentStore
+import es.ulpgc.pamn.dominio.ui.testing.ReminderTestKit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +50,8 @@ class CourseDetailViewModelTest {
     private val progressSync = ProgressSyncRequester { syncRequests++ }
     private val requestedCopies = mutableListOf<String>()
     private val courseCopy = CourseCopyRequester { requestedCopies += it }
+    private var reminderSyncRequests = 0
+    private val reminderSync = ReminderSyncRequester { reminderSyncRequests++ }
 
     @Before
     fun setUp() {
@@ -292,6 +298,7 @@ class CourseDetailViewModelTest {
         val sessions = detailSessionStore()
         val store = InMemoryProgressStore(sessions)
         val unenroll = UnenrollFromCourse(sessions, FakeProgressGateway(), store)
+        val kit = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = store)
         val viewModel = CourseDetailViewModel.factory(
             courseId = "g",
             gateway = FakeCourseGateway(listOf(detailTestCourse)),
@@ -300,6 +307,9 @@ class CourseDetailViewModelTest {
             progressSync = progressSync,
             courseCopy = courseCopy,
             unenroll = unenroll,
+            reminderSync = reminderSync,
+            pauses = store,
+            togglePause = kit.toggleCoursePause,
         ).create(CourseDetailViewModel::class.java, MutableCreationExtras())
         runCurrent()
 
@@ -308,6 +318,18 @@ class CourseDetailViewModelTest {
         assertEquals(CourseDetailState.Ready(detailTestCourse, enrolled = true), viewModel.state)
         assertEquals(1, syncRequests)
         assertEquals(listOf("g"), requestedCopies)
+        assertEquals(0, reminderSyncRequests)
+
+        // La pausa llega al almacén a través del caso de uso que cablea la factoría.
+        viewModel.onTogglePause()
+        runCurrent()
+        assertTrue((viewModel.state as CourseDetailState.Ready).paused)
+        assertTrue(store.paused("g").first())
+
+        viewModel.onOpenUnenrollDialog()
+        viewModel.onConfirmUnenroll()
+        runCurrent()
+        assertEquals(1, reminderSyncRequests)
     }
 
     // --- Ayudantes ---
@@ -320,11 +342,14 @@ class CourseDetailViewModelTest {
         enrollment: EnrollmentStore? = null,
         progress: ProgressStore? = null,
         unenroll: UnenrollFromCourse? = null,
+        pauses: CoursePauseStore? = null,
     ): CourseDetailViewModel {
         val resolvedSessions = sessions ?: detailSessionStore()
         val resolvedStore = store ?: InMemoryProgressStore(resolvedSessions)
         val resolvedEnrollment = enrollment ?: resolvedStore
         val resolvedProgress = progress ?: resolvedStore
+        val resolvedPauses = pauses ?: resolvedStore
+        val kit = ReminderTestKit(resolvedSessions, InMemorySettingsStore(), pauses = resolvedPauses)
         return CourseDetailViewModel(
             courseId = courseId,
             gateway = gateway,
@@ -333,6 +358,9 @@ class CourseDetailViewModelTest {
             progressSync = progressSync,
             courseCopy = courseCopy,
             unenroll = unenroll ?: UnenrollFromCourse(resolvedSessions, FakeProgressGateway(), resolvedEnrollment),
+            reminderSync = reminderSync,
+            pauses = resolvedPauses,
+            togglePause = kit.toggleCoursePause,
         )
     }
 

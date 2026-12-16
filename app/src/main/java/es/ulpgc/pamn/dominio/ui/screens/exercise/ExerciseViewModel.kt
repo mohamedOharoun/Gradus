@@ -14,9 +14,11 @@ import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.StudyAccess
 import es.ulpgc.pamn.dominio.course.progress.studyAccess
+import es.ulpgc.pamn.dominio.course.reminder.reviewGrade
 import es.ulpgc.pamn.dominio.course.study.ModuleStudy
 import es.ulpgc.pamn.dominio.course.study.PhotoStep
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecorder
 import es.ulpgc.pamn.dominio.data.submission.SubmissionPhotos
 import es.ulpgc.pamn.dominio.submission.PhotoRejection
 import es.ulpgc.pamn.dominio.submission.PhotoSubmission
@@ -31,8 +33,9 @@ import kotlin.random.Random
 enum class PhotoNotice { PREPARING, UNREADABLE }
 
 // Guarda el estudio de un módulo mientras dura la pantalla (sobrevive al giro). Toda la lógica
-// está en ModuleStudy (sharedLogic): aquí solo se le pasan los toques y, al aprobar la prueba de
-// dominio, se apunta en el progreso (el camino lo escucha y desbloquea lo siguiente).
+// está en ModuleStudy (sharedLogic): aquí solo se le pasan los toques, al aprobar la prueba de
+// dominio se apunta en el progreso (el camino lo escucha y desbloquea lo siguiente) y, al terminar
+// un intento, se anota la práctica en el recordatorio del curso.
 // Las tareas con foto (docs/tareas/ejercicio-foto.md): preparar la foto, entregarla y borrar las
 // temporales que dejan de hacer falta (decisión K). `cleanup` es un ámbito que sobrevive al ViewModel:
 // al cerrarse la pantalla, viewModelScope se cancela y no podría borrarlas.
@@ -46,6 +49,7 @@ class ExerciseViewModel(
     private val sessions: SessionStore,
     private val photos: SubmissionPhotos,
     private val cleanup: CoroutineScope,
+    private val practice: PracticeRecorder,
     private val random: Random = Random.Default,
 ) : ViewModel() {
 
@@ -60,12 +64,13 @@ class ExerciseViewModel(
             sessions: SessionStore,
             photos: SubmissionPhotos,
             cleanup: CoroutineScope,
+            practice: PracticeRecorder,
             random: Random = Random.Default,
         ) = viewModelFactory {
             initializer {
                 ExerciseViewModel(
                     course, moduleId, progress, enrollment, progressSync,
-                    submissions, sessions, photos, cleanup, random,
+                    submissions, sessions, photos, cleanup, practice, random,
                 )
             }
         }
@@ -187,11 +192,24 @@ class ExerciseViewModel(
 
     private fun update(edit: (ExerciseState) -> ExerciseState) = change(study?.update(edit))
 
-    // Todo cambio pasa por aquí: las fotos que dejan de estar en uso se borran del móvil (decisión K).
+    // Todo cambio pasa por aquí: borra del móvil las fotos que dejan de estar en uso (decisión K)
+    // y anota la práctica en el recordatorio del curso si el estudio acaba en este cambio.
     private fun change(next: ModuleStudy?) {
-        val before = study?.photoPaths.orEmpty()
+        val previous = study
+        val before = previous?.photoPaths.orEmpty()
         study = next
         deleteUnused(before - next?.photoPaths.orEmpty())
+        recordIfFinished(previous, next)
+    }
+
+    // Anota una vez por intento, justo al pasar de «sin nota» a «con nota» (recordatorios.md, D2).
+    // Vive aquí, detrás de change(), porque un módulo sin prueba también puede acabar con
+    // «Entregar más tarde» en el último paso, no solo con «Continuar».
+    private fun recordIfFinished(previous: ModuleStudy?, next: ModuleStudy?) {
+        val grade = next?.reviewGrade() ?: return
+        if (previous != null && previous.reviewGrade() == null) {
+            practice.record(next.course.id, grade)
+        }
     }
 
     private fun deleteUnused(paths: Set<String>) {

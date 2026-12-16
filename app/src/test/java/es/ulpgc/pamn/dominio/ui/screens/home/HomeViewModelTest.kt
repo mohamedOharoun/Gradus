@@ -8,6 +8,7 @@ import es.ulpgc.pamn.dominio.course.CourseOutcome
 import es.ulpgc.pamn.dominio.course.FakeCourseGateway
 import es.ulpgc.pamn.dominio.course.Module
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
+import es.ulpgc.pamn.dominio.course.reminder.InMemoryReminderStore
 import es.ulpgc.pamn.dominio.course.CourseGateway
 import es.ulpgc.pamn.dominio.course.search.CourseQuery
 import es.ulpgc.pamn.dominio.course.SearchOutcome
@@ -61,7 +62,7 @@ class HomeViewModelTest {
     )
 
     private fun TestScope.opened(gateway: FakeCourseGateway = FakeCourseGateway(listOf(graphs, kotlin))): HomeViewModel {
-        val viewModel = HomeViewModel(sessions, store, gateway)
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
         runCurrent()
         return viewModel
     }
@@ -73,7 +74,7 @@ class HomeViewModelTest {
     @Test
     fun it_is_loading_until_it_knows_the_courses() = runTest {
         logInAs("Ana Ruiz")
-        val viewModel = HomeViewModel(sessions, store, FakeCourseGateway())
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), FakeCourseGateway(), clock)
         assertEquals(HomeScreenState.Loading, viewModel.state)
     }
 
@@ -216,7 +217,7 @@ class HomeViewModelTest {
         store.enroll("grafos")
         store.enroll("kotlin")
         val gateway = SlowGateway()
-        val viewModel = HomeViewModel(sessions, store, gateway)
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
         runCurrent()
 
         assertEquals(setOf("grafos", "kotlin"), gateway.requested.toSet())
@@ -235,7 +236,7 @@ class HomeViewModelTest {
         logInAs("Ana Ruiz")
         store.enroll("grafos")
         val gateway = SlowGateway()
-        val viewModel = HomeViewModel(sessions, store, gateway)
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
         runCurrent()
 
         store.enroll("kotlin")
@@ -305,7 +306,7 @@ class HomeViewModelTest {
         logInAs("Ana Ruiz")
         store.enroll("grafos")
         val gateway = SlowGateway()
-        val viewModel = HomeViewModel(sessions, store, gateway)
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
         runCurrent()
         gateway.fail("grafos")
         runCurrent()
@@ -327,7 +328,7 @@ class HomeViewModelTest {
         store.enroll("grafos")
         store.enroll("kotlin")
         val gateway = SlowGateway()
-        val viewModel = HomeViewModel(sessions, store, gateway)
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
         runCurrent()
         gateway.complete(graphs)
         gateway.fail("kotlin")
@@ -350,7 +351,7 @@ class HomeViewModelTest {
         logInAs("Ana Ruiz")
         store.enroll("grafos")
         val gateway = SlowGateway()
-        val viewModel = HomeViewModel(sessions, store, gateway)
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
         runCurrent()
         gateway.fail("grafos")
         runCurrent()
@@ -474,7 +475,7 @@ class HomeViewModelTest {
         logInAs("Ana Ruiz")
         store.enroll("grafos")
         val gateway = SlowGateway()
-        val viewModel = HomeViewModel(sessions, store, gateway)
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
         runCurrent()
 
         logInAs("Beatriz Gil")
@@ -485,6 +486,33 @@ class HomeViewModelTest {
         gateway.complete(graphs)
         runCurrent()
         assertEquals("Beatriz", viewModel.ui.name)
+    }
+
+    // Al volver durante un reintento sin cursos en pantalla, sigue en Loading y usa el nombre nuevo al acabar.
+    @Test
+    fun coming_back_while_retrying_from_no_connection_stays_loading() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        val gateway = SlowGateway()
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
+        runCurrent()
+        gateway.fail("grafos")
+        runCurrent()
+        assertTrue(viewModel.ui.nothingLoaded)
+
+        viewModel.onRetry()
+        runCurrent()
+        assertEquals(HomeScreenState.Loading, viewModel.state)
+
+        logInAs("Beatriz Gil")
+        viewModel.onResume()
+        runCurrent()
+        assertEquals(HomeScreenState.Loading, viewModel.state)
+
+        gateway.complete(graphs)
+        runCurrent()
+        assertEquals("Beatriz", viewModel.ui.name)
+        assertEquals(listOf("grafos"), viewModel.ui.summary.courses.map { it.course.id })
     }
 }
 

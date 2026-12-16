@@ -13,6 +13,7 @@ import es.ulpgc.pamn.dominio.course.study.PhotoTask
 import es.ulpgc.pamn.dominio.course.study.StepState
 import es.ulpgc.pamn.dominio.course.study.StudyStage
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecorder
 import es.ulpgc.pamn.dominio.submission.FakeSubmissionGateway
 import es.ulpgc.pamn.dominio.submission.PhotoRejection
 import es.ulpgc.pamn.dominio.submission.PhotoSubmission
@@ -70,7 +71,7 @@ class ExerciseViewModelTest {
         if (withSession) progress.enroll(studied.id)
         return ExerciseViewModel(
             studied, "m", progress, progress, ProgressSyncRequester { },
-            gateway, sessions, photos, cleanup = this, random = Random(1),
+            gateway, sessions, photos, cleanup = this, PracticeRecorder { _, _ -> }, random = Random(1),
         )
     }
 

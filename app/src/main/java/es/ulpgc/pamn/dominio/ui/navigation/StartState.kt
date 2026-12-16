@@ -7,6 +7,16 @@ import es.ulpgc.pamn.dominio.data.session.SessionUpdate
 // - ToLogin: sesión caducada (401) o restaurada sin sesión → pila [Welcome, Login].
 enum class MainExit { ToWelcome, ToLogin }
 
+// Qué hacer con el curso pendiente de abrir que trae el aviso (recordatorios.md, D9):
+// - Keep: no tocarlo todavía (aún no se sabe si hay sesión, o el NavHost no ha llegado a Inicio) o no hay nada.
+// - Discard: borrarlo sin abrirlo (sin sesión no se salta el inicio de sesión).
+// - Open: abrir ese curso. Lleva el id para que quien lo use no tenga que volver a mirar si hay uno.
+sealed interface PendingCourseAction {
+    data object Keep : PendingCourseAction
+    data object Discard : PendingCourseAction
+    data class Open(val courseId: String) : PendingCourseAction
+}
+
 // Qué sabe la app al arrancar (y durante la ejecución) sobre la sesión guardada.
 // Lo decide StartViewModel; la interfaz solo reacciona.
 sealed interface StartState {

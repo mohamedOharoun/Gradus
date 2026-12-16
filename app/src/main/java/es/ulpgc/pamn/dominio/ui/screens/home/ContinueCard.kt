@@ -26,10 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import es.ulpgc.pamn.dominio.R
@@ -44,13 +42,7 @@ import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 // pinta con un curso que tenga siguiente módulo (homeSummary ya lo elige así: continueWith).
 @Composable
 fun ContinueSection(course: HomeCourse, onContinue: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = stringResource(R.string.home_continue_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
-        )
+    HomeSection(stringResource(R.string.home_continue_title), modifier) {
         ContinueCard(course, onContinue)
     }
 }

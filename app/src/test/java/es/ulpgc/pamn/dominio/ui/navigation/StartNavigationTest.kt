@@ -52,4 +52,48 @@ class StartNavigationTest {
         assertNull(StartState.Loading.mainExit(inMain = true))
         assertNull(StartState.Loading.mainExit(inMain = false))
     }
+
+    // ── Curso pendiente del aviso (recordatorios.md, D9) ──
+
+    private val signedOutStates = listOf(StartState.SignedOut(MainExit.ToLogin), StartState.SignedOut(MainExit.ToWelcome))
+
+    @Test
+    fun `without a pending course there is nothing to do in any state`() {
+        val states = listOf(StartState.Loading, StartState.SignedIn) + signedOutStates
+        for (state in states) {
+            for (inMain in listOf(true, false)) {
+                assertEquals(PendingCourseAction.Keep, state.pendingCourseAction(inMain, pendingCourseId = null))
+            }
+        }
+    }
+
+    // En Loading se conserva: aún no se sabe si hay sesión.
+    @Test
+    fun `while loading a pending course is kept`() {
+        assertEquals(PendingCourseAction.Keep, StartState.Loading.pendingCourseAction(inMain = false, pendingCourseId = "algebra"))
+        assertEquals(PendingCourseAction.Keep, StartState.Loading.pendingCourseAction(inMain = true, pendingCourseId = "algebra"))
+    }
+
+    // Sin sesión se descarta: abrirlo no puede saltarse el inicio de sesión.
+    @Test
+    fun `without a session a pending course is discarded inside or outside Main`() {
+        for (state in signedOutStates) {
+            assertEquals(PendingCourseAction.Discard, state.pendingCourseAction(inMain = true, pendingCourseId = "algebra"))
+            assertEquals(PendingCourseAction.Discard, state.pendingCourseAction(inMain = false, pendingCourseId = "algebra"))
+        }
+    }
+
+    // El NavHost aún no ha llegado a Inicio, o se está terminando el login.
+    @Test
+    fun `with a session outside Main a pending course waits`() {
+        assertEquals(PendingCourseAction.Keep, StartState.SignedIn.pendingCourseAction(inMain = false, pendingCourseId = "algebra"))
+    }
+
+    @Test
+    fun `with a session inside Main a pending course is opened with its id`() {
+        assertEquals(
+            PendingCourseAction.Open("algebra"),
+            StartState.SignedIn.pendingCourseAction(inMain = true, pendingCourseId = "algebra"),
+        )
+    }
 }

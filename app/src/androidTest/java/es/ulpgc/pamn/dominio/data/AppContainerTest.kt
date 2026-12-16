@@ -7,6 +7,10 @@ import es.ulpgc.pamn.dominio.data.publication.CourseDraftFiles
 import es.ulpgc.pamn.dominio.data.publication.RoomCourseDraftStore
 import es.ulpgc.pamn.dominio.data.publication.UserDraftsCleaner
 import es.ulpgc.pamn.dominio.data.publication.WorkUploadRequester
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecordLauncher
+import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncLauncher
+import es.ulpgc.pamn.dominio.data.reminder.RoomReminderStore
+import es.ulpgc.pamn.dominio.data.reminder.UserRemindersCleaner
 import es.ulpgc.pamn.dominio.data.session.SessionMonitor
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -121,5 +125,52 @@ class AppContainerTest {
     fun clear_user_drafts_is_user_drafts_cleaner_single_instance() {
         assertTrue(AppContainer.clearUserDrafts is UserDraftsCleaner)
         assertSame(AppContainer.clearUserDrafts, AppContainer.clearUserDrafts)
+    }
+
+    // Recordatorios (recordatorios.md, 4b): salen de un solo ReminderModule. Solo se comparan
+    // referencias; no se llama a ningún método porque la base y la sesión son las reales.
+    @Test
+    fun reminder_store_is_room_reminder_store_single_instance() {
+        assertTrue(AppContainer.reminderStore is RoomReminderStore)
+        assertSame(AppContainer.reminderStore, AppContainer.reminderStore)
+    }
+
+    // La pausa es la del progreso: el mismo almacén Room que las inscripciones.
+    @Test
+    fun course_pause_store_is_the_progress_store() {
+        assertSame(AppContainer.progressStore, AppContainer.coursePauseStore)
+    }
+
+    // Su Mutex solo evita alarmas viejas si la instancia es única.
+    @Test
+    fun sync_reminder_schedule_is_a_single_instance() {
+        assertSame(AppContainer.syncReminderSchedule, AppContainer.syncReminderSchedule)
+    }
+
+    @Test
+    fun reminder_use_cases_are_single_instances() {
+        assertSame(AppContainer.toggleCourseReminder, AppContainer.toggleCourseReminder)
+        assertSame(AppContainer.recordCoursePractice, AppContainer.recordCoursePractice)
+        assertSame(AppContainer.changeReminderTime, AppContainer.changeReminderTime)
+        assertSame(AppContainer.toggleCoursePause, AppContainer.toggleCoursePause)
+        assertSame(AppContainer.notifyDueReminders, AppContainer.notifyDueReminders)
+    }
+
+    @Test
+    fun clear_user_reminders_is_user_reminders_cleaner_single_instance() {
+        assertTrue(AppContainer.clearUserReminders is UserRemindersCleaner)
+        assertSame(AppContainer.clearUserReminders, AppContainer.clearUserReminders)
+    }
+
+    @Test
+    fun reminder_sync_is_reminder_sync_launcher_single_instance() {
+        assertTrue(AppContainer.reminderSync is ReminderSyncLauncher)
+        assertSame(AppContainer.reminderSync, AppContainer.reminderSync)
+    }
+
+    @Test
+    fun practice_recorder_is_practice_record_launcher_single_instance() {
+        assertTrue(AppContainer.practiceRecorder is PracticeRecordLauncher)
+        assertSame(AppContainer.practiceRecorder, AppContainer.practiceRecorder)
     }
 }

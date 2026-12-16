@@ -35,17 +35,21 @@ import java.time.LocalDate
 
 // Lo que se puede hacer en Inicio. La pantalla no navega: avisa (state hoisting).
 class HomeActions(
-    // «Continuar» en «Continúa donde lo dejaste» y tocar una fila de «Tus cursos»: abrir ese curso.
+    // «Continuar» en «Continúa donde lo dejaste» y tocar una fila de «Recordatorios de hoy» o de «Tus cursos»:
+    // abrir el camino de ese curso.
     val onOpenCourse: (courseId: String) -> Unit = {},
+    // Tocar una fila de «Cursos pausados»: abrir la ficha del curso (donde se reanuda).
+    val onOpenPausedCourse: (courseId: String) -> Unit = {},
     // «Buscar cursos» del aviso sin cursos: ir a la pestaña Buscar.
     val onSearch: () -> Unit = {},
     // «Reintentar» cuando no se han podido cargar cursos (servidor caído).
     val onRetry: () -> Unit = {},
 )
 
-// La pestaña Inicio (Figma «Inicio», docs/tareas/inicio.md): cabecera, «Continúa donde lo dejaste» y «Tus
-// cursos». Sin cursos, un aviso con «Buscar cursos». Si no se ha podido cargar ninguno, «Sin conexión» con
-// «Reintentar»; si solo algunos, se avisa abajo, también con «Reintentar».
+// La pestaña Inicio (Figma «Inicio», docs/tareas/inicio.md y recordatorios.md), en este orden: cabecera,
+// «Recordatorios de hoy», «Continúa donde lo dejaste», «Tus cursos» y «Cursos pausados». Cada sección sale solo
+// si tiene cursos. Sin ningún curso, un aviso con «Buscar cursos». Si no se ha podido cargar ninguno,
+// «Sin conexión» con «Reintentar»; si solo algunos, se avisa abajo, también con «Reintentar».
 // `today` llega por parámetro: la ruta pasa hoy; las previews y los tests, un día fijo.
 @Composable
 fun ScreenHome(state: HomeScreenState, today: LocalDate, actions: HomeActions, modifier: Modifier = Modifier) {
@@ -72,12 +76,18 @@ private fun HomeContent(ui: HomeUiState, today: LocalDate, actions: HomeActions)
             HomeUnreachable(ui.unavailable, onRetry = actions.onRetry)
             return@Column
         }
+        if (ui.dueCourses.isNotEmpty()) {
+            RemindersTodaySection(ui.dueCourses, onOpenCourse = actions.onOpenCourse)
+        }
         ui.summary.continueWith?.let { course ->
             ContinueSection(course, onContinue = { actions.onOpenCourse(course.course.id) })
         }
         // Sin el de «Continúa» (decisión J); si no queda ninguno, la sección no sale.
         if (ui.summary.otherCourses.isNotEmpty()) {
             HomeCoursesSection(ui.summary.otherCourses, onOpenCourse = actions.onOpenCourse)
+        }
+        if (ui.summary.pausedCourses.isNotEmpty()) {
+            PausedCoursesSection(ui.summary.pausedCourses, onOpenCourse = actions.onOpenPausedCourse)
         }
         if (ui.isEmpty) HomeEmpty(onSearch = actions.onSearch)
         unavailableText(ui.unavailable)?.let { UnavailableNotice(it.asString(), onRetry = actions.onRetry) }
