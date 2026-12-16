@@ -347,7 +347,6 @@
     <string name="tab_search">Buscar</string>
     <string name="tab_my_courses">Mis cursos</string>
     <string name="tab_settings">Ajustes</string>
-    <string name="home_hello">¡Hola!</string>
     <string name="placeholder_note">Pantalla provisional</string>
 
     <!-- Tarjeta y ficha de un curso (paso 9a). Título, autor y etiquetas los escribe la persona: van como dato. -->
