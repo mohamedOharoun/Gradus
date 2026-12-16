@@ -3,6 +3,7 @@ package es.ulpgc.pamn.dominio.data
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
+import es.ulpgc.pamn.dominio.BuildConfig
 import es.ulpgc.pamn.dominio.account.AccountGateway
 import es.ulpgc.pamn.dominio.account.AccountGateways
 import es.ulpgc.pamn.dominio.account.SessionStore
@@ -68,11 +69,13 @@ import java.io.File
 // CachingCourseGateway(FakeCourseGateway(listOf(demoCourse))).
 object AppContainer {
 
-    // Backend local a través de «adb reverse tcp:7070 tcp:7070» (lo hace gradus.sh / gradus.ps1):
-    // el localhost del móvil lleva al del ordenador. No usamos 10.0.2.2 porque desde Android 17
-    // (targetSdk 37) la red local necesita el permiso ACCESS_LOCAL_NETWORK; localhost no.
-    // Sirve igual en el emulador y en un móvil real conectado por USB.
-    private const val BASE_URL = "http://localhost:7070"
+    // El servidor sale de la variante (app/build.gradle.kts):
+    // - debug: backend local a través de «adb reverse tcp:7070 tcp:7070» (lo hace gradus.sh / gradus.ps1):
+    //   el localhost del móvil lleva al del ordenador. No usamos 10.0.2.2 porque desde Android 17
+    //   (targetSdk 37) la red local necesita el permiso ACCESS_LOCAL_NETWORK; localhost no.
+    //   Sirve igual en el emulador y en un móvil real conectado por USB.
+    // - release: el backend desplegado en Render (https).
+    private const val BASE_URL = BuildConfig.BASE_URL
 
     // lazy: se crea la primera vez que alguien lo pide, y una sola vez para toda la app.
     val accountGateway: AccountGateway by lazy { AccountGateways.http(BASE_URL) }
