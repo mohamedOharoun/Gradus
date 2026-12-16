@@ -80,16 +80,18 @@ class HomeViewModelRemindersTest {
     private val HomeUiState.dueIds: List<String> get() = dueCourses.map { it.course.id }
     private val HomeUiState.otherIds: List<String> get() = summary.otherCourses.map { it.course.id }
 
-    // Un gateway que no responde hasta que el test lo dice (complete).
+    // Un gateway que no responde hasta que el test lo dice (complete o fail).
     private class SlowGateway : CourseGateway {
         val requested = mutableListOf<String>()
         private val answers = mutableMapOf<String, CompletableDeferred<CourseOutcome>>()
         override suspend fun search(query: CourseQuery, page: Int): SearchOutcome = SearchOutcome.Unreachable
         override suspend fun course(id: String): CourseOutcome {
             requested += id
-            return answers.getOrPut(id) { CompletableDeferred() }.await()
+            return answers.getOrPut(id) { CompletableDeferred() }.await().also { answers.remove(id) }
         }
-        fun complete(course: Course) = answers.getOrPut(course.id) { CompletableDeferred() }.complete(CourseOutcome.Found(course))
+        fun complete(course: Course) = answer(course.id, CourseOutcome.Found(course))
+        fun fail(id: String) = answer(id, CourseOutcome.Unreachable)
+        private fun answer(id: String, outcome: CourseOutcome) = answers.getOrPut(id) { CompletableDeferred() }.complete(outcome)
     }
 
     // ── Qué cursos salen en «Recordatorios de hoy» ──
@@ -423,5 +425,61 @@ class HomeViewModelRemindersTest {
         ui = viewModel.ui
         assertEquals(setOf("grafos", "kotlin"), ui.summary.courses.map { it.course.id }.toSet())
         assertEquals(listOf("grafos"), ui.dueIds)
+    }
+
+    // ── Interacción entre «Reintentar», pausados y recordatorios ──
+
+    // Con solo un curso pausado cargado, Inicio ya enseña cursos: al reintentar el otro no se borra la pantalla.
+    @Test
+    fun retrying_with_only_paused_courses_loaded_keeps_them_while_downloading() = runTest {
+        logIn()
+        store.enroll("grafos")
+        store.enroll("kotlin")
+        store.setPaused("grafos", true)
+        remind("kotlin", -1.hours)
+        val gateway = SlowGateway()
+        val viewModel = HomeViewModel(sessions, store, store, reminders, gateway, clock)
+        runCurrent()
+        gateway.complete(graphs)
+        gateway.fail("kotlin")
+        runCurrent()
+        assertEquals(false, viewModel.ui.nothingLoaded)
+        assertEquals(listOf("grafos"), viewModel.ui.summary.pausedCourses.map { it.course.id })
+        assertEquals(1, viewModel.ui.unavailable)
+
+        viewModel.onRetry()
+        runCurrent()
+        assertEquals(listOf("grafos"), viewModel.ui.summary.pausedCourses.map { it.course.id })
+        assertEquals(1, viewModel.ui.unavailable)
+
+        gateway.complete(kotlin)
+        runCurrent()
+        assertEquals(0, viewModel.ui.unavailable)
+        assertEquals(listOf("kotlin"), viewModel.ui.dueIds)
+        assertEquals(listOf("grafos"), viewModel.ui.summary.pausedCourses.map { it.course.id })
+    }
+
+    // Si un curso vencido no se pudo cargar (nothingLoaded), reintentar enseña carga y al llegar sale en vencidos.
+    @Test
+    fun retrying_downloads_a_due_course_that_failed_and_shows_it_in_reminders() = runTest {
+        logIn()
+        store.enroll("grafos")
+        remind("grafos", -1.hours)
+        val gateway = SlowGateway()
+        val viewModel = HomeViewModel(sessions, store, store, reminders, gateway, clock)
+        runCurrent()
+        gateway.fail("grafos")
+        runCurrent()
+        assertTrue(viewModel.ui.nothingLoaded)
+        assertTrue(viewModel.ui.dueCourses.isEmpty())
+
+        viewModel.onRetry()
+        runCurrent()
+        assertEquals(HomeScreenState.Loading, viewModel.state)
+
+        gateway.complete(graphs)
+        runCurrent()
+        assertEquals(false, viewModel.ui.nothingLoaded)
+        assertEquals(listOf("grafos"), viewModel.ui.dueIds)
     }
 }

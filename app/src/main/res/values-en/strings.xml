@@ -616,6 +616,7 @@
         <item quantity="one">%d course couldn\'t be loaded. Check your connection.</item>
         <item quantity="other">%d courses couldn\'t be loaded. Check your connection.</item>
     </plurals>
+    <string name="home_unreachable_title">No connection</string>
     <string name="home_reminders_title">Today\'s reminders</string>
     <plurals name="home_reminders_count">
         <item quantity="one">You have %d course to review.</item>

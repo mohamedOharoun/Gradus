@@ -1,0 +1,109 @@
+# Tests automáticos (CI): en cada push y en cada pull request, GitHub pasa los tests en un ordenador
+# temporal y marca el commit con ✅ o ❌.
+# - backend: los tests de JUnit (mvn test); no necesitan PostgreSQL.
+# - app: los tests de la lógica compartida (sharedLogic) y los JVM de la app. Los de interfaz
+#   (androidTest) no: necesitan emulador y se pasan a mano.
+# - deploy: en develop, si pasan los del backend, avisa a Render: en un push, solo si cambia backend/;
+#   con el botón «Run workflow», siempre.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  # Botón «Run workflow» en la pestaña Actions: pasa los tests y, en develop, despliega aunque no cambie backend/.
+  workflow_dispatch:
+
+# Si llega un push nuevo a la misma rama, se cancela la ejecución anterior (ya no importa).
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (mvn test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Tests del backend
+        run: mvn -B test
+      - name: Informes si fallan
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports/
+
+  app:
+    name: App (sharedLogic + tests JVM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      # El mismo Java que pide gradle/gradle-daemon-jvm.properties (Zulu 25): así no se descarga otro.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Tests de sharedLogic y de la app
+        run: ./gradlew :sharedLogic:testAndroidHostTest :app:testDebugUnitTest
+      - name: Informes si fallan
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-test-reports
+          path: |
+            sharedLogic/build/reports/tests/
+            app/build/reports/tests/
+
+  # Despliegue: si los tests del backend pasan en un push a develop y el push cambia algo de backend/,
+  # se avisa a Render (deploy hook) para que construya la imagen nueva y la ponga en marcha.
+  # La URL del hook es secreta: va en el secret RENDER_DEPLOY_HOOK_URL del repositorio, nunca aquí.
+  deploy:
+    name: Desplegar en Render
+    needs: backend
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Solo si el push toca backend/: un cambio de la app no necesita un servidor nuevo.
+      # Si no se puede comparar (rama nueva, historia reescrita), se despliega por si acaso.
+      # Con el botón «Run workflow» no se compara: se despliega siempre.
+      - name: ¿Ha cambiado el backend?
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "${{ github.event.before }}" "${{ github.sha }}" -- backend/ 2>/dev/null; then
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+            echo "El backend no ha cambiado: no se despliega."
+          else
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Avisar a Render
+        if: steps.changes.outputs.backend == 'true'
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::Falta el secret RENDER_DEPLOY_HOOK_URL: no se despliega."
+            exit 0
+          fi
+          curl -fsS -X POST -o /dev/null "$HOOK"
+          echo "Render avisado: está construyendo la versión nueva."

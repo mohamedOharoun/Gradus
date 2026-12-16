@@ -195,16 +195,19 @@ class HomeViewModelTest {
 
     // ── Descargas lentas ──
 
-    // Un gateway que no responde hasta que el test lo dice (complete): así se ve qué pasa mientras tanto.
+    // Un gateway que no responde hasta que el test lo dice (complete o fail): así se ve qué pasa mientras
+    // tanto. Cada respuesta vale para una petición: la siguiente vez que se pida ese curso, vuelve a esperar.
     private class SlowGateway : CourseGateway {
         val requested = mutableListOf<String>()
         private val answers = mutableMapOf<String, CompletableDeferred<CourseOutcome>>()
         override suspend fun search(query: CourseQuery, page: Int): SearchOutcome = SearchOutcome.Unreachable
         override suspend fun course(id: String): CourseOutcome {
             requested += id
-            return answers.getOrPut(id) { CompletableDeferred() }.await()
+            return answers.getOrPut(id) { CompletableDeferred() }.await().also { answers.remove(id) }
         }
-        fun complete(course: Course) = answers.getOrPut(course.id) { CompletableDeferred() }.complete(CourseOutcome.Found(course))
+        fun complete(course: Course) = answer(course.id, CourseOutcome.Found(course))
+        fun fail(id: String) = answer(id, CourseOutcome.Unreachable)
+        private fun answer(id: String, outcome: CourseOutcome) = answers.getOrPut(id) { CompletableDeferred() }.complete(outcome)
     }
 
     // Se piden todos a la vez: el segundo se pide antes de que responda el primero.
@@ -246,6 +249,124 @@ class HomeViewModelTest {
         assertEquals(0, viewModel.ui.unavailable)
     }
 
+    // ── Reintentar (servidor caído) ──
+
+    // «Reintentar» vuelve a pedir los que fallaron, sin esperar a un cambio de progreso.
+    @Test
+    fun retrying_downloads_the_courses_that_failed() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        var online = false
+        val gateway = FakeCourseGateway(courseAnswer = { if (online) CourseOutcome.Found(graphs) else CourseOutcome.Unreachable })
+        val viewModel = opened(gateway)
+        assertEquals(1, viewModel.ui.unavailable)
+
+        online = true
+        viewModel.onRetry()
+        runCurrent()
+
+        assertEquals(listOf("grafos"), viewModel.ui.summary.courses.map { it.course.id })
+        assertEquals(0, viewModel.ui.unavailable)
+    }
+
+    // Solo pide los que faltan: los ya descargados no se vuelven a pedir.
+    @Test
+    fun retrying_asks_only_for_the_missing_courses() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        store.enroll("kotlin")
+        val gateway = FakeCourseGateway(courseAnswer = { id -> if (id == "grafos") CourseOutcome.Found(graphs) else CourseOutcome.Unreachable })
+        val viewModel = opened(gateway)
+
+        viewModel.onRetry()
+        runCurrent()
+
+        assertEquals(listOf("grafos", "kotlin", "kotlin"), gateway.requestedCourses.sorted())
+        assertEquals(1, viewModel.ui.unavailable)
+    }
+
+    // Con todo cargado, reintentar no pide nada.
+    @Test
+    fun retrying_with_every_course_loaded_asks_for_nothing() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        val gateway = FakeCourseGateway(listOf(graphs))
+        val viewModel = opened(gateway)
+
+        viewModel.onRetry()
+        runCurrent()
+
+        assertEquals(listOf("grafos"), gateway.requestedCourses)
+        assertEquals(listOf("grafos"), viewModel.ui.summary.courses.map { it.course.id })
+    }
+
+    // Sin ningún curso en pantalla, mientras se reintenta sale la carga (como al abrir).
+    @Test
+    fun retrying_without_any_course_shows_loading() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        val gateway = SlowGateway()
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
+        runCurrent()
+        gateway.fail("grafos")
+        runCurrent()
+        assertEquals(1, viewModel.ui.unavailable)
+
+        viewModel.onRetry()
+        runCurrent()
+        assertEquals(HomeScreenState.Loading, viewModel.state)
+
+        gateway.complete(graphs)
+        runCurrent()
+        assertEquals(listOf("grafos"), viewModel.ui.summary.courses.map { it.course.id })
+    }
+
+    // Con cursos en pantalla, se quedan mientras se reintenta: no se cambian por la carga.
+    @Test
+    fun retrying_with_courses_keeps_them_while_downloading() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        store.enroll("kotlin")
+        val gateway = SlowGateway()
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
+        runCurrent()
+        gateway.complete(graphs)
+        gateway.fail("kotlin")
+        runCurrent()
+
+        viewModel.onRetry()
+        runCurrent()
+        assertEquals(listOf("grafos"), viewModel.ui.summary.courses.map { it.course.id })
+        assertEquals(1, viewModel.ui.unavailable)
+
+        gateway.complete(kotlin)
+        runCurrent()
+        assertEquals(setOf("grafos", "kotlin"), viewModel.ui.summary.courses.map { it.course.id }.toSet())
+        assertEquals(0, viewModel.ui.unavailable)
+    }
+
+    // Dos toques seguidos: el segundo deja el primero (collectLatest) y el curso sale una sola vez.
+    @Test
+    fun two_retries_in_a_row_show_each_course_once() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        val gateway = SlowGateway()
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
+        runCurrent()
+        gateway.fail("grafos")
+        runCurrent()
+
+        viewModel.onRetry()
+        runCurrent()
+        viewModel.onRetry()
+        runCurrent()
+        gateway.complete(graphs)
+        runCurrent()
+
+        assertEquals(listOf("grafos"), viewModel.ui.summary.courses.map { it.course.id })
+        assertEquals(0, viewModel.ui.unavailable)
+    }
+
     // ── Sin cursos (paso 4d) ──
 
     // El aviso «Todavía no estás en ningún curso» solo sale si de verdad no hay ninguno.
@@ -270,6 +391,34 @@ class HomeViewModelTest {
         val ui = opened(FakeCourseGateway(courseAnswer = { CourseOutcome.Unreachable })).ui
         assertEquals(false, ui.isEmpty)
         assertEquals(1, ui.unavailable)
+    }
+
+    // ── Qué aviso de «Reintentar» toca (paso 2) ──
+
+    // Ninguno cargado: el aviso grande en el centro.
+    @Test
+    fun with_no_course_loaded_nothing_is_loaded() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        val ui = opened(FakeCourseGateway(courseAnswer = { CourseOutcome.Unreachable })).ui
+        assertTrue(ui.nothingLoaded)
+    }
+
+    // Alguno cargado: no es «nada cargado» (los cursos se ven y el aviso va abajo).
+    @Test
+    fun with_some_course_loaded_something_is_loaded() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        store.enroll("kotlin")
+        val gateway = FakeCourseGateway(courseAnswer = { id -> if (id == "grafos") CourseOutcome.Found(graphs) else CourseOutcome.Unreachable })
+        assertEquals(false, opened(gateway).ui.nothingLoaded)
+    }
+
+    // Sin inscripciones no hay nada que cargar: es «sin cursos», no un fallo.
+    @Test
+    fun without_enrollments_nothing_failed_to_load() = runTest {
+        logInAs("Ana Ruiz")
+        assertEquals(false, opened().ui.nothingLoaded)
     }
 
     // ── El saludo al volver a Inicio (p. ej. de «Editar perfil») ──
@@ -337,6 +486,33 @@ class HomeViewModelTest {
         gateway.complete(graphs)
         runCurrent()
         assertEquals("Beatriz", viewModel.ui.name)
+    }
+
+    // Al volver durante un reintento sin cursos en pantalla, sigue en Loading y usa el nombre nuevo al acabar.
+    @Test
+    fun coming_back_while_retrying_from_no_connection_stays_loading() = runTest {
+        logInAs("Ana Ruiz")
+        store.enroll("grafos")
+        val gateway = SlowGateway()
+        val viewModel = HomeViewModel(sessions, store, store, InMemoryReminderStore(sessions), gateway, clock)
+        runCurrent()
+        gateway.fail("grafos")
+        runCurrent()
+        assertTrue(viewModel.ui.nothingLoaded)
+
+        viewModel.onRetry()
+        runCurrent()
+        assertEquals(HomeScreenState.Loading, viewModel.state)
+
+        logInAs("Beatriz Gil")
+        viewModel.onResume()
+        runCurrent()
+        assertEquals(HomeScreenState.Loading, viewModel.state)
+
+        gateway.complete(graphs)
+        runCurrent()
+        assertEquals("Beatriz", viewModel.ui.name)
+        assertEquals(listOf("grafos"), viewModel.ui.summary.courses.map { it.course.id })
     }
 }
 
