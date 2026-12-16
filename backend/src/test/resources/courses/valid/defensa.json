@@ -1,0 +1,537 @@
+{
+  "formatVersion": 1,
+  "title": "Aprender por dominio con Gradus",
+  "description": "Qué es el aprendizaje por dominio, cómo se desbloquean los módulos de un curso y cómo se publica un curso válido en Gradus.",
+  "language": "es",
+  "tags": ["aprendizaje", "gradus", "pedagogía"],
+  "defaults": {
+    "mastery": { "questions": 4, "minCorrect": 3 }
+  },
+  "modules": [
+    {
+      "id": "dominio",
+      "title": "Aprendizaje por dominio",
+      "requires": [],
+      "steps": [
+        {
+          "type": "lesson",
+          "id": "dominio-l1",
+          "text": "El **aprendizaje por dominio** (*mastery learning*) parte de una idea sencilla: no avances a un tema nuevo hasta dominar los que necesita.\n\nEn una clase tradicional el tiempo es fijo y lo que varía es cuánto aprende cada alumno. En el aprendizaje por dominio es al revés: **lo que se aprende es fijo** y cada alumno tarda lo que necesite.\n\nPara saber si un tema está dominado hace falta una **prueba**. Si no se supera, el alumno repasa y vuelve a intentarlo; la **explicación** de cada ejercicio le dice en qué se equivocó."
+        },
+        {
+          "type": "singleChoice",
+          "id": "dominio-f1",
+          "prompt": "En el aprendizaje por dominio, ¿qué es lo que puede variar de un alumno a otro?",
+          "options": [
+            { "id": "a", "text": "El tiempo que tarda en dominar cada tema" },
+            { "id": "b", "text": "Lo que tiene que aprender" },
+            { "id": "c", "text": "Nada: todos van al mismo ritmo" }
+          ],
+          "answer": "a",
+          "explanation": "Lo que se aprende es fijo; el tiempo se adapta a cada alumno."
+        }
+      ],
+      "review": [
+        {
+          "type": "singleChoice",
+          "id": "dominio-r1",
+          "prompt": "¿Cuándo se pasa al siguiente tema en el aprendizaje por dominio?",
+          "options": [
+            { "id": "a", "text": "Cuando se supera la prueba del tema actual" },
+            { "id": "b", "text": "Cuando termina la semana de clase" },
+            { "id": "c", "text": "Cuando lo decide el resto de la clase" },
+            { "id": "d", "text": "Después de leer la lección una vez" },
+            { "id": "e", "text": "En cualquier momento, sin condiciones" }
+          ],
+          "answer": "a",
+          "explanation": "Avanzar exige demostrar que el tema está dominado, no que haya pasado un tiempo."
+        },
+        {
+          "type": "singleChoice",
+          "id": "dominio-r2",
+          "prompt": "En Gradus, ¿cómo se elige qué preguntas salen en una prueba de dominio?",
+          "options": [
+            { "id": "a", "text": "Se sortean de la reserva de repaso del módulo" },
+            { "id": "b", "text": "Siempre son las primeras de la lista" },
+            { "id": "c", "text": "Las elige el profesor en cada intento" },
+            { "id": "d", "text": "Son las mismas que las de la parte de práctica" },
+            { "id": "e", "text": "Las escribe el alumno" }
+          ],
+          "answer": "a",
+          "explanation": "Se sortean `questions` ejercicios de `review`, así que cada intento puede ser distinto."
+        },
+        {
+          "type": "singleChoice",
+          "id": "dominio-r3",
+          "prompt": "Un módulo tiene `\"mastery\": { \"questions\": 4, \"minCorrect\": 3 }`. ¿Cuándo queda dominado?",
+          "options": [
+            { "id": "a", "text": "Al acertar al menos 3 de las 4 preguntas sorteadas" },
+            { "id": "b", "text": "Al acertar las 4 preguntas" },
+            { "id": "c", "text": "Al acertar 3 preguntas seguidas en cualquier momento" },
+            { "id": "d", "text": "Al responder 4 preguntas, aunque se fallen" },
+            { "id": "e", "text": "Al abrir el módulo 3 veces" }
+          ],
+          "answer": "a",
+          "explanation": "`questions` es cuántas se sortean y `minCorrect`, cuántas hay que acertar como mínimo."
+        },
+        {
+          "type": "singleChoice",
+          "id": "dominio-r4",
+          "prompt": "¿Por qué la prueba guarda un número de aciertos y no un porcentaje?",
+          "options": [
+            { "id": "a", "text": "Porque con pocas preguntas un porcentaje obliga a decidir cómo redondear" },
+            { "id": "b", "text": "Porque los porcentajes ocupan más memoria" },
+            { "id": "c", "text": "Porque JSON no admite decimales" },
+            { "id": "d", "text": "Porque así la prueba es más fácil" },
+            { "id": "e", "text": "Por ninguna razón concreta" }
+          ],
+          "answer": "a",
+          "explanation": "Un 70 % de 4 preguntas son 2,8 aciertos: habría que fijar una regla de redondeo. Un número entero evita la duda."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "dominio-r5",
+          "prompt": "¿Qué hace la app cuando el alumno no supera la prueba de dominio?",
+          "options": [
+            { "id": "a", "text": "Le enseña cuántos aciertos le faltaron" },
+            { "id": "b", "text": "Le deja volver a intentarlo" },
+            { "id": "c", "text": "Le bloquea el curso para siempre" },
+            { "id": "d", "text": "Le da el módulo por dominado igualmente" }
+          ],
+          "correct": ["a", "b"],
+          "explanation": "Fallar no castiga: se ve qué faltó y se repite la prueba con otras preguntas sorteadas."
+        },
+        {
+          "type": "matching",
+          "id": "dominio-r6",
+          "prompt": "Une cada campo de la prueba con su significado.",
+          "pairs": [
+            { "left": "`questions`", "right": "Cuántos ejercicios se sortean" },
+            { "left": "`minCorrect`", "right": "Cuántos hay que acertar como mínimo" },
+            { "left": "`review`", "right": "La reserva de la que se sortean" }
+          ],
+          "explanation": "La prueba sortea `questions` ejercicios de `review` y exige `minCorrect` aciertos."
+        },
+        {
+          "type": "matching",
+          "id": "dominio-r7",
+          "prompt": "Une cada parte de un módulo con su función.",
+          "pairs": [
+            { "left": "Lección", "right": "Explica el concepto" },
+            { "left": "Ejercicio de práctica", "right": "Comprueba la idea justo después de leerla" },
+            { "left": "Prueba de dominio", "right": "Decide si el módulo está dominado" }
+          ],
+          "explanation": "Los pasos (`steps`) enseñan y practican; la reserva (`review`) evalúa."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "dominio-r8",
+          "prompt": "¿Qué afirmaciones sobre la explicación de un ejercicio son ciertas?",
+          "options": [
+            { "id": "a", "text": "Es obligatoria en todos los ejercicios" },
+            { "id": "b", "text": "Se muestra después de responder" },
+            { "id": "c", "text": "Solo aparece si se acierta" },
+            { "id": "d", "text": "La escribe el alumno" }
+          ],
+          "correct": ["a", "b"],
+          "explanation": "La explicación es la parte que corrige: siempre existe y se enseña tras responder, se acierte o no."
+        }
+      ]
+    },
+    {
+      "id": "grafo",
+      "title": "El grafo de módulos",
+      "requires": ["dominio"],
+      "steps": [
+        {
+          "type": "lesson",
+          "id": "grafo-l1",
+          "text": "Un curso de Gradus es un **grafo**: cada módulo es un vértice y cada **prerrequisito** es una flecha. «A → B» significa que hay que dominar A antes de empezar B.\n\nCada módulo está en uno de tres estados:\n\n- **Dominado** (morado, ✓): el alumno ya lo sabe.\n- **Frontera** (naranja, ▶): desbloqueado pero sin dominar; es lo que toca estudiar.\n- **Bloqueado** (gris, 🔒): le falta algún prerrequisito.\n\nUn módulo se desbloquea cuando **todos** sus prerrequisitos están dominados. El grafo no puede tener **ciclos**: si A necesitara a B y B a A, ninguno se podría empezar nunca."
+        },
+        {
+          "type": "singleChoice",
+          "id": "grafo-f1",
+          "prompt": "El módulo C requiere A y B. El alumno ha dominado A, pero no B. ¿En qué estado está C?",
+          "options": [
+            { "id": "a", "text": "Bloqueado" },
+            { "id": "b", "text": "Frontera" },
+            { "id": "c", "text": "Dominado" }
+          ],
+          "answer": "a",
+          "explanation": "Hacen falta **todos** los prerrequisitos. Mientras B no esté dominado, C sigue bloqueado."
+        },
+        {
+          "type": "photo",
+          "id": "grafo-dibujo",
+          "prompt": "Dibuja el grafo de este curso: cuatro módulos, con una flecha desde cada prerrequisito hasta el módulo que lo necesita.",
+          "explanation": "«Aprendizaje por dominio» → «El grafo de módulos» y → «Tipos de ejercicio»; las dos → «Publicar un curso». Tiene forma de rombo."
+        }
+      ],
+      "review": [
+        {
+          "type": "singleChoice",
+          "id": "grafo-r1",
+          "prompt": "¿Qué significa la flecha A → B en el grafo de un curso?",
+          "options": [
+            { "id": "a", "text": "Hay que dominar A antes de empezar B" },
+            { "id": "b", "text": "Hay que dominar B antes de empezar A" },
+            { "id": "c", "text": "A y B se estudian a la vez" },
+            { "id": "d", "text": "A y B son el mismo módulo" },
+            { "id": "e", "text": "B es más fácil que A" }
+          ],
+          "answer": "a",
+          "explanation": "La flecha va del prerrequisito al módulo que lo necesita."
+        },
+        {
+          "type": "singleChoice",
+          "id": "grafo-r2",
+          "prompt": "¿Qué módulos están en la frontera?",
+          "options": [
+            { "id": "a", "text": "Los desbloqueados que aún no están dominados" },
+            { "id": "b", "text": "Los que ya están dominados" },
+            { "id": "c", "text": "Los que tienen algún prerrequisito sin dominar" },
+            { "id": "d", "text": "Solo el último módulo del curso" },
+            { "id": "e", "text": "Los que no tienen lecciones" }
+          ],
+          "answer": "a",
+          "explanation": "La frontera es lo que toca estudiar ahora: ya se puede empezar, pero falta dominarlo."
+        },
+        {
+          "type": "singleChoice",
+          "id": "grafo-r3",
+          "prompt": "¿Por qué el validador rechaza un curso cuyos prerrequisitos forman un ciclo?",
+          "options": [
+            { "id": "a", "text": "Porque ningún módulo del ciclo se podría desbloquear nunca" },
+            { "id": "b", "text": "Porque ocupa demasiada memoria" },
+            { "id": "c", "text": "Porque la app no sabe dibujar flechas curvas" },
+            { "id": "d", "text": "Porque el curso tendría demasiados módulos" },
+            { "id": "e", "text": "No lo rechaza: solo da un aviso" }
+          ],
+          "answer": "a",
+          "explanation": "Cada módulo del ciclo esperaría a otro del mismo ciclo. Por eso `CYCLE` es un error y no un aviso."
+        },
+        {
+          "type": "singleChoice",
+          "id": "grafo-r4",
+          "prompt": "Un curso tiene A → B y B → C. ¿Qué pasa si C también declara A como prerrequisito?",
+          "options": [
+            { "id": "a", "text": "Se acepta con un aviso: A ya se alcanza a través de B" },
+            { "id": "b", "text": "Se rechaza porque hay un ciclo" },
+            { "id": "c", "text": "Se rechaza porque A no existe" },
+            { "id": "d", "text": "C queda bloqueado para siempre" },
+            { "id": "e", "text": "B deja de ser necesario para C" }
+          ],
+          "answer": "a",
+          "explanation": "Es `REDUNDANT_PREREQUISITE`: no rompe nada, pero sobra, porque para dominar B ya hay que dominar A."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "grafo-r5",
+          "prompt": "¿Cuáles son estados reales de un módulo en Gradus?",
+          "options": [
+            { "id": "a", "text": "Dominado" },
+            { "id": "b", "text": "Frontera" },
+            { "id": "c", "text": "Bloqueado" },
+            { "id": "d", "text": "Suspendido" }
+          ],
+          "correct": ["a", "b", "c"],
+          "explanation": "Solo hay tres estados. Fallar una prueba no tiene un estado propio: el módulo sigue en la frontera."
+        },
+        {
+          "type": "matching",
+          "id": "grafo-r6",
+          "prompt": "Une cada estado con cómo se ve en la app.",
+          "pairs": [
+            { "left": "Dominado", "right": "Morado, con ✓" },
+            { "left": "Frontera", "right": "Naranja, con ▶" },
+            { "left": "Bloqueado", "right": "Gris, con 🔒" }
+          ],
+          "explanation": "El color y el icono dicen de un vistazo qué está hecho, qué toca y qué falta."
+        },
+        {
+          "type": "matching",
+          "id": "grafo-r7",
+          "prompt": "Une cada término del grafo con su significado.",
+          "pairs": [
+            { "left": "Vértice", "right": "Un módulo del curso" },
+            { "left": "Arista", "right": "Una relación de prerrequisito" },
+            { "left": "Ciclo", "right": "Módulos que se necesitan unos a otros en círculo" }
+          ],
+          "explanation": "Los módulos son vértices, los prerrequisitos son aristas y un ciclo haría imposible empezar."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "grafo-r8",
+          "prompt": "Al dominar un módulo, ¿qué puede pasar con los que dependen de él?",
+          "options": [
+            { "id": "a", "text": "Se desbloquean si era su último prerrequisito pendiente" },
+            { "id": "b", "text": "Siguen bloqueados si les falta otro prerrequisito" },
+            { "id": "c", "text": "Se dan por dominados automáticamente" },
+            { "id": "d", "text": "Desaparecen del curso" }
+          ],
+          "correct": ["a", "b"],
+          "explanation": "Dominar un módulo solo desbloquea lo que ya no espera a nada más; nunca domina otro módulo por ti."
+        }
+      ]
+    },
+    {
+      "id": "ejercicios",
+      "title": "Tipos de ejercicio",
+      "requires": ["dominio"],
+      "steps": [
+        {
+          "type": "lesson",
+          "id": "ejercicios-l1",
+          "text": "Gradus tiene cuatro tipos de ejercicio:\n\n- **Elección única** (`singleChoice`): una sola opción correcta, entre 2 y 6.\n- **Elección múltiple** (`multipleChoice`): varias correctas; hay que marcar exactamente esas. Nunca pueden serlo todas, porque marcarlo todo siempre acertaría.\n- **Emparejar** (`matching`): unir cada elemento de la izquierda con el suyo de la derecha.\n- **Foto** (`photo`): se resuelve en papel y se entrega una foto, que el profesor revisa más tarde.\n\nLa app **baraja** las opciones y la columna derecha en cada intento: el orden del fichero no da pistas. Como la foto no se corrige al momento, **no puede ir en la prueba de dominio**."
+        },
+        {
+          "type": "matching",
+          "id": "ejercicios-f1",
+          "prompt": "Une cada tipo con cómo se responde.",
+          "pairs": [
+            { "left": "Elección única", "right": "Se marca una opción" },
+            { "left": "Elección múltiple", "right": "Se marcan todas las correctas" },
+            { "left": "Emparejar", "right": "Se unen elementos de dos columnas" }
+          ],
+          "explanation": "La foto es el cuarto tipo: se resuelve en papel y no se corrige al momento."
+        }
+      ],
+      "review": [
+        {
+          "type": "singleChoice",
+          "id": "ejercicios-r1",
+          "prompt": "¿Por qué un ejercicio de foto no puede ir en la reserva de repaso?",
+          "options": [
+            { "id": "a", "text": "Porque no se corrige al momento y la prueba de dominio sí" },
+            { "id": "b", "text": "Porque las fotos ocupan demasiado" },
+            { "id": "c", "text": "Porque la cámara no funciona sin conexión" },
+            { "id": "d", "text": "Porque solo se permite una foto por curso" },
+            { "id": "e", "text": "Sí puede ir; solo da un aviso" }
+          ],
+          "answer": "a",
+          "explanation": "El profesor revisa la foto más tarde, y la prueba necesita saber ya si se ha acertado. Es el error `PHOTO_IN_REVIEW`."
+        },
+        {
+          "type": "singleChoice",
+          "id": "ejercicios-r2",
+          "prompt": "En una elección múltiple con 4 opciones, ¿cuántas pueden ser correctas como máximo?",
+          "options": [
+            { "id": "a", "text": "3" },
+            { "id": "b", "text": "4" },
+            { "id": "c", "text": "1" },
+            { "id": "d", "text": "2" },
+            { "id": "e", "text": "Ninguna" }
+          ],
+          "answer": "a",
+          "explanation": "Si las 4 fueran correctas, marcarlo todo siempre acertaría. Por eso existe el error `ALL_OPTIONS_CORRECT`."
+        },
+        {
+          "type": "singleChoice",
+          "id": "ejercicios-r3",
+          "prompt": "¿Por qué la app baraja las opciones en cada intento?",
+          "options": [
+            { "id": "a", "text": "Para que la posición de la respuesta no dé pistas" },
+            { "id": "b", "text": "Para que la pantalla cambie de aspecto" },
+            { "id": "c", "text": "Para ahorrar batería" },
+            { "id": "d", "text": "Porque JSON no guarda el orden" },
+            { "id": "e", "text": "Para que el profesor pueda corregir" }
+          ],
+          "answer": "a",
+          "explanation": "Si la correcta fuera siempre la primera, se aprendería la posición y no el contenido."
+        },
+        {
+          "type": "singleChoice",
+          "id": "ejercicios-r4",
+          "prompt": "¿Qué ve el alumno al entregar la foto de un ejercicio?",
+          "options": [
+            { "id": "a", "text": "La explicación, que hace de solución" },
+            { "id": "b", "text": "Su nota final del curso" },
+            { "id": "c", "text": "La foto de otro alumno" },
+            { "id": "d", "text": "Un mensaje de error" },
+            { "id": "e", "text": "Nada hasta que lo revise el profesor" }
+          ],
+          "answer": "a",
+          "explanation": "En la foto, `explanation` es la solución: el alumno se compara con ella y puede seguir sin esperar la revisión."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "ejercicios-r5",
+          "prompt": "¿Qué exige la app antes de dar por respondido un ejercicio?",
+          "options": [
+            { "id": "a", "text": "En elección múltiple, marcar al menos una opción" },
+            { "id": "b", "text": "En emparejar, completar todas las parejas" },
+            { "id": "c", "text": "En elección única, marcar dos opciones" },
+            { "id": "d", "text": "En la foto, que el profesor la haya revisado" }
+          ],
+          "correct": ["a", "b"],
+          "explanation": "Así no se puede «responder» dejándolo en blanco. La foto, en cambio, deja continuar sin esperar la revisión."
+        },
+        {
+          "type": "matching",
+          "id": "ejercicios-r6",
+          "prompt": "Une cada tipo con su nombre en el fichero del curso.",
+          "pairs": [
+            { "left": "Elección única", "right": "`singleChoice`" },
+            { "left": "Emparejar", "right": "`matching`" },
+            { "left": "Foto", "right": "`photo`" }
+          ],
+          "explanation": "El campo `type` de cada ejercicio dice cuál es; la elección múltiple es `multipleChoice`."
+        },
+        {
+          "type": "matching",
+          "id": "ejercicios-r7",
+          "prompt": "Une cada tipo con su probabilidad de acertar al azar.",
+          "pairs": [
+            { "left": "Elección única con 5 opciones", "right": "1/5" },
+            { "left": "Elección múltiple con 3 opciones", "right": "1/7" },
+            { "left": "Emparejar con 3 parejas", "right": "1/6" }
+          ],
+          "explanation": "Con 3 opciones hay 2³ − 1 = 7 combinaciones no vacías; con 3 parejas, 3! = 6 formas de unirlas."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "ejercicios-r8",
+          "prompt": "¿Dónde puede ir un ejercicio de elección única?",
+          "options": [
+            { "id": "a", "text": "En la parte de práctica (`steps`)" },
+            { "id": "b", "text": "En la reserva de repaso (`review`)" },
+            { "id": "c", "text": "En la descripción del curso" },
+            { "id": "d", "text": "En las etiquetas del curso" }
+          ],
+          "correct": ["a", "b"],
+          "explanation": "Los ejercicios que se corrigen solos valen en los dos sitios. Solo la foto está limitada a `steps`."
+        }
+      ]
+    },
+    {
+      "id": "publicar",
+      "title": "Publicar un curso",
+      "requires": ["grafo", "ejercicios"],
+      "steps": [
+        {
+          "type": "lesson",
+          "id": "publicar-l1",
+          "text": "Un curso se escribe en un fichero **JSON** y se sube desde la app. Antes de guardarlo, el servidor lo **valida** por capas: primero que sea JSON, después que cumpla el formato, luego los ids y referencias, el grafo y por último la prueba de dominio.\n\nEl resultado distingue dos cosas:\n\n- **Errores**: impiden publicar. Por ejemplo, un ciclo o un prerrequisito que no existe.\n- **Avisos**: se puede publicar, pero algo se puede mejorar. Por ejemplo, una prueba que se aprueba adivinando con más de un 5 % de probabilidad.\n\nEl autor no escribe el id, la versión ni la fecha: los pone el servidor. Si publica una **versión nueva**, conviene mantener los ids, porque el progreso de los alumnos se refiere a ellos."
+        },
+        {
+          "type": "singleChoice",
+          "id": "publicar-f1",
+          "prompt": "El validador devuelve solo avisos. ¿Se puede publicar el curso?",
+          "options": [
+            { "id": "a", "text": "Sí: los avisos no bloquean" },
+            { "id": "b", "text": "No: hay que corregirlos todos" },
+            { "id": "c", "text": "Solo si lo aprueba un administrador" }
+          ],
+          "answer": "a",
+          "explanation": "Solo los errores bloquean la publicación. Los avisos son sugerencias."
+        }
+      ],
+      "review": [
+        {
+          "type": "singleChoice",
+          "id": "publicar-r1",
+          "prompt": "¿Cuál de estos problemas impide publicar un curso?",
+          "options": [
+            { "id": "a", "text": "Un prerrequisito que no es ningún módulo del curso" },
+            { "id": "b", "text": "Un módulo sin lección" },
+            { "id": "c", "text": "Un emparejar con 7 parejas" },
+            { "id": "d", "text": "Una reserva de repaso algo pequeña" },
+            { "id": "e", "text": "Dos etiquetas que solo cambian en mayúsculas" }
+          ],
+          "answer": "a",
+          "explanation": "`UNKNOWN_PREREQUISITE` es un error. Los demás casos solo dan avisos."
+        },
+        {
+          "type": "singleChoice",
+          "id": "publicar-r2",
+          "prompt": "Un fichero de curso incluye `\"author\": \"Ana\"` en la raíz. ¿Qué pasa?",
+          "options": [
+            { "id": "a", "text": "Se rechaza: el formato no admite campos no definidos" },
+            { "id": "b", "text": "Se publica con Ana como autora" },
+            { "id": "c", "text": "Se ignora el campo sin decir nada" },
+            { "id": "d", "text": "Se publica con un aviso" },
+            { "id": "e", "text": "El servidor crea una cuenta para Ana" }
+          ],
+          "answer": "a",
+          "explanation": "El autor lo pone el servidor a partir de la sesión. Rechazar campos desconocidos también caza erratas en los nombres."
+        },
+        {
+          "type": "singleChoice",
+          "id": "publicar-r3",
+          "prompt": "¿Cuál es el tamaño máximo de un curso?",
+          "options": [
+            { "id": "a", "text": "2 MiB" },
+            { "id": "b", "text": "200 KiB" },
+            { "id": "c", "text": "20 MiB" },
+            { "id": "d", "text": "1 GiB" },
+            { "id": "e", "text": "No hay límite" }
+          ],
+          "answer": "a",
+          "explanation": "El servidor rechaza los cursos de más de 2 MiB con el error `PAYLOAD_TOO_LARGE`."
+        },
+        {
+          "type": "singleChoice",
+          "id": "publicar-r4",
+          "prompt": "¿Por qué conviene no cambiar los ids al publicar una versión nueva?",
+          "options": [
+            { "id": "a", "text": "Porque el progreso de los alumnos se guarda por id" },
+            { "id": "b", "text": "Porque el servidor no admite ids nuevos" },
+            { "id": "c", "text": "Porque los ids deciden el orden de los módulos" },
+            { "id": "d", "text": "Porque cambiarlos borra el curso" },
+            { "id": "e", "text": "Da igual cambiarlos" }
+          ],
+          "answer": "a",
+          "explanation": "Si un módulo cambia de id, los alumnos pierden lo que tenían dominado en él. Por eso el servidor avisa de los ids que desaparecen."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "publicar-r5",
+          "prompt": "¿Qué datos pone el servidor y no el autor?",
+          "options": [
+            { "id": "a", "text": "El id del curso" },
+            { "id": "b", "text": "El número de versión" },
+            { "id": "c", "text": "El título del curso" },
+            { "id": "d", "text": "Las etiquetas" }
+          ],
+          "correct": ["a", "b"],
+          "explanation": "El título y las etiquetas los escribe el autor; el id, la versión, el autor y las fechas los asigna el servidor."
+        },
+        {
+          "type": "matching",
+          "id": "publicar-r6",
+          "prompt": "Une cada problema con lo que provoca.",
+          "pairs": [
+            { "left": "Prerrequisitos en ciclo", "right": "Error: no se publica" },
+            { "left": "Prueba fácil de aprobar adivinando", "right": "Aviso: se publica igualmente" },
+            { "left": "Fichero que no es JSON", "right": "Error en la primera capa" }
+          ],
+          "explanation": "Los errores bloquean la publicación y los avisos solo sugieren mejoras. Si falla la primera capa, no se ejecutan las demás."
+        },
+        {
+          "type": "matching",
+          "id": "publicar-r7",
+          "prompt": "Une cada capa de la validación con lo que comprueba.",
+          "pairs": [
+            { "left": "Primera", "right": "Que el fichero sea JSON válido" },
+            { "left": "Grafo", "right": "Que no haya ciclos entre prerrequisitos" },
+            { "left": "Prueba de dominio", "right": "Que no se apruebe por azar ni falten preguntas" }
+          ],
+          "explanation": "Cada capa supone que las anteriores han pasado, así los mensajes de error no se repiten."
+        },
+        {
+          "type": "multipleChoice",
+          "id": "publicar-r8",
+          "prompt": "La prueba de un módulo pide 4 preguntas, pero su reserva solo tiene 3. ¿Qué es cierto?",
+          "options": [
+            { "id": "a", "text": "Es un error: no hay preguntas suficientes para sortear" },
+            { "id": "b", "text": "Se arregla añadiendo ejercicios a la reserva o bajando `questions`" },
+            { "id": "c", "text": "La app repetirá una pregunta y no pasa nada" },
+            { "id": "d", "text": "Solo es un aviso" }
+          ],
+          "correct": ["a", "b"],
+          "explanation": "Es `MASTERY_POOL_TOO_SMALL`. Si la reserva tuviera 4 pero menos de 8, solo sería un aviso: un reintento repetiría preguntas."
+        }
+      ]
+    }
+  ]
+}
