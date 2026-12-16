@@ -22,10 +22,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // El servidor según la variante (Build Variants en Android Studio). La app lo lee de BuildConfig.BASE_URL.
+    // - debug: el backend local, a través de «adb reverse tcp:7070 tcp:7070» (gradus.sh / gradus.ps1).
+    // - release: el desplegado en Render (para la demo o para probarla sin el ordenador).
     buildTypes {
+        debug {
+            buildConfigField("String", "BASE_URL", "\"http://localhost:7070\"")
+        }
         release {
+            buildConfigField("String", "BASE_URL", "\"https://gradus-backend-7xfh.onrender.com\"")
+            // Firmada con la clave de pruebas (la de debug) para poder instalarla en el emulador o en un
+            // móvil. No sirve para publicar en Google Play: para eso haría falta una clave propia.
+            signingConfig = signingConfigs.getByName("debug")
+            // Sin optimizar (R8): con «enable = true» y este packageScope la app se cerraba al abrir
+            // (IllegalAccessError entre una clase de Room y una de Kotlin). Para la demo no hace falta.
             optimization {
-                enable = true
+                enable = false
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
@@ -36,6 +48,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
