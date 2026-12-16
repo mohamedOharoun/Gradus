@@ -7,6 +7,7 @@ import es.ulpgc.pamn.dominio.data.publication.CourseDraftFiles
 import es.ulpgc.pamn.dominio.data.publication.RoomCourseDraftStore
 import es.ulpgc.pamn.dominio.data.publication.UserDraftsCleaner
 import es.ulpgc.pamn.dominio.data.publication.WorkUploadRequester
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecordLauncher
 import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncLauncher
 import es.ulpgc.pamn.dominio.data.reminder.RoomReminderStore
 import es.ulpgc.pamn.dominio.data.reminder.UserRemindersCleaner
@@ -165,5 +166,11 @@ class AppContainerTest {
     fun reminder_sync_is_reminder_sync_launcher_single_instance() {
         assertTrue(AppContainer.reminderSync is ReminderSyncLauncher)
         assertSame(AppContainer.reminderSync, AppContainer.reminderSync)
+    }
+
+    @Test
+    fun practice_recorder_is_practice_record_launcher_single_instance() {
+        assertTrue(AppContainer.practiceRecorder is PracticeRecordLauncher)
+        assertSame(AppContainer.practiceRecorder, AppContainer.practiceRecorder)
     }
 }

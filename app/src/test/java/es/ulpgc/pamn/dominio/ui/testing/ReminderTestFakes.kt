@@ -6,6 +6,7 @@ import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
 import es.ulpgc.pamn.dominio.course.reminder.InMemoryReminderStore
+import es.ulpgc.pamn.dominio.course.reminder.RecordCoursePractice
 import es.ulpgc.pamn.dominio.course.reminder.ReminderAlarmScheduler
 import es.ulpgc.pamn.dominio.course.reminder.SyncReminderSchedule
 import es.ulpgc.pamn.dominio.course.reminder.ToggleCoursePause
@@ -46,9 +47,9 @@ val reminderTestNow: Instant = Instant.parse("2026-12-15T10:00:00Z")
 // El reloj real de la app con la zona fija, para que los tests no dependan de la zona del ordenador.
 fun madridReminderClock() = AndroidLocalReminderClock { ZoneId.of("Europe/Madrid") }
 
-// Los casos de uso reales ChangeReminderTime, ToggleCoursePause y ToggleCourseReminder con almacenes en memoria
-// y la alarma que guarda las llamadas. `sessions` debe tener la sesión guardada para que el almacén de
-// recordatorios escriba.
+// Los casos de uso reales ChangeReminderTime, ToggleCoursePause, ToggleCourseReminder y RecordCoursePractice
+// con almacenes en memoria y la alarma que guarda las llamadas. `sessions` debe tener la sesión guardada
+// para que el almacén de recordatorios escriba.
 // `pauses`: el almacén de pausas que comparten la alarma y ToggleCoursePause. Un test que también inscribe
 // o lee la pausa por otro lado debe pasar ahí el mismo almacén que usa para la inscripción.
 // `enrolled`: las inscripciones que mira ToggleCourseReminder al activar. Un test que inscribe debe pasar ahí
@@ -67,4 +68,5 @@ class ReminderTestKit(
     val changeReminderTime = ChangeReminderTime(reminders, settings, madridReminderClock(), sync, clock)
     val toggleCoursePause = ToggleCoursePause(pauses, sync)
     val toggleCourseReminder = ToggleCourseReminder(reminders, enrolled, settings, madridReminderClock(), sync, clock)
+    val recordCoursePractice = RecordCoursePractice(reminders, settings, madridReminderClock(), sync, clock)
 }

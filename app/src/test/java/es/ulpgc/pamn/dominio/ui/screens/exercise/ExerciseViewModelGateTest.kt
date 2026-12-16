@@ -7,6 +7,7 @@ import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.StudyAccess
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecorder
 import es.ulpgc.pamn.dominio.submission.FakeSubmissionGateway
 import es.ulpgc.pamn.dominio.ui.screens.course.SilentEnrollmentStore
 import es.ulpgc.pamn.dominio.ui.screens.course.gateCourse
@@ -85,7 +86,7 @@ class ExerciseViewModelGateTest {
         store.enroll(gateCourse.id)
         val viewModel = ExerciseViewModel.factory(
             gateCourse, "a", store, store, ProgressSyncRequester { },
-            FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, Random(0),
+            FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, PracticeRecorder { _, _ -> }, Random(0),
         ).create(ExerciseViewModel::class.java, MutableCreationExtras())
         runCurrent()
         assertEquals(StudyAccess.Allowed, viewModel.access)
@@ -98,7 +99,7 @@ class ExerciseViewModelGateTest {
     private fun TestScope.openPractice(progress: ProgressStore, enrollment: EnrollmentStore): ExerciseViewModel {
         val viewModel = ExerciseViewModel(
             gateCourse, "a", progress, enrollment, ProgressSyncRequester { },
-            FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, Random(0),
+            FakeSubmissionGateway(), InMemorySessionStore(), FakeSubmissionPhotos(), this, PracticeRecorder { _, _ -> }, Random(0),
         )
         runCurrent()
         return viewModel

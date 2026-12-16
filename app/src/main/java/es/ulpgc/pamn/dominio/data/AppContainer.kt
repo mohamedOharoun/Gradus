@@ -53,6 +53,8 @@ import es.ulpgc.pamn.dominio.data.reminder.AndroidLocalReminderClock
 import es.ulpgc.pamn.dominio.data.reminder.AndroidReminderNotifier
 import es.ulpgc.pamn.dominio.data.reminder.ClearUserReminders
 import es.ulpgc.pamn.dominio.data.reminder.NotifyDueReminders
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecordLauncher
+import es.ulpgc.pamn.dominio.data.reminder.PracticeRecorder
 import es.ulpgc.pamn.dominio.data.reminder.ReminderModule
 import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncLauncher
 import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
@@ -168,13 +170,17 @@ object AppContainer {
     // Sincroniza la alarma de recordatorios en appScope (arranque, cambio de sesión y baja).
     val reminderSync: ReminderSyncRequester by lazy { ReminderSyncLauncher(syncReminderSchedule, appScope) }
 
+    // Anota la práctica en el recordatorio del curso en appScope (salir de la pantalla no corta
+    // la escritura ni la alarma).
+    val practiceRecorder: PracticeRecorder by lazy { PracticeRecordLauncher(recordCoursePractice, appScope) }
+
     // Pide sincronizar el progreso con WorkManager (los ViewModels lo reciben como ProgressSyncRequester).
     val progressSync: ProgressSyncRequester by lazy {
         WorkSyncRequester(WorkManager.getInstance(requireContext()))
     }
 
     // Ámbito de la app para tareas en segundo plano que no deben cancelarse al salir de una
-    // pantalla (precarga de copias de cursos tras inscribirse).
+    // pantalla (precarga de copias de cursos, reminderSync y practiceRecorder).
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // Descarga y guarda la copia local del curso tras inscribirse (los ViewModels reciben la interfaz).
