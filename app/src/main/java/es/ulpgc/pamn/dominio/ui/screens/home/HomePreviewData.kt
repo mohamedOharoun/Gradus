@@ -13,8 +13,8 @@ import es.ulpgc.pamn.dominio.home.homeSummary
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-// Los cursos de ejemplo del Figma «Inicio», para las previews y los tests instrumentados de Inicio. Pasan por homeSummary (la lógica de
-// verdad): el porcentaje, el siguiente módulo y el orden no se escriben a mano.
+// Los cursos de ejemplo del Figma «Inicio», para las previews y los tests instrumentados de Inicio. Pasan por
+// homeSummary (la lógica de verdad): el porcentaje, el siguiente módulo y el orden no se escriben a mano.
 internal object HomePreviewData {
 
     private val start = Instant.parse("2026-10-01T10:00:00Z")

@@ -34,12 +34,16 @@ import es.ulpgc.pamn.dominio.ui.screens.register.RegisterViewModel
 // dropUnlessResumed ignora toques mientras la pantalla sale o entra (evita doble navegación).
 // `start` lo decide StartViewModel (sesión guardada): con Loading solo se ve el fondo; después, el NavHost
 // empieza en Inicio (con sesión) o en Bienvenida (sin ella).
+// `pendingCourseId` es el curso que trae el aviso de un recordatorio (PendingCourseViewModel); este NavHost lo
+// abre o lo descarta una sola vez y avisa con `onPendingCourseHandled`.
 @Composable
 fun GradusNavHost(
     start: StartState,
     accountGateway: AccountGateway,
     sessionStore: SessionStore,
     progressSync: ProgressSyncRequester,
+    pendingCourseId: String?,
+    onPendingCourseHandled: () -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
@@ -61,6 +65,22 @@ fun GradusNavHost(
             MainExit.ToWelcome -> navController.leaveToWelcome()
             MainExit.ToLogin -> navController.leaveMain()
             null -> Unit
+        }
+    }
+
+    // El curso del aviso (recordatorios.md, D9). Abrirlo cierra lo que hubiera encima de Inicio (otra pestaña,
+    // otro curso, también un ejercicio a medias): D9 pide que «atrás» vuelva a Inicio, así que la pila queda
+    // [Home, Course]. Se avisa justo después de navegar o descartar, y la clave es la acción: con Keep no hace
+    // nada, y con Open/Discard el aviso borra el pendiente, así que no se reabre al recomponer ni al girar.
+    val pendingAction = start.pendingCourseAction(inMain, pendingCourseId)
+    LaunchedEffect(pendingAction) {
+        when (pendingAction) {
+            is PendingCourseAction.Open -> {
+                navController.openCourseOverHome(pendingAction.courseId)
+                onPendingCourseHandled()
+            }
+            PendingCourseAction.Discard -> onPendingCourseHandled()
+            PendingCourseAction.Keep -> Unit
         }
     }
 
