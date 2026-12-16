@@ -626,6 +626,12 @@
         <item quantity="one">No se ha podido cargar %d curso. Comprueba la conexión.</item>
         <item quantity="other">No se han podido cargar %d cursos. Comprueba la conexión.</item>
     </plurals>
+    <string name="home_reminders_title">Recordatorios de hoy</string>
+    <plurals name="home_reminders_count">
+        <item quantity="one">Te toca repasar %d curso.</item>
+        <item quantity="other">Te toca repasar %d cursos.</item>
+    </plurals>
+    <string name="home_paused_title">Cursos pausados</string>
 
     <!-- Avisos de repaso (docs/tareas/recordatorios.md, paso 4a). El título del curso lo escribe su autor: va como dato. -->
     <string name="reminder_channel_name">Recordatorios de repaso</string>
