@@ -59,3 +59,8 @@ fun continueDescription(title: String, author: String?, masteredCount: Int, tota
 // «No se ha podido cargar 1 curso. Comprueba la conexión.», o null si se han cargado todos.
 fun unavailableText(count: Int): UiText? = if (count <= 0) null else UiText.plural(R.plurals.home_unavailable, count)
 
+// ── «Recordatorios de hoy» (paso 7a) ──
+
+// «Te toca repasar 1 curso.» / «Te toca repasar 2 cursos.» (plural según cuántos tocan).
+fun remindersCountText(count: Int): UiText = UiText.plural(R.plurals.home_reminders_count, count)
+

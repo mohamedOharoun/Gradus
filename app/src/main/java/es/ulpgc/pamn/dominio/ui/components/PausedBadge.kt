@@ -18,7 +18,8 @@ import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
 // Indicador «⏸ Pausado» de un curso que el estudiante ha pausado (recordatorios.md, D6). Mismo estilo
-// que EnrolledBadge, en el color secundario del tema. Se reutilizará en Inicio.
+// que EnrolledBadge, en el color secundario del tema. Inicio no lo usa: en «Cursos pausados» el título de
+// la sección ya lo dice.
 // El icono es decorativo: el texto contiguo ya aporta el significado.
 @Composable
 fun PausedBadge(modifier: Modifier = Modifier) {
