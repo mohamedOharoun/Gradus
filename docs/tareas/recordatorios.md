@@ -266,6 +266,8 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 
 ## Mejoras futuras
 
+Anotadas también como deuda técnica en [`docs/analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.5 a II.3.7).
+
 - **Ver el próximo recordatorio sin buscar el curso** (tarea aparte, con su diseño en Figma). Hoy la fecha, el recordatorio y la pausa solo están en la ficha, y a la ficha de un curso activo solo se llega desde Buscar: Inicio y «Continúa» abren el camino. Ideas, sin decidir todavía:
   - En el camino, una línea bajo el título («Próximo repaso: mañana · 23:00») que abra la ficha.
   - En Inicio, la fecha en la tarjeta «Continúa» y en las filas de «Tus cursos».
