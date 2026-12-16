@@ -48,7 +48,12 @@ internal fun HomeRoute(navController: NavController, onSearch: () -> Unit, modif
     ScreenHome(
         state = homeViewModel.state,
         today = LocalDate.now(),
-        actions = HomeActions(onOpenCourse = openCourse, onOpenPausedCourse = openPausedCourse, onSearch = onSearch),
+        actions = HomeActions(
+            onOpenCourse = openCourse,
+            onOpenPausedCourse = openPausedCourse,
+            onSearch = onSearch,
+            onRetry = homeViewModel::onRetry,
+        ),
         modifier = modifier,
     )
 }

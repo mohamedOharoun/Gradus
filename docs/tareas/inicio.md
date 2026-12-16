@@ -181,6 +181,23 @@ local (`OfflineCourseGateway`), así que Inicio funciona también sin conexión.
   emulador (a petición de Joel): Inicio «Hello, Prueba» (PC) → Editar perfil «Beatriz Gil» → al volver,
   «Hello, Beatriz» (BG) sin reabrir la app; después, el nombre vuelve a «Prueba Curso» y el saludo también.
 
+- 2026-12-15: **«Reintentar» en Inicio** (petición de Joel: con el servidor o Docker caído, como en las otras
+  pantallas). Dos casos:
+  - Ningún curso cargado (`HomeUiState.nothingLoaded`): bajo el saludo, `ProblemMessage` con «Sin conexión»
+    (`home_unreachable_title`, es/en), el plural `home_unavailable` como texto y «Reintentar».
+  - Algunos cargados: la lista y, abajo, el aviso de siempre con `RetryButton` debajo.
+
+  `HomeViewModel.onRetry()` sube un `MutableStateFlow` que se junta (`combine`) con las inscripciones: el
+  reintento entra por el mismo `collectLatest`, pide solo los que faltan y un segundo toque deja el primero.
+  Sin cursos en pantalla sale la carga; con cursos, se quedan. `HomeActions.onRetry`, conectado en
+  `HomeRoute`; dos previews nuevas (sin conexión y a medias), en claro y oscuro. Tests, en rojo antes:
+  `HomeViewModelTest` +9 (28), `ScreenHomeTest` +4 (14/14 en el emulador; el del aviso de cursos sin cargar
+  pasa a ser el de «Sin conexión»). **1035 tests JVM de la app.** Probado en el emulador con el servidor
+  local: con `gradus-postgres` parado y la app reabierta, «No connection · 2 courses couldn't be loaded» y
+  «Retry»; al arrancar el contenedor y pulsar «Retry», vuelven «Continúa» y «Tus cursos». El caso «a
+  medias» no se ha podido provocar a mano (los dos cursos fallan a la vez): queda cubierto por los tests y
+  la preview.
+
 ## Siguiente paso
 
 Ninguno obligatorio. Opcional: escuchar Inicio con TalkBack a mano.

@@ -21,8 +21,10 @@ import es.ulpgc.pamn.dominio.home.greetingName
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -40,6 +42,9 @@ data class HomeUiState(
     // «Todavía no estás en ningún curso»: solo si no hay ninguno. Con cursos pausados o que no se han podido
     // cargar (sin red), no: `summary.courses` incluye los pausados y se avisa de los no cargados.
     val isEmpty: Boolean get() = summary.courses.isEmpty() && unavailable == 0
+
+    // Ninguno se ha podido cargar: en vez de la lista, el aviso «Sin conexión» con «Reintentar».
+    val nothingLoaded: Boolean get() = summary.courses.isEmpty() && unavailable > 0
 }
 
 sealed interface HomeScreenState {
@@ -84,20 +89,34 @@ class HomeViewModel(
     // cambio de nombre no se pierde con el siguiente cambio de progreso.
     private var header = Header(name = null, initials = "?")
 
-    // Los últimos datos de los almacenes que ya se han pintado; null hasta que llegan los primeros cursos.
-    // onResume los recalcula con la hora de ahora.
+    // Los últimos datos de los almacenes que ya se han pintado; null mientras se muestra Loading
+    // (al abrir o al reintentar sin cursos en pantalla). onResume los recalcula con la hora de ahora.
     private var latest: HomeData? = null
+
+    // Cada «Reintentar» sube el número; se junta con los almacenes para volver a pedir los que faltan.
+    private val retries = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
             header = readHeader()
-            // collectLatest: si llega otro cambio mientras se descargan cursos, se deja esa descarga y se
-            // empieza con lo nuevo (lo ya descargado se conserva en `courses`).
-            combine(enrollments.enrollments(), pauses.pausedCourseIds(), reminders.reminders(), ::HomeData)
-                .collectLatest { data ->
-                    downloadMissing(data.enrollments.map { it.enrollment.courseId })
-                    publish(data)
+            // collectLatest: si llega otro cambio (o «Reintentar») mientras se descargan cursos, se deja esa
+            // descarga y se empieza con lo nuevo (lo ya descargado se conserva en `courses`).
+            combine(
+                enrollments.enrollments(),
+                pauses.pausedCourseIds(),
+                reminders.reminders(),
+                retries,
+            ) { enrollmentList, pausedIds, reminderList, _ ->
+                HomeData(enrollmentList, pausedIds, reminderList)
+            }.collectLatest { data ->
+                val ids = data.enrollments.map { it.enrollment.courseId }
+                if (ids.any { it !in courses } && !showsCourses()) {
+                    latest = null
+                    state = HomeScreenState.Loading
                 }
+                downloadMissing(ids)
+                publish(data)
+            }
         }
     }
 
@@ -111,6 +130,13 @@ class HomeViewModel(
             latest?.let(::publish)
         }
     }
+
+    // «Reintentar» (servidor caído): vuelve a pedir los cursos que no se han podido cargar.
+    fun onRetry() = retries.update { it + 1 }
+
+    // Si ya hay cursos en pantalla se quedan mientras se descarga el resto; si no, sale la carga.
+    private fun showsCourses(): Boolean =
+        (state as? HomeScreenState.Ready)?.ui?.summary?.courses?.isNotEmpty() == true
 
     private fun publish(data: HomeData) {
         latest = data
