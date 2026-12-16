@@ -1,6 +1,6 @@
 # Recordatorios de cursos (SM-2, Leitner y FSRS) y «Pausar curso»
 
-Estado: **en curso — Pasos 0 a 7 aprobados (Bloques A, B y C); toca el Paso 8 (cierre)** (2026-12-16). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
+Estado: **terminada — Pasos 0 a 8 aprobados** (2026-12-16). Módulos: `sharedLogic/` (KMP, Kotlin puro) y `app/` (Compose + Material 3 + Room + WorkManager + Notificaciones). Sin cambios en `backend/`.
 
 Especificación: [`docs/especificacion.md`](../especificacion.md) (§4.7, §5 Inicio/Ajustes/Ficha y §9 Anillo 1).
 Arquitectura de progreso: [`docs/arquitectura-progreso.md`](../arquitectura-progreso.md).
@@ -8,15 +8,13 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 
 ## Relevo
 
-- **Dónde estamos (2026-12-16):** Bloques A (`sharedLogic`), B (`app/data/`) y C (`app/ui/`) cerrados. Se puede pausar un curso y activar su recordatorio; al terminar una prueba, la fecha se actualiza sola; Inicio enseña «Recordatorios de hoy» y «Cursos pausados»; y tocar el aviso abre el camino del curso. **Siguiente: subpaso 8b (documentación).** Sin dependencias nuevas en Gradle.
-- **Entradas de `AppContainer`:** almacenes `reminderStore`, `coursePauseStore` y `settingsStore`; casos de uso `toggleCourseReminder.setEnabled(courseId, enabled)`, `recordCoursePractice.record(courseId, grade)`, `changeReminderTime.change(time)` y `toggleCoursePause.setPaused(courseId, paused)`. Los cuatro son `suspend` y **ya reprograman la alarma**: la interfaz no llama a `sync()`.
-- **Piezas del Paso 5 para reutilizar:** `formatReminderTime(time, is24Hour, locale)` (`ui/screens/settings/ReminderTexts.kt`) para escribir la hora, el icono `ic_repeat` y, en los tests JVM, `ui/testing/ReminderTestFakes.kt`.
-- **Ficha y ejercicios (Paso 6, hecho):** la tarjeta del recordatorio está en `ui/screens/detail/reminder/` y el permiso, en `ui/navigation/CourseReminderPermission.kt`. `ExerciseViewModel` anota con `AppContainer.practiceRecorder` (no es `suspend` y sobrevive a salir de la pantalla).
-- **Inicio (7a, hecho):** `HomeViewModel` combina inscripciones, pausas y recordatorios (`HomeData`), y la función pura `buildHomeUi` (`HomeUiBuilder.kt`) calcula lo que se pinta. `onResume` recalcula con la hora de ahora, sin descargar. `HomeSection` y `CoursesCard` son comunes a las secciones.
-- **Aviso → app (7b, hecho):** `MainActivity` lee el curso con `Intent.reminderCourseId()` (en `onCreate` sin estado guardado y en `onNewIntent`) y lo guarda en `PendingCourseViewModel`. `GradusNavHost` aplica la regla `pendingCourseAction` una sola vez: la pila queda `[Home, Course]`. Si vencen varios cursos, el aviso no lleva extra y la app se abre donde estaba.
-- **Cómo funciona la alarma:** `ReminderModule` crea el único `SyncReminderSchedule`; no se debe crear otro. `WorkReminderScheduler` programa el trabajo único `course-reminders`, y `ReminderWorker` ejecuta `NotifyDueReminders` (avisa y después `sync()`). `AppContainer.reminderSync.requestSync()` la repasa al abrir la app, al cambiar de sesión y tras una baja; `clearUserReminders`, al eliminar la cuenta. `GradusApplication` **no** debe llamar a `sync()`.
-- **Room:** `ProgressDatabase` v4 (`4.json` congelado): `CourseReminderDao` (tabla `course_reminders`) y `enrollments.paused`. Darse de baja borra en cascada los módulos dominados y el recordatorio.
-- **Pendiente (Paso 8):** solo la documentación (8b). La batería completa, también en Android 10, y las pruebas a mano están hechas.
+- **Funcionalidad cerrada (2026-12-16).** Se puede activar el recordatorio de un curso, elegir algoritmo y hora en Ajustes, pausar cursos, ver «Recordatorios de hoy» y «Cursos pausados» en Inicio, y abrir el curso desde el aviso. Todo es local del móvil.
+- **Casos de uso (`AppContainer`):** `toggleCourseReminder`, `recordCoursePractice`, `changeReminderTime` y `toggleCoursePause`. Son `suspend` y **ya reprograman la alarma**: la interfaz no llama a `sync()`. La baja la reprograma `CourseDetailViewModel`.
+- **Alarma:** `ReminderModule` crea el único `SyncReminderSchedule`; el trabajo único es `course-reminders`. `GradusApplication` **no** debe llamar a `sync()`.
+- **Interfaz:** tarjeta del recordatorio en `ui/screens/detail/reminder/`, Inicio en `HomeUiBuilder.kt` y aviso → curso en `PendingCourseViewModel` y `pendingCourseAction`.
+- **Datos:** `ProgressDatabase` v4 (`4.json` congelado). Borrar la inscripción borra en cascada módulos dominados y recordatorio.
+- **Tests:** para no desinstalar la app, usar `adb shell am instrument`, no `connectedDebugAndroidTest`. Al subir la versión de la base de datos, pasar también `data.course`.
+- **Para seguir:** ver «Mejoras futuras». La primera es enseñar el próximo recordatorio en Inicio y en el camino.
 
 ## Acuerdos de flujo
 
@@ -226,8 +224,8 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 
 ### Cierre
 
-- [ ] **8. Batería completa, prueba manual en emulador y documentación**. *Esfuerzo sugerido:* medio.
-  - **Subpasos:** [x] 8a batería y pruebas a mano · [ ] 8b documentación y cierre.
+- [x] **8. Batería completa, prueba manual en emulador y documentación**. *Esfuerzo sugerido:* medio.
+  - **Subpasos:** [x] 8a batería y pruebas a mano · [x] 8b documentación y cierre.
   - Ejecutar con `--rerun`:
     - `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`
     - `./gradlew :app:testDebugUnitTest :app:lintDebug`
@@ -264,6 +262,7 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 - **2026-12-16:** Subpaso 7a implementado y **aprobado en revisión cruzada** (primera ronda, con tres de los cuatro retoques opcionales): «Recordatorios de hoy» encima de «Continúa» y «Cursos pausados» al final. Un curso vencido sale también en su sección normal, y uno terminado también puede vencer. Un curso pausado abre su ficha (`Route.CourseDetail`), donde se reanuda; el resto abre su camino (`Route.Course`). Un curso que falló al cargar se vuelve a pedir con cada cambio, pero `onResume` no descarga nunca. No hay test de que las filas no digan «Pausado»: `CourseProgressRow` usa `clearAndSetSemantics` y ese test pasaría siempre. 128 tests JVM (20 nuevos) y 41 instrumentados de Inicio (11 nuevos) en verde en Android 17; Lint con 0 errores y 66 avisos. La prueba a mano se hizo en el 8a.
 - **2026-12-16:** Subpaso 7b implementado y **aprobado en revisión cruzada** (segunda ronda); cierra el Paso 7 y el Bloque C: `Intent.reminderCourseId()` (solo acepta ids `[A-Za-z0-9-]{1,64}`, porque `MainActivity` está exportada y con «..» se pediría otra dirección del servidor: lo encontró la revisión; sin extra, con otra forma o desde «Recientes» → null), `PendingCourseViewModel` (vive con la Activity), regla pura `pendingCourseAction` (`Keep` / `Discard` / `Open(courseId)`) y `openCourseOverHome` (pila siempre `[Home, Course]`, cierra también un ejercicio a medias). `GradusNavHost` consume el curso una sola vez; sin cambios en el manifest. Los 5 tests de «¡Hola!» ahora comprueban la pestaña «Inicio» (`NavHostTestSupport.kt`) y se quita `home_hello`. 190 tests JVM y, en Android 17, pase instrumentado del Bloque C en verde (180 + 38; tras la corrección de la revisión se repitieron solo navegación, 22, y los tests del aviso, 20); Lint con 0 errores y 65 avisos. El aviso real se probó a mano en el 8a.
 - **2026-12-16:** Subpaso 8a, batería completa en verde: 2212 tests de `sharedLogic` (y compila para iOS), 1251 de `app` en la JVM, 931 instrumentados en Android 17 y, por primera vez, 486 en **Android 10 (API 29)**: datos, recordatorios, navegación, Inicio, Ajustes y ficha. Lint con 0 errores y 65 avisos. La suite entera encontró un test atrasado desde el 3a: `RoomCourseCopyStoreTest` esperaba la versión 3 de la base de datos; ahora comprueba la 4 y la tabla `course_reminders` (repetida solo esa clase, 8 tests). Los estudiantes hicieron además las pruebas a mano en el emulador, y todo fue bien: práctica aprobada y suspendida con FSRS, pausar y reanudar, «Recordatorios de hoy», y dos avisos reales de cursos distintos (con la app cerrada y en segundo plano), que abren cada uno su curso. De ahí salió la mejora de interfaz de «Mejoras futuras». **Con esto queda cerrado el 8a.**
+- **2026-12-16:** Subpaso 8b implementado y **aprobado en revisión cruzada** (primera ronda): `especificacion.md` (§4.4, §4.7, §5 y §8) y `arquitectura-progreso.md` describen los recordatorios por curso, la pausa y `ProgressDatabase` v4. Al contrastar con el código se precisó que aprobar antes de que venza no mueve la fecha (salvo en la primera práctica) y que un módulo sin prueba también cuenta. **Con esto quedan cerrados el Paso 8 y la funcionalidad.**
 
 ## Mejoras futuras
 
@@ -275,4 +274,4 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 
 ## Siguiente paso
 
-**Subpaso 8b (cierre):** actualizar `especificacion.md` y `arquitectura-progreso.md`, y cerrar este documento.
+Ninguno: la funcionalidad está cerrada. Lo que se quiera ampliar empieza en su propio documento, a partir de «Mejoras futuras».
