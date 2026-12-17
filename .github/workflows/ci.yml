@@ -3,14 +3,14 @@
 # - backend: los tests de JUnit (mvn test); no necesitan PostgreSQL.
 # - app: los tests de la lógica compartida (sharedLogic) y los JVM de la app. Los de interfaz
 #   (androidTest) no: necesitan emulador y se pasan a mano.
-# - deploy: en develop, si pasan los del backend, avisa a Render: en un push, solo si cambia backend/;
+# - deploy: en main, si pasan los del backend, avisa a Render: en un push, solo si cambia backend/;
 #   con el botón «Run workflow», siempre.
 name: Tests
 
 on:
   push:
   pull_request:
-  # Botón «Run workflow» en la pestaña Actions: pasa los tests y, en develop, despliega aunque no cambie backend/.
+  # Botón «Run workflow» en la pestaña Actions: pasa los tests y, en main, despliega aunque no cambie backend/.
   workflow_dispatch:
 
 # Si llega un push nuevo a la misma rama, se cancela la ejecución anterior (ya no importa).
@@ -69,13 +69,13 @@ jobs:
             sharedLogic/build/reports/tests/
             app/build/reports/tests/
 
-  # Despliegue: si los tests del backend pasan en un push a develop y el push cambia algo de backend/,
+  # Despliegue: si los tests del backend pasan en un push a main y el push cambia algo de backend/,
   # se avisa a Render (deploy hook) para que construya la imagen nueva y la ponga en marcha.
   # La URL del hook es secreta: va en el secret RENDER_DEPLOY_HOOK_URL del repositorio, nunca aquí.
   deploy:
     name: Desplegar en Render
     needs: backend
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/develop'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
