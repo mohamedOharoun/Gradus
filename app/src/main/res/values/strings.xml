@@ -2,7 +2,7 @@
      Su traducción al inglés, en values-en/strings.xml, con los mismos nombres. El contenido de los
      cursos no está aquí: se queda en el idioma en que lo escribió su autor (decisión R). -->
 <resources>
-    <string name="app_name">Dominio</string>
+    <string name="app_name">Gradus</string>
 
     <!-- Ajustes: idioma (fase 3, tarea 5b) -->
     <string name="settings_language">Idioma</string>

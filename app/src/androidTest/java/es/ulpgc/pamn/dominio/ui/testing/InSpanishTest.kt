@@ -42,11 +42,12 @@ class InSpanishTest {
         assertEquals("es", context)
     }
 
-    // Lo que importa: los textos de strings.xml salen de los Resources en español.
+    // Lo que importa: los textos de strings.xml salen de los Resources en español. Se usa un texto que
+    // cambia con el idioma («Idioma» / «Language»): con uno igual en los dos, el test no probaría nada.
     @Test
     fun a_text_is_taken_from_the_spanish_resources() {
-        composeRule.setContentInSpanish { Text(UiText.of(R.string.app_name).asString()) }
-        composeRule.onNodeWithText("Dominio").assertExists()
+        composeRule.setContentInSpanish { Text(UiText.of(R.string.settings_language).asString()) }
+        composeRule.onNodeWithText("Idioma").assertExists()
     }
 
     // Fuera de la ayuda no cambia nada: el idioma es el del dispositivo.
