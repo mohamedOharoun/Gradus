@@ -1,7 +1,7 @@
 <!-- English translation of values/strings.xml (docs/tareas/ajustes.md, phase 3, decisions S and W).
      Same names as in Spanish. Course content is never translated (decision R). -->
 <resources>
-    <string name="app_name">Dominio</string>
+    <string name="app_name">Gradus</string>
 
     <!-- Settings: language -->
     <string name="settings_language">Language</string>
