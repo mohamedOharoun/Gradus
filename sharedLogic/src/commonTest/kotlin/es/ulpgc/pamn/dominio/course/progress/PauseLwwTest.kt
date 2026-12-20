@@ -46,14 +46,14 @@ class PauseLwwTest {
     @Test
     fun `on a date tie a local pause beats a remote resume`() {
         val resumed = EnrollmentPause(paused = false, updatedAt = START)
-        assertEquals(EnrollmentPause(paused = true, updatedAt = START), mergePause(existing = older, incoming = resumed))
+        assertSame(older, mergePause(existing = older, incoming = resumed))
     }
 
     @Test
     fun `on a date tie two resumes stay resumed`() {
         val local = EnrollmentPause(paused = false, updatedAt = START)
         val remote = EnrollmentPause(paused = false, updatedAt = START)
-        assertEquals(EnrollmentPause(paused = false, updatedAt = START), mergePause(existing = local, incoming = remote))
+        assertSame(local, mergePause(existing = local, incoming = remote))
     }
 
     @Test

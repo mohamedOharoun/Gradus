@@ -20,7 +20,9 @@ data class MemoryState(
         require(repetitions >= 0) { "Las repeticiones no pueden ser negativas." }
         require(lapses >= 0) { "Los olvidos no pueden ser negativos." }
         require(intervalDays in 1..MAX_INTERVAL_DAYS) { "El intervalo debe estar entre 1 y $MAX_INTERVAL_DAYS días." }
-        require(easeFactor >= MIN_EASE_FACTOR) { "El factor de facilidad no puede bajar de $MIN_EASE_FACTOR." }
+        require(easeFactor.isFinite() && easeFactor >= MIN_EASE_FACTOR) {
+            "El factor de facilidad debe ser finito y no bajar de $MIN_EASE_FACTOR."
+        }
         require(leitnerBox in 0..MAX_LEITNER_BOX) { "La caja de Leitner debe estar entre 0 y $MAX_LEITNER_BOX." }
     }
 

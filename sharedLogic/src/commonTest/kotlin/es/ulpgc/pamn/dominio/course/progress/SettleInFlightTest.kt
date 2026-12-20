@@ -177,9 +177,11 @@ class SettleInFlightTest {
     @Test
     fun `settling twice with the same answer leaves the same state`() = runTest {
         val fixture = ProgressFixture().enrolledIn("grafos")
+        fixture.store.setPause("grafos", pauseOf(true))
         fixture.store.setPause("grafos", pauseOf(false, START + 1.minutes))
         fixture.store.update("grafos") { reminderAt(START) }
         val sent = fixture.store.pending("ana")
+        assertEquals(pauseOf(false, START + 1.minutes), sent.enrollments.single().pause)
         val remote = snapshot(
             enrollment("grafos", START, pause = pauseOf(true), reminder = reminderAt(START + 2.minutes, repetitions = 1)),
         )

@@ -200,4 +200,75 @@ class RecordCoursePracticeTest {
         fixture.progress.logInAs("beto")
         assertEquals(beto, fixture.reminders())
     }
+
+    @Test
+    fun `practicing sets updatedAt and lastReviewedAt truncated to microseconds and triggers sync`() = runTest {
+        val fixture = enabled("grafos")
+        fixture.progressSync.reset()
+        fixture.clock.time = at("2026-11-26T20:00:00.123456789Z")
+
+        fixture.practice.record("grafos", ReviewGrade.GOOD)
+
+        val expected = at("2026-11-26T20:00:00.123456Z")
+        val reminder = fixture.reminder("grafos")
+        assertEquals(expected, reminder?.updatedAt)
+        assertEquals(expected, reminder?.state?.lastReviewedAt)
+        assertEquals(1, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `a pass before due neither updates updatedAt nor triggers sync`() = runTest {
+        val fixture = enabled("grafos")
+        fixture.practice.record("grafos", ReviewGrade.GOOD)
+        val before = fixture.reminder("grafos")
+        fixture.progressSync.reset()
+
+        fixture.clock.time = afterFirstDue + 1.days / 2
+        fixture.practice.record("grafos", ReviewGrade.EASY)
+
+        assertEquals(before, fixture.reminder("grafos"))
+        assertEquals(0, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `without reminder or disabled or without session does not trigger sync`() = runTest {
+        val noReminder = ReminderFixture().enrolledIn("grafos")
+        noReminder.practice.record("grafos", ReviewGrade.GOOD)
+        assertEquals(0, noReminder.progressSync.calls)
+
+        val disabled = enabled("grafos")
+        disabled.toggle.setEnabled("grafos", enabled = false)
+        disabled.progressSync.reset()
+        disabled.practice.record("grafos", ReviewGrade.GOOD)
+        assertEquals(0, disabled.progressSync.calls)
+
+        val noSession = enabled("grafos")
+        noSession.progress.sessions.clear()
+        noSession.progressSync.reset()
+        noSession.practice.record("grafos", ReviewGrade.GOOD)
+        assertEquals(0, noSession.progressSync.calls)
+    }
+
+    @Test
+    fun `a retried update that ends with no change does not trigger sync`() = runTest {
+        val fixture = enabled("grafos")
+        val staleEnabled = fixture.reminder("grafos")!!
+        fixture.toggle.setEnabled("grafos", enabled = false)
+        val disabled = fixture.reminder("grafos")
+        fixture.progressSync.reset()
+        val store = RetryingReminderStore(fixture.store, stale = staleEnabled)
+        val practice = RecordCoursePractice(
+            store,
+            fixture.settings,
+            fixture.localClock,
+            fixture.sync,
+            fixture.progressSync,
+            fixture.clock,
+        )
+
+        practice.record("grafos", ReviewGrade.GOOD)
+
+        assertEquals(disabled, fixture.reminder("grafos"))
+        assertEquals(0, fixture.progressSync.calls)
+    }
 }

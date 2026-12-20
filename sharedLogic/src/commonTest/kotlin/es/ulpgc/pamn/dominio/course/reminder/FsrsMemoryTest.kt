@@ -3,6 +3,7 @@ package es.ulpgc.pamn.dominio.course.reminder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class FsrsMemoryTest {
 
@@ -41,5 +42,21 @@ class FsrsMemoryTest {
     @Test
     fun `a difficulty that is not a number is rejected`() {
         assertFailsWith<IllegalArgumentException> { FsrsMemory(stability = 3.0, difficulty = Double.NaN) }
+    }
+
+    @Test
+    fun `ofNullable returns null when both values are null`() {
+        assertNull(FsrsMemory.ofNullable(stability = null, difficulty = null))
+    }
+
+    @Test
+    fun `ofNullable builds an FSRS memory when both values are present`() {
+        assertEquals(FsrsMemory(4.5, 5.2), FsrsMemory.ofNullable(stability = 4.5, difficulty = 5.2))
+    }
+
+    @Test
+    fun `ofNullable rejects a partial FSRS memory`() {
+        assertFailsWith<IllegalArgumentException> { FsrsMemory.ofNullable(stability = 4.5, difficulty = null) }
+        assertFailsWith<IllegalArgumentException> { FsrsMemory.ofNullable(stability = null, difficulty = 5.2) }
     }
 }

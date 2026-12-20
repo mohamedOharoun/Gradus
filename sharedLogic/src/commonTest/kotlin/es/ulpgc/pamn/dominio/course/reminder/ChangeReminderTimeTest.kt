@@ -75,7 +75,10 @@ class ChangeReminderTimeTest {
 
         fixture.changeTime.change(EIGHT)
 
-        assertEquals(reminderOf("grafos", at("2026-11-26T08:00:00Z"), enabled = false), fixture.reminder("grafos"))
+        assertEquals(
+            reminderOf("grafos", at("2026-11-26T08:00:00Z"), enabled = false, updatedAt = START),
+            fixture.reminder("grafos"),
+        )
     }
 
     // Son las 10:00 y el aviso de hoy era a las 19:00: a las 08:00 de hoy ya ha pasado.
@@ -141,10 +144,83 @@ class ChangeReminderTimeTest {
         fixture.put(reminderOf("grafos", at("2026-11-26T19:00:00Z")))
         val meanwhile = reminderOf("grafos", at("2026-11-30T08:00:00Z"))
         val store = InterferingReminderStore(fixture.store) { fixture.put(meanwhile) }
-        val changeTime = ChangeReminderTime(store, fixture.settings, fixture.localClock, fixture.sync, fixture.clock)
+        val changeTime = ChangeReminderTime(
+            store,
+            fixture.settings,
+            fixture.localClock,
+            fixture.sync,
+            fixture.progressSync,
+            fixture.clock,
+        )
 
         changeTime.change(EIGHT)
 
         assertEquals(meanwhile, fixture.reminder("grafos"))
+        assertEquals(0, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `moving reminders sets updatedAt truncated to microseconds and triggers sync once`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos", "arboles")
+        fixture.put(reminderOf("grafos", at("2026-11-26T19:00:00Z")))
+        fixture.put(reminderOf("arboles", at("2026-11-27T19:00:00Z")))
+        fixture.clock.time = at("2026-11-25T10:00:00.123456789Z")
+
+        fixture.changeTime.change(EIGHT)
+
+        val expectedUpdatedAt = at("2026-11-25T10:00:00.123456Z")
+        assertEquals(expectedUpdatedAt, fixture.reminder("grafos")?.updatedAt)
+        assertEquals(expectedUpdatedAt, fixture.reminder("arboles")?.updatedAt)
+        assertEquals(1, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `when no reminder moves sync is not triggered`() = runTest {
+        val empty = ReminderFixture().enrolledIn("grafos")
+        empty.changeTime.change(EIGHT)
+        assertEquals(0, empty.progressSync.calls)
+
+        val onlyDue = ReminderFixture().enrolledIn("grafos")
+        onlyDue.put(reminderOf("grafos", START - 1.hours))
+        onlyDue.changeTime.change(EIGHT)
+        assertEquals(0, onlyDue.progressSync.calls)
+
+        val sameTime = ReminderFixture().enrolledIn("grafos")
+        val initial = reminderOf("grafos", at("2026-11-26T08:00:00Z"))
+        sameTime.put(initial)
+        sameTime.changeTime.change(EIGHT)
+        assertEquals(initial, sameTime.reminder("grafos"))
+        assertEquals(0, sameTime.progressSync.calls)
+
+        val noSession = ReminderFixture().enrolledIn("grafos")
+        noSession.put(reminderOf("grafos", at("2026-11-26T19:00:00Z")))
+        noSession.progress.sessions.clear()
+        noSession.changeTime.change(EIGHT)
+        assertEquals(0, noSession.progressSync.calls)
+    }
+
+    @Test
+    fun `a retried update that ends with no change does not trigger sync`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos")
+        val original = reminderOf("grafos", at("2026-11-26T19:00:00Z"))
+        fixture.put(original)
+        val meanwhile = reminderOf("grafos", at("2026-11-30T08:00:00Z"))
+        val store = RetryingReminderStore(
+            InterferingReminderStore(fixture.store) { fixture.put(meanwhile) },
+            stale = original,
+        )
+        val changeTime = ChangeReminderTime(
+            store,
+            fixture.settings,
+            fixture.localClock,
+            fixture.sync,
+            fixture.progressSync,
+            fixture.clock,
+        )
+
+        changeTime.change(EIGHT)
+
+        assertEquals(meanwhile, fixture.reminder("grafos"))
+        assertEquals(0, fixture.progressSync.calls)
     }
 }

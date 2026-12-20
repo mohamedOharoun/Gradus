@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-sync` (desde `develop` en `c47f00c`, tras integrar `dev/reminders-ux`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v5 + WorkManager).
 
-Estado: **en curso — Pasos 1–3 cerrados, pendiente de Paso 4** (2026-12-20).
+Estado: **en curso — Pasos 1–4 cerrados (Bloques A y B), pendiente de Paso 5** (2026-12-20).
 
 Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda de sincronización), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.3 y II.3.7).
 
@@ -12,12 +12,15 @@ Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda 
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** **Bloque A (`backend/`) y Paso 3 (`sharedLogic/` 3a + 3b) cerrados y aprobados** (`:sharedLogic:testAndroidHostTest --tests "es.ulpgc.pamn.dominio.course.*"`: 1813 en verde).
-- **Arquitectura en `sharedLogic/`:** un único agregado con `CourseProgress` como raíz (`pause`, `reminder` y sus marcas `pending`); `InMemoryProgressStore` implementa también `ReminderStore` sobre un solo estado. `mergePause` y `mergeReminder` son públicas y puras para que las reutilice `RoomProgressStore` dentro de `withTransaction`.
-- **Qué resuelve el Paso 4:** los cuatro provisionales (`ProgressDtoMappers` con `pause = null, reminder = null`; `ToggleCoursePause` con `Clock.System` por defecto; `RecordCoursePractice` y `ChangeReminderTime` copiando el `updatedAt` viejo; `ToggleCourseReminder` poniendo `updatedAt` solo al crear), además de truncar `clock.now()` a µs y llamar al disparador de sync solo cuando cambia algo.
-- **Compilación:** `app/` no compila hasta el Paso 5.
+- **Dónde estamos (2026-12-20):** **Bloques A (`backend/`, con la 4c) y B (`sharedLogic/`, Pasos 3 y 4) cerrados y aprobados.** `:sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`: 2319 en verde; `mvn test`: 1662 en verde.
+- **Qué cablea el Paso 5 (`app/`):**
+  - `ReminderModule` inyecta `ProgressSyncTrigger { progressSync.requestSync() }` en `ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice` y `ChangeReminderTime` (parámetro obligatorio).
+  - `RoomProgressStore` reutiliza `mergePause` y `mergeReminder` (públicas y puras) dentro de `withTransaction`.
+  - D4: `MIGRATION_4_5` con 4 `ALTER TABLE ADD COLUMN`, sin *backfill* y sin `ON CONFLICT DO UPDATE` manual (SQLite 3.22).
+  - `ProgressSyncWorker` llama a `syncReminderSchedule.sync()` tras `SessionSyncResult.Synced`.
+- **Compilación:** `app/` no compila ahora mismo (firmas nuevas de los casos de uso); vuelve a compilar con el Paso 5.
 - **Pendiente de cierre:** la prueba HTTP → PostgreSQL de punta a punta queda para la guía E2E del Paso 6.
-- **Siguiente paso:** Paso 4 — propuesta de DTOs, Ktor y casos de uso de recordatorios, con compilación iOS.
+- **Siguiente paso:** Paso 5 — propuesta, probablemente partida en 5a (Room) y 5b (WorkManager y módulos).
 
 ---
 
@@ -68,7 +71,7 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
     - `reminder`: `null` (sin recordatorio o sin cambio de recordatorio que subir) o `{ "enabled": true|false, "nextDueAt": "...", "lastReviewedAt": "..."|null, "repetitions": Int, "lapses": Int, "intervalDays": Int, "easeFactor": Double, "leitnerBox": Int, "fsrsStability": Double|null, "fsrsDifficulty": Double|null, "updatedAt": "..." }`.
   - Si falta `pause` o `reminder` en la petición o su tipo/invariante es inválido → `400 MALFORMED_BODY` (sin ramas legacy para clientes v1.0).
 - **D2. Validación de invariantes y regla crítica de fechas futuras:**
-  - Invariantes del recordatorio (espejo entre backend, `CHECK` SQL y `sharedLogic`): `repetitions >= 0`, `lapses >= 0`, `intervalDays in 1..36_500`, `easeFactor >= 1.3` (finito), `leitnerBox in 0..4`, `fsrsStability` y `fsrsDifficulty` ambos presentes o ambos `null` (`stability >= 0.01`, `difficulty in 1.0..10.0`, finitos).
+  - Invariantes del recordatorio (espejo entre backend, `CHECK` SQL y `sharedLogic`): `repetitions >= 0`, `lapses >= 0`, `intervalDays in 1..36_500`, `easeFactor >= 1.3` (finito), `leitnerBox in 0..4`, `fsrsStability` y `fsrsDifficulty` ambos presentes o ambos `null` (`stability in 0.01..36_500`, `difficulty in 1.0..10.0`, finitos; el máximo de `stability` se añadió en 4c para igualar `FsrsMemory.MAX_STABILITY` de `sharedLogic`).
   - **Regla de fechas futuras:** `enrolledAt`, `masteredAt`, `pause.updatedAt`, `reminder.lastReviewedAt` y `reminder.updatedAt` son hechos pasados y **se recortan a `clock.instant()` del servidor** si llegan en el futuro (y se truncan a microsegundos). **`reminder.nextDueAt` NO se recorta al presente**: es una fecha futura por diseño (solo se trunca a microsegundos y valida año 0001–9999).
 - **D3. Fusión determinista LWW (*last-write-wins*) y ediciones en vuelo:**
   - **Pausa:** `null` pierde contra cualquier `EnrollmentPause`. Entre dos `EnrollmentPause`, gana el `updatedAt` mayor (`>`). En empate exacto, gana `paused = existing.paused || incoming.paused` (conmutativo, asociativo e idempotente).
@@ -133,7 +136,7 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
   - **Tests mínimos (`kotlin.test`, sin comas ni paréntesis):** LWW de pausa y recordatorio (local gana, remoto gana, empates), edición local en vuelo sigue pendiente tras `settle`, baja borra pausa y recordatorio, `pending()` incluye inscripción cuando solo pausa o recordatorio está pendiente.
   - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest --tests "es.ulpgc.pamn.dominio.course.*"` en verde.
 
-- [ ] **Paso 4 — DTOs, Ktor (`HttpProgressGateway`) y casos de uso de recordatorios (TDD + iOS).**
+- [x] **Paso 4 — DTOs, Ktor (`HttpProgressGateway`) y casos de uso de recordatorios (TDD + iOS).**
   - Ampliar `ProgressDtos` (`pause` y `reminder` siempre escritos como `null` u objeto, sin `encodeDefaults` ambiguos), `ProgressDtoMappers`, `HttpProgressGateway` (`MockEngine`) y `FakeProgressGateway`.
   - Actualizar `ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice` y `ChangeReminderTime` para fijar `updatedAt = clock.now()` y llamar al disparador de sync (D5) solo cuando realmente cambia algo.
   - **Tests mínimos (`kotlin.test`, sin comas ni paréntesis):** serialización/deserialización completa (con/sin pausa, con/sin recordatorio, FSRS presente/ausente, `lastReviewedAt` nulo/presente, `nextDueAt` futuro intacto, cuerpo ilegible → `ServerFailure`) y cada caso de uso actualizando `updatedAt` y disparando sync solo al haber cambio.
@@ -180,7 +183,13 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
   - `./gradlew :sharedLogic:testAndroidHostTest --tests "es.ulpgc.pamn.dominio.course.*"`: 1813 en verde (59 nuevos).
   - **Provisionales para el Paso 4:** `ProgressDtoMappers` lee `pause = null, reminder = null`; `ToggleCoursePause` usa `Clock.System` por defecto; `RecordCoursePractice` y `ChangeReminderTime` copian el `updatedAt` viejo; `ToggleCourseReminder` solo pone `updatedAt = now` al crear el recordatorio.
   - `app/` no compila hasta el Paso 5.
+- **2026-12-20 — Paso 4 (4a + 4b): revisado y aprobado** (tras añadir `RetryingReminderStore` y un test de reintento de `update` por caso de uso, dejar una sola guarda `newDue == oldDue` en `ChangeReminderTime` y quitar la salida anticipada de `ToggleCoursePause`).
+  - 4a: `PauseDto`, `ReminderDto` y `EnrollmentDto` (`pause` y `reminder` sin defaults), `progressJson` con `explicitNulls = true`, mappers bidireccionales DTO ↔ dominio (`nextDueAt` intacto), invariantes D2 centralizados en el dominio (`FsrsMemory.ofNullable`, `easeFactor.isFinite()` en `MemoryState`), tests con `MockEngine` y `FakeProgressGateway`, y ajustes opcionales en `SettleInFlightTest` y `PauseLwwTest`.
+  - 4b: `fun interface ProgressSyncTrigger { fun requestSync() }` (en `course/progress/ProgressSyncTrigger.kt`), `internal fun Instant.truncateToMicros()` (en `course/reminder/TruncateToMicros.kt`) y los cuatro casos de uso actualizados (`ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice`, `ChangeReminderTime`) recibiendo `progressSync: ProgressSyncTrigger` (obligatorio, antes de `clock: Clock = Clock.System`), fijando `updatedAt = clock.now().truncateToMicros()` y disparando sync solo ante cambios reales; resueltos los 4 provisionales del Relevo.
+  - `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`: 2319 en verde (46 nuevos: 26 en 4a + 20 en 4b), sin avisos nuevos (solo el previo de `HttpSubmissionGatewayTest.kt:63`).
+  - **Para el cableado del Paso 5 (`ReminderModule`):** inyectar `ProgressSyncTrigger { progressSync.requestSync() }` en `ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice` y `ChangeReminderTime`.
+- **2026-12-20 — 4c (backend, hecha por el Orquestador a petición del usuario; revisada y aprobada):** `fsrsStability` acotada a `0.01..36 500` en `ReminderRules`, `CHECK course_reminders_fsrs_stability_range` de la `010` (corregida en sitio: no estaba desplegada) y `010_reminders_sync_check.sql` (36 500,01 rechazado, 36 500 admitido), para igualar `FsrsMemory.MAX_STABILITY` de `sharedLogic` y que una estabilidad guardada en el servidor nunca haga fallar la respuesta entera en el cliente. D2 y `api-progreso.md` (regla 10) actualizados. `mvn test`: 1662 en verde (rojo previo en `fsrsStabilityLimits`); `001`–`010` + `010` repetida + check en PostgreSQL 18 desechable: todo OK.
 
 ## Siguiente paso
 
-Empezar el **Paso 4** (Bloque B, `sharedLogic/`): el Orquestador genera el prompt del Implementador para proponer DTOs (`pause` y `reminder` obligatorios como `null` u objeto), Ktor (`HttpProgressGateway` / `FakeProgressGateway`) y los casos de uso de recordatorios (truncando `clock.now()` a µs, actualizando `updatedAt` y disparando sync solo cuando hay cambio), con tests y compilación iOS (`:sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`).
+Empezar el **Paso 5** (Bloque C, `app/`): el Orquestador genera el prompt del Implementador para **proponer** el plan, probablemente partido en **5a** (Room v5: `MIGRATION_4_5` y `5.json`, entidades, DAO sin `ON CONFLICT DO UPDATE`, `RoomProgressStore` y `RoomReminderStore` con `pending` y `settle` atómicos usando `mergePause`/`mergeReminder`) y **5b** (`ProgressModule` y `ReminderModule` con `ProgressSyncTrigger`, `syncReminderSchedule.sync()` tras `Synced` en `ProgressSyncWorker` con su `factory` de test, sin engordar `AppContainer.kt`). Aceptación según el Paso 5 del plan.
