@@ -477,6 +477,7 @@
     <string name="my_courses_publish">Publicar</string>
     <string name="my_courses_see_reasons">Ver motivos</string>
     <string name="my_courses_see_warnings">Ver avisos (%1$d)</string>
+    <string name="my_courses_see_opinions">Ver opiniones</string>
     <string name="my_courses_discard_description">Descartar borrador de %1$s</string>
     <string name="my_courses_discard_draft_title">¿Descartar borrador?</string>
     <string name="my_courses_discard_draft_body">Se eliminará el borrador «%1$s» de tu móvil.</string>

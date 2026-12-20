@@ -48,7 +48,7 @@ sealed interface Route {
 
     // La ficha de un curso (docs/tareas/ficha-curso.md): de qué va, antes de entrar en su camino.
     @Serializable
-    data class CourseDetail(val courseId: String) : Route
+    data class CourseDetail(val courseId: String, val openOpinions: Boolean = false) : Route
 
     // El camino de un curso. data class (no object) porque lleva un dato: qué curso abrir.
     @Serializable

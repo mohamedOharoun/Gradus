@@ -468,6 +468,7 @@
     <string name="my_courses_publish">Publish</string>
     <string name="my_courses_see_reasons">See reasons</string>
     <string name="my_courses_see_warnings">See warnings (%1$d)</string>
+    <string name="my_courses_see_opinions">See reviews</string>
     <string name="my_courses_discard_description">Discard draft of %1$s</string>
     <string name="my_courses_discard_draft_title">Discard draft?</string>
     <string name="my_courses_discard_draft_body">The draft “%1$s” will be removed from your phone.</string>

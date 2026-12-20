@@ -327,8 +327,8 @@ class ScreenMyCoursesTest {
         composeRule.onNodeWithContentDescription("4,6 de 5 estrellas, 12 valoraciones")
             .assertIsDisplayed()
         composeRule.onNodeWithText("Sin valoraciones").assertDoesNotExist()
-        composeRule.onNode(hasText("★", substring = true)).assertDoesNotExist()
-        composeRule.onNode(hasContentDescription("★", substring = true)).assertDoesNotExist()
+        // Falla si faltara clearAndSetSemantics en el Row de valoración.
+        composeRule.onNodeWithText("4,6").assertDoesNotExist()
     }
 
     @Test
@@ -455,6 +455,91 @@ class ScreenMyCoursesTest {
         composeRule.onNodeWithText("Sin valoraciones").assertDoesNotExist()
         composeRule.onNode(hasContentDescription("estrellas", substring = true))
             .assertDoesNotExist()
+    }
+
+    // --- Botón «Ver opiniones» ---
+
+    @Test
+    fun published_card_shows_see_opinions_button_with_touch_target_and_passes_published_id() {
+        val publishedItem = AuthorCourseItem(
+            published = summary(
+                id = "c-published",
+                title = "Kotlin para Android",
+                rating = CourseRating(average = 4.6, count = 12),
+            ),
+        )
+        val openedOpinions = mutableListOf<String>()
+        showInSpanish(
+            state = MyCoursesUiState(
+                items = listOf(publishedItem),
+                allCount = 1,
+                counts = listOf(publishedItem).countByFilter(),
+            ),
+            actions = MyCoursesActions(onOpenOpinions = { openedOpinions += it }),
+        )
+
+        composeRule.onNodeWithText("Ver opiniones")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(listOf("c-published"), openedOpinions)
+    }
+
+    @Test
+    fun published_card_with_v2_draft_passes_published_id_to_see_opinions() {
+        val item = AuthorCourseItem(
+            published = summary(
+                id = "c-catalog-id",
+                title = "Programación funcional",
+                version = 2,
+                rating = CourseRating(average = 4.3, count = 8),
+            ),
+            draft = draft(
+                id = "d-local-draft-id",
+                title = "Programación funcional",
+                status = DraftStatus.Accepted(),
+                moduleCount = 12,
+                targetCourseId = "c-catalog-id",
+            ),
+        )
+        val openedOpinions = mutableListOf<String>()
+        showInSpanish(
+            state = MyCoursesUiState(
+                items = listOf(item),
+                allCount = 1,
+                counts = listOf(item).countByFilter(),
+            ),
+            actions = MyCoursesActions(onOpenOpinions = { openedOpinions += it }),
+        )
+
+        composeRule.onNodeWithText("Ver opiniones")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertEquals(listOf("c-catalog-id"), openedOpinions)
+    }
+
+    @Test
+    fun unpublished_draft_card_hides_see_opinions_button() {
+        val draftOnly = AuthorCourseItem(
+            draft = draft(
+                id = "d-unpublished",
+                title = "Borrador sin publicar",
+                status = DraftStatus.Accepted(),
+            ),
+        )
+        showInSpanish(
+            MyCoursesUiState(
+                items = listOf(draftOnly),
+                allCount = 1,
+                counts = listOf(draftOnly).countByFilter(),
+            ),
+        )
+
+        composeRule.onNodeWithText("Borrador sin publicar").assertIsDisplayed()
+        composeRule.onNodeWithText("Ver opiniones").assertDoesNotExist()
     }
 
     // --- Selector desplegable de filtro ---
@@ -819,5 +904,37 @@ class ScreenMyCoursesTest {
             .assertIsDisplayed()
         scrollToText("Mobile Security")
         composeRule.onNodeWithText("No ratings").assertIsDisplayed()
+    }
+
+    @Test
+    fun see_reviews_button_in_english_triggers_with_published_id_and_is_hidden_for_drafts() {
+        val publishedItem = AuthorCourseItem(
+            published = summary(id = "c-en-42", title = "Kotlin for Android"),
+        )
+        val draftOnly = AuthorCourseItem(
+            draft = draft(
+                id = "d-en-only",
+                title = "Unpublished draft",
+                status = DraftStatus.Accepted(),
+            ),
+        )
+        val openedOpinions = mutableListOf<String>()
+        composeRule.setContentInEnglish {
+            GradusTheme {
+                Column {
+                    AuthorCourseCard(
+                        item = publishedItem,
+                        actions = MyCoursesActions(onOpenOpinions = { openedOpinions += it }),
+                    )
+                    AuthorCourseCard(item = draftOnly, actions = MyCoursesActions())
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("See reviews")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(listOf("c-en-42"), openedOpinions)
     }
 }

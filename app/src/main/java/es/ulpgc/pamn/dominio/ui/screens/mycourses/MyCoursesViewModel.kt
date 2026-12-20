@@ -232,11 +232,13 @@ fun MyCoursesViewModel.actions(
     onUploadCourse: () -> Unit,
     onUploadNewVersion: (AuthorCourseItem) -> Unit,
     onOpenGuide: () -> Unit,
+    onOpenOpinions: (String) -> Unit,
 ): MyCoursesActions = MyCoursesActions(
     onUploadCourse = onUploadCourse,
     onOpenGuide = onOpenGuide,
     onSelectFilter = this::onSelectFilter,
     onUploadNewVersion = onUploadNewVersion,
+    onOpenOpinions = onOpenOpinions,
     onPublish = this::onPublish,
     onOpenReport = this::onOpenReport,
     onCloseReport = this::onCloseReport,

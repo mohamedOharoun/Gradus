@@ -41,6 +41,7 @@ data class MyCoursesActions(
     val onOpenGuide: () -> Unit = {},
     val onSelectFilter: (AuthorCourseFilter) -> Unit = {},
     val onUploadNewVersion: (AuthorCourseItem) -> Unit = {},
+    val onOpenOpinions: (String) -> Unit = {},
     val onPublish: (String) -> Unit = {},
     val onOpenReport: (AuthorCourseItem) -> Unit = {},
     val onCloseReport: () -> Unit = {},

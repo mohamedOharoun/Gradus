@@ -58,6 +58,18 @@ internal fun AuthorCourseActionsRow(
                 style = MaterialTheme.typography.titleSmall,
             )
         }
+        item.published?.let { published ->
+            TextButton(
+                onClick = { actions.onOpenOpinions(published.id) },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.my_courses_see_opinions),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        }
         if (status is DraftStatus.Accepted && draft != null) {
             if (status.report.hasWarnings) {
                 TextButton(
