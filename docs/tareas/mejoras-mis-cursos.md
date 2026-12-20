@@ -2,7 +2,7 @@
 
 Rama: `dev/my-courses-polish` (desde `develop` en `8f4474b`, `v1.0`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **en curso — Pasos 1, 2 (2a + 2b) y 3a cerrados; pendiente el Paso 3b (tarjeta del prompt) y el Paso 4** (2026-12-20).
+Estado: **en curso — Pasos 1, 2 (2a + 2b) y 3 (3a + 3b) cerrados; pendiente el Paso 4 (cierre de rama, emulador y documentación)** (2026-12-20).
 
 Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cerrada), [`valoraciones-app.md`](valoraciones-app.md) (pestaña Opiniones y componentes de valoración), [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (deuda II.3.2), [`../especificacion.md`](../especificacion.md) (§5) y [`../../backend/docs/especificacion-cursos-v1.md`](../../backend/docs/especificacion-cursos-v1.md) (formato v1).
 
@@ -12,10 +12,13 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** Pasos 1 y 2 cerrados; 3a cerrado (guía real con `CourseGuideSection` reutilizable y `PlaceholderScreen` borrado).
-- **Siguiente:** implementar el Paso 3b según la propuesta aprobada: `CourseGuidePromptCard`, `course_guide_prompt` ES/EN con `[TEMA]`/`[TOPIC]` y `%1$s`, `course_guide_prompt_example` con `translatable="false"`, test JVM que lee los `strings.xml` reales, `Clipboard` falso en el instrumentado, sin parámetro `onCopied`.
-- **3b:** el prompt debe pedir en `language` el código ISO 639-1 del idioma del curso (no solo es/en).
-- **Pendiente del Paso 4:** ejecutar en el emulador `ScreenMyCoursesTest` (incluida la l. 331) y `ScreenCourseGuideTest`, y quitar `PlaceholderScreen` de la lista de componentes de `docs/tareas/progreso-app.md:123`.
+- **Dónde estamos (2026-12-20):** Pasos 1–3 cerrados (valoraciones, «Ver opiniones», guía de IA con prompt para copiar, `PlaceholderScreen` borrado).
+- **Siguiente:** Paso 4.
+- **Pendiente del Paso 4:**
+  - Batería completa JVM + Lint (`./gradlew :app:testDebugUnitTest :app:lintDebug`).
+  - `adb shell am instrument` de `ScreenMyCoursesTest` (incluida la l. 331), `ScreenCourseGuideTest` y los tests de ficha o navegación afectados.
+  - Checklist manual: claro/oscuro, ES/EN, TalkBack, «Ver opiniones» → pestaña Opiniones, «Guía → Copiar prompt» y pegar el JSON.
+  - Documentación: `especificacion.md` §5, `analisis-valoraciones-y-deuda.md` II.3.2 y quitar `PlaceholderScreen` de `progreso-app.md:123`.
 
 ---
 
@@ -113,7 +116,7 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
   - **Tests mínimos:** JVM (`MyCoursesTextsTest` con textos/TalkBack de valoración; `MyCoursesViewModelTest` si cambia `actions`) + `ScreenMyCoursesTest` (valorado, sin valoraciones, borrador sin publicar sin valoración ni «Ver opiniones», clic en «Ver opiniones» ≥ 48 dp, ES/EN).
   - **Aceptación:** tests JVM de `mycourses` + `detail`, `:app:compileDebugAndroidTestKotlin` y `:app:lintDebug` en verde (0 errores).
 
-- [ ] **Paso 3 — `2.2` Guía real de cursos con IA (`ScreenCourseGuide.kt`).**
+- [x] **Paso 3 — `2.2` Guía real de cursos con IA (`ScreenCourseGuide.kt`).**
   - Sustituir `PlaceholderScreen` en `ScreenCourseGuide.kt` (y subcomponentes/textos propios en `ui/screens/mycourses/` si conviene) siguiendo D3: cabecera con `BackButton`, pasos del flujo, bloque de *prompt* copiable (`LocalClipboard` + `ClipEntry`, aviso `LiveRegionMode.Polite`) y resumen de reglas v1.
   - Preguntar explícitamente al usuario si autoriza borrar `PlaceholderScreen.kt` y `placeholder_note` (D4).
   - Textos ES/EN, TalkBack, zonas ≥ 48 dp y `@LightDarkPreviews`.
@@ -135,7 +138,8 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 - **2026-12-20:** **Paso 2a — revisado y aprobado (2026-12-20).** Valoración real en `AuthorCourseCard` (`AuthorCourseRatingLine` según `rating.visibleAverage`, TalkBack sin `★` vía `CourseRating.myCoursesRatingDescription()`), eliminación de `AuthorCourseMetrics`/`CourseMetricsLine`, `@LightDarkPreviews` y tests JVM/instrumentados (ES/EN).
 - **2026-12-20:** **Paso 2b — revisado y aprobado (2026-12-20).** Botón «Ver opiniones» en `AuthorCourseActionsRow` (solo si `item.published != null`, pasando `published.id`, ≥ 48 dp), `Route.CourseDetail(courseId, openOpinions = false)`, `initialDetailTab` en `DetailTab.kt` usado por `CourseDetailDestination`, cableado protegido con `onlyWhenResumed`, ajuste semántico de 2a en `ScreenMyCoursesTest` y tests JVM/instrumentados (ES/EN).
 - **2026-12-20:** **Paso 3a — revisado y aprobado (2026-12-20).** `ScreenCourseGuide` real sin estado de negocio (cabecera `BackButton` + título con `heading()`, intro, pasos y reglas v1; `safeDrawingPadding` antes de `verticalScroll`), `CourseGuideContent.kt` (`courseGuideSteps` / `courseGuideRules` en `List<UiText>`), `CourseGuideSection.kt` reutilizable (numerado y con viñeta, `mergeDescendants = true`, `@LightDarkPreviews`), strings ES/EN y tests `CourseGuideContentTest` + `ScreenCourseGuideTest`. `PlaceholderScreen.kt` y `placeholder_note` borrados (D4, con permiso del usuario).
+- **2026-12-20:** **Paso 3b — revisado y aprobado (2026-12-20).** `CourseGuidePromptCard.kt` (`SelectionContainer` + portapapeles `LocalClipboard` + `ClipEntry` + `LiveRegionMode.Polite` + `@LightDarkPreviews`), integrada en `ScreenCourseGuide` entre pasos y reglas, strings ES/EN (`course_guide_prompt*` y `course_guide_prompt_example` JSON v1 válido con los 5 tipos), `CourseGuidePromptResourcesTest` (JVM sobre `strings.xml` reales) y ampliación de `ScreenCourseGuideTest` con `FakeClipboard` vía `CompositionLocalProvider`. Gradle: testImplementation(libs.kotlinx.serialization.json), autorizado por el usuario. Opcionales de la revisión aplicados.
 
 ## Siguiente paso
 
-Implementar el Paso 3b (propuesta ya aprobada) y pasarlo a revisión.
+Empezar el Paso 4: el Orquestador genera el prompt del Implementador para el cierre de rama (tests, emulador y documentación).

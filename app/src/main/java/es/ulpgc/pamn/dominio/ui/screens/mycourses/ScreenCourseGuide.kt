@@ -36,6 +36,10 @@ fun ScreenCourseGuide(
 ) {
     val steps = remember { courseGuideSteps() }
     val rules = remember { courseGuideRules() }
+    val promptText = stringResource(
+        R.string.course_guide_prompt,
+        stringResource(R.string.course_guide_prompt_example),
+    )
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -66,6 +70,7 @@ fun ScreenCourseGuide(
                     items = steps,
                     numbered = true,
                 )
+                CourseGuidePromptCard(promptText = promptText)
                 CourseGuideSection(
                     heading = stringResource(R.string.course_guide_rules_heading),
                     items = rules,

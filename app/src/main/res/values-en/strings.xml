@@ -510,6 +510,12 @@
     <string name="course_guide_rule_5">In requires, list prerequisite module ids without cycles or self-references.</string>
     <string name="course_guide_rule_6">Each module has steps (1 to 50) and review (1 to 100), with at least as many exercises in review as questions (ideally double).</string>
     <string name="course_guide_rule_7">Available types: lesson (Markdown, steps only), singleChoice (2 to 6 options), multipleChoice (3 to 6, never all correct), matching (2 to 8 pairs), and photo (steps only, never in review). Every exercise requires explanation.</string>
+    <!-- Copyable prompt to create courses with AI (mejoras-mis-cursos, step 3b) -->
+    <string name="course_guide_prompt_heading">AI prompt</string>
+    <string name="course_guide_prompt_hint">Replace [TOPIC] with your course topic before sending it.</string>
+    <string name="course_guide_prompt_copy">Copy prompt</string>
+    <string name="course_guide_prompt_copied">Prompt copied</string>
+    <string name="course_guide_prompt">Create a course for the Gradus app about [TOPIC] in JSON v1 format.\n\nReturn ONLY a valid UTF-8 JSON object, with no extra text or Markdown code fences. Keep all JSON keys in English, write the content in English unless you specify another language, and set language to its ISO 639-1 code.\n\nRequired rules:\n- Maximum 2 MiB and no extra fields at the root (do not include course id, author, version, or dates).\n- Root: formatVersion set to 1, title (1 to 120), description (1 to 500), language (ISO 639-1 code), tags (1 to 10 unique tags), defaults.mastery ({ questions, minCorrect }, both 1 to 20 and minCorrect ≤ questions), and modules (1 to 100).\n- Each module has id, title, requires (prerequisite module ids without cycles or self-references), steps (1 to 50), and review (1 to 100, with at least as many exercises as questions, ideally double).\n- Types: lesson (Markdown text, steps only), singleChoice (2 to 6 options with id and text, plus answer), multipleChoice (3 to 6 options and correct with 1 to 5 ids, never all correct), matching (2 to 8 left/right pairs with unique sides), and photo (steps only, never in review). Every module, step and exercise needs a unique kebab-case id across the whole course; exercises also require prompt and explanation.\n\nMinimal valid example:\n%1$s</string>
     <!-- Course ratings and opinions (step 6): summary, histogram and opinion item -->
     <plurals name="opinion_ratings_count">
         <item quantity="one">%1$d rating</item>
