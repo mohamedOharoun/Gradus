@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -26,21 +27,35 @@ public final class ProgressValidation {
     }
 
     public static Result<ValidatedProgress> validate(List<EnrollmentDraft> drafts, Instant now) {
+        return validate(drafts, Optional.empty(), now);
+    }
+
+    public static Result<ValidatedProgress> validate(List<EnrollmentDraft> drafts,
+            Optional<ReminderSettingsDraft> reminderSettings, Instant now) {
         List<Result<Outcome>> outcomes = drafts.stream()
                 .map(draft -> reminderOf(draft, now).map(reminder -> validateOne(draft, reminder, now)))
                 .toList();
-        List<ValidationError> errors = outcomes.stream()
-                .flatMap(result -> result.fold(List::stream, outcome -> Stream.<ValidationError>empty()))
+        Result<Optional<ReminderSettings>> settings = settingsOf(reminderSettings, now);
+        List<ValidationError> errors = Stream.concat(
+                        outcomes.stream().flatMap(result -> result.fold(List::stream, outcome -> Stream.empty())),
+                        settings.fold(List::stream, value -> Stream.empty()))
                 .toList();
-        return Result.validate(errors, () -> collect(outcomes.stream()
-                .flatMap(result -> result.fold(failure -> Stream.<Outcome>empty(), Stream::of))
-                .toList()));
+        return Result.validate(errors, () -> collect(
+                outcomes.stream().flatMap(result -> result.fold(failure -> Stream.empty(), Stream::of)).toList(),
+                settings.fold(failure -> Optional.empty(), Function.identity())));
     }
 
-    private static ValidatedProgress collect(List<Outcome> outcomes) {
+    private static ValidatedProgress collect(List<Outcome> outcomes, Optional<ReminderSettings> reminderSettings) {
         return new ValidatedProgress(
                 outcomes.stream().flatMap(o -> o.enrollment().stream()).toList(),
-                outcomes.stream().flatMap(o -> o.skipped().stream()).toList());
+                outcomes.stream().flatMap(o -> o.skipped().stream()).toList(),
+                reminderSettings);
+    }
+
+    private static Result<Optional<ReminderSettings>> settingsOf(
+            Optional<ReminderSettingsDraft> draft, Instant now) {
+        return draft.map(settings -> ReminderSettings.from(settings, now).map(Optional::of))
+                .orElseGet(() -> Result.success(Optional.empty()));
     }
 
     /** Se valida antes que el {@code courseId}: uno fuera de rango falla aunque su curso vaya a omitirse. */

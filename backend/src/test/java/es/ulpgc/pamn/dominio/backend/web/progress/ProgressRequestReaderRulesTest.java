@@ -28,7 +28,7 @@ class ProgressRequestReaderRulesTest {
     private static String enrollment(String courseId, String moduleId) {
         return """
                 {"enrollments":[{"courseId":"%s","enrolledAt":"2026-11-24T10:00:00Z",
-                  "mastered":[{"moduleId":"%s","masteredAt":"2026-11-24T10:00:00Z"}],"pause":null,"reminder":null}]}"""
+                  "mastered":[{"moduleId":"%s","masteredAt":"2026-11-24T10:00:00Z"}],"pause":null,"reminder":null}],"reminderSettings":null}"""
                 .formatted(courseId, moduleId);
     }
 
@@ -68,16 +68,19 @@ class ProgressRequestReaderRulesTest {
                 {"extra":1,"userId":"otro-usuario","enrollments":[
                   {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","note":{"a":[1,2]},
                    "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:00:00Z","score":0.9}],
-                   "pause":null,"reminder":null}]}""");
+                   "pause":null,"reminder":null}],"reminderSettings":null}""");
 
         assertEquals(parsedOf("c", "bfs"), parsed);
     }
 
     @Test
     void aUserIdOfAnyTypeIsIgnored() {
-        assertEquals(new ParsedRequest.Parsed(List.of()), read("{\"userId\":null,\"enrollments\":[]}"));
-        assertEquals(new ParsedRequest.Parsed(List.of()), read("{\"userId\":42,\"enrollments\":[]}"));
-        assertEquals(new ParsedRequest.Parsed(List.of()), read("{\"userId\":{\"x\":1},\"enrollments\":[]}"));
+        assertEquals(new ParsedRequest.Parsed(List.of()),
+                read("{\"userId\":null,\"enrollments\":[],\"reminderSettings\":null}"));
+        assertEquals(new ParsedRequest.Parsed(List.of()),
+                read("{\"userId\":42,\"enrollments\":[],\"reminderSettings\":null}"));
+        assertEquals(new ParsedRequest.Parsed(List.of()),
+                read("{\"userId\":{\"x\":1},\"enrollments\":[],\"reminderSettings\":null}"));
     }
 
     @Test
@@ -85,7 +88,7 @@ class ProgressRequestReaderRulesTest {
         ParsedRequest parsed = read("""
                 {"enrollments":[
                   {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","mastered":[],"pause":null,"reminder":null},
-                  {"courseId":"c","enrolledAt":"2026-11-25T10:00:00Z","mastered":[],"pause":null,"reminder":null}]}""");
+                  {"courseId":"c","enrolledAt":"2026-11-25T10:00:00Z","mastered":[],"pause":null,"reminder":null}],"reminderSettings":null}""");
 
         assertEquals(2, ((ParsedRequest.Parsed) parsed).enrollments().size());
     }

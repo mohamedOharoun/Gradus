@@ -31,7 +31,7 @@ class ProgressRequestReaderValidTest {
                                {"moduleId":"bfs","masteredAt":"2026-11-24T10:20:00Z"}],
                    "pause":null,"reminder":null},
                   {"courseId":"0b8f6d2e-0000-0000-0000-000000000001","enrolledAt":"2026-11-23T09:00:00Z",
-                   "mastered":[],"pause":null,"reminder":null}]}""");
+                   "mastered":[],"pause":null,"reminder":null}],"reminderSettings":null}""");
 
         assertEquals(new ParsedRequest.Parsed(List.of(
                 new EnrollmentDraft("0b8f6d2e-0000-0000-0000-000000000002",
@@ -46,7 +46,7 @@ class ProgressRequestReaderValidTest {
 
     @Test
     void anEmptyListOfEnrollmentsIsValid() {
-        assertEquals(new ParsedRequest.Parsed(List.of()), read("{\"enrollments\":[]}"));
+        assertEquals(new ParsedRequest.Parsed(List.of()), read("{\"enrollments\":[],\"reminderSettings\":null}"));
     }
 
     @Test
@@ -54,12 +54,12 @@ class ProgressRequestReaderValidTest {
         assertEquals(new ParsedRequest.Parsed(List.of(
                         new EnrollmentDraft("c", Instant.parse("2026-11-24T10:00:00Z"), List.of(),
                                 Optional.empty(), Optional.empty()))),
-                read("{\"enrollments\":[{\"courseId\":\"c\",\"enrolledAt\":\"2026-11-24T10:00:00Z\",\"mastered\":[],\"pause\":null,\"reminder\":null}]}"));
+                read("{\"enrollments\":[{\"courseId\":\"c\",\"enrolledAt\":\"2026-11-24T10:00:00Z\",\"mastered\":[],\"pause\":null,\"reminder\":null}],\"reminderSettings\":null}"));
     }
 
     @Test
     void theReaderCanBeReusedBetweenRequests() {
-        String body = "{\"enrollments\":[]}";
+        String body = "{\"enrollments\":[],\"reminderSettings\":null}";
 
         assertEquals(read(body), read(body));
     }
@@ -68,7 +68,7 @@ class ProgressRequestReaderValidTest {
     void textWithNonAsciiCharactersSurvivesTheDecoding() {
         ParsedRequest parsed = read("""
                 {"enrollments":[{"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z",
-                  "mastered":[{"moduleId":"árboles-ñandú","masteredAt":"2026-11-24T10:00:00Z"}],"pause":null,"reminder":null}]}""");
+                  "mastered":[{"moduleId":"árboles-ñandú","masteredAt":"2026-11-24T10:00:00Z"}],"pause":null,"reminder":null}],"reminderSettings":null}""");
 
         assertEquals("árboles-ñandú",
                 ((ParsedRequest.Parsed) parsed).enrollments().get(0).mastered().get(0).moduleId());
@@ -85,7 +85,7 @@ class ProgressRequestReaderValidTest {
     })
     void datesAreIso8601AndAnOffsetIsConvertedToUtc(String text, String expected) {
         ParsedRequest parsed = read("""
-                {"enrollments":[{"courseId":"c","enrolledAt":"%s","mastered":[],"pause":null,"reminder":null}]}""".formatted(text));
+                {"enrollments":[{"courseId":"c","enrolledAt":"%s","mastered":[],"pause":null,"reminder":null}],"reminderSettings":null}""".formatted(text));
 
         assertEquals(Instant.parse(expected),
                 ((ParsedRequest.Parsed) parsed).enrollments().get(0).enrolledAt());

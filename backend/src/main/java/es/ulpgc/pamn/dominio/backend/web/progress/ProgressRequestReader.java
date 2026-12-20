@@ -31,8 +31,8 @@ public final class ProgressRequestReader {
         }
         return StrictUtf8.decode(body)
                 .flatMap(this::tree)
-                .flatMap(SyncRequestJson::drafts)
-                .<ParsedRequest>map(ParsedRequest.Parsed::new)
+                .flatMap(SyncRequestJson::parse)
+                .<ParsedRequest>map(parsed -> parsed)
                 .orElse(MALFORMED);
     }
 

@@ -48,6 +48,7 @@ abstract class ProgressHttpFixture {
             NOW, new TermsAcceptance(NOW));
 
     static final SessionToken ANA_TOKEN = new SessionToken("token-de-ana");
+    static final SessionToken LUIS_TOKEN = new SessionToken("token-de-luis");
     static final UUID COURSE_A = UUID.fromString("0b8f1e2a-3c4d-4e5f-8a9b-0c1d2e3f4a5b");
 
     InMemoryEnrollmentRepository enrollments;
@@ -63,6 +64,8 @@ abstract class ProgressHttpFixture {
         users.add(LUIS);
         sessions.add(SessionPolicy.STANDARD.start(
                 UUID.fromString("00000000-0000-0000-0000-00000000000a"), ANA.id(), ANA_TOKEN.hash(), NOW));
+        sessions.add(SessionPolicy.STANDARD.start(
+                UUID.fromString("00000000-0000-0000-0000-00000000000b"), LUIS.id(), LUIS_TOKEN.hash(), NOW));
 
         RequireSession requireSession = new RequireSession(
                 new Authenticate(sessions, users, SessionPolicy.STANDARD, CLOCK));

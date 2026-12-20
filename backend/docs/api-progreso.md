@@ -23,7 +23,7 @@ Mismas convenciones que `api-cursos.md`: base `http://localhost:7070`, sesión c
 ### Sincronización (`POST /api/progress/sync`)
 
 Una sola ruta para subir y bajar: el móvil manda lo que tiene pendiente y recibe **todo** el progreso
-del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
+del usuario en el servidor. Mandar `{ "enrollments": [], "reminderSettings": null }` sirve para solo leer.
 
 - **400:** `{ "errors": [ { "field": "body", "code": "MALFORMED_BODY", "message": … } ] }`. Indica un
   error de la app (el cuerpo no tiene la forma de abajo); no se guarda nada.
@@ -46,22 +46,27 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
         "lastReviewedAt": "2026-11-24T10:20:00Z",
         "repetitions": 1, "lapses": 0, "intervalDays": 6, "easeFactor": 2.5, "leitnerBox": 1,
         "fsrsStability": null, "fsrsDifficulty": null,
-        "updatedAt": "2026-11-24T10:20:00Z" } } ] }
+        "updatedAt": "2026-11-24T10:20:00Z" } } ],
+  "reminderSettings": { "algorithm": "SM2", "hour": 9, "minute": 0, "updatedAt": "2026-11-24T10:30:00Z" } }
 ```
 
 - `courseId`: UUID del curso. `moduleId`: id de módulo del curso (texto, como en el JSON del curso).
-- **Todas las claves son obligatorias**, también `mastered` (puede ser `[]`), `pause` y `reminder`. Los
-  módulos dominados, la pausa y el recordatorio van **dentro** de su inscripción: ninguno existe sin ella.
-- Solo pueden valer `null`: `pause`, `reminder` y, dentro de `reminder`, `lastReviewedAt`,
+- **Todas las claves son obligatorias**, también `reminderSettings` en la raíz (sin retrocompatibilidad v1.0),
+  `mastered` (puede ser `[]`), `pause` y `reminder`. Los módulos dominados, la pausa y el recordatorio van
+  **dentro** de su inscripción: ninguno existe sin ella.
+- Solo pueden valer `null`: `reminderSettings`, `pause`, `reminder` y, dentro de `reminder`, `lastReviewedAt`,
   `fsrsStability` y `fsrsDifficulty`.
+- `reminderSettings`: `null` (sin preferencias o sin cambio pendiente que subir) u objeto **completo** con
+  `algorithm` (`"SM2"`, `"LEITNER"` o `"FSRS"`), `hour` (entero `0..23`), `minute` (entero `0..59`) y
+  `updatedAt` (cuándo se cambió). Se puede enviar con `enrollments: []`.
 - `pause`: `null` (sin pausa o sin cambio de pausa que subir) u objeto con `paused` (booleano) y
   `updatedAt` (cuándo se cambió).
 - `reminder`: `null` (sin recordatorio o sin cambio que subir) u objeto **completo**, con las claves del
   ejemplo. `repetitions`, `lapses`, `intervalDays` y `leitnerBox` son enteros; `easeFactor`,
   `fsrsStability` y `fsrsDifficulty`, números. Sus rangos están en la regla 10.
 - Un `null` **nunca borra** lo que el servidor tenga guardado.
-- **Fechas** (`enrolledAt`, `masteredAt`, `pause.updatedAt` y, del recordatorio, `nextDueAt`,
-  `lastReviewedAt` y `updatedAt`): texto ISO-8601, las del reloj del móvil.
+- **Fechas** (`enrolledAt`, `masteredAt`, `pause.updatedAt`, `reminderSettings.updatedAt` y, del
+  recordatorio, `nextDueAt`, `lastReviewedAt` y `updatedAt`): texto ISO-8601, las del reloj del móvil.
   - La app manda UTC con `Z` (`2026-11-24T10:00:00Z`). Se acepta también un desfase (`+01:00`), que se
     convierte al instante UTC equivalente.
   - Año entre 0001 y 9999, contado en UTC. Sin espacios alrededor.
@@ -79,6 +84,7 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
       "mastered": [ { "moduleId": "bfs", "masteredAt": "2026-11-24T10:20:00Z" } ],
       "pause": { "paused": true, "updatedAt": "2026-11-24T10:30:00Z" },
       "reminder": null } ],
+  "reminderSettings": { "algorithm": "SM2", "hour": 9, "minute": 0, "updatedAt": "2026-11-24T10:30:00Z" },
   "skipped": [ { "courseId": "9a1c…", "code": "COURSE_NOT_FOUND" },
                { "courseId": "0b8f6d2e-…", "moduleId": " ", "code": "REQUIRED" } ] }
 ```
@@ -93,6 +99,8 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
     de PostgreSQL: `courseId` se compara como bytes sin signo (no coincide con `UUID.compareTo` de
     Java) y `moduleId` según la *collation* de la base de datos. Es determinista para una misma base,
     pero **la app no depende del orden**.
+- `reminderSettings`: aparece **siempre** en la raíz tras fusionar: `null` si el usuario nunca las ha
+  fijado en el servidor, o el objeto completo con `algorithm`, `hour`, `minute` y `updatedAt`.
 - `skipped`: entradas enviadas que no se guardaron, con el motivo. El móvil las quita de su cola de
   pendientes (no las reintenta). El resto de la petición sí se guarda.
   - Orden: primero lo omitido al validar (reglas 4 con UUID inválido y 7) y después los cursos
@@ -108,8 +116,9 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
 
 ## Reglas
 
-1. **Fusión = unión.** Lo enviado se añade a lo que ya hay; nunca se borra nada. `pause` y `reminder`
-   son un solo valor por inscripción: se sustituyen según las reglas 11 y 12.
+1. **Fusión = unión.** Lo enviado se añade a lo que ya hay; nunca se borra nada. `pause`, `reminder` y
+   `reminderSettings` son un solo valor (por inscripción o por usuario): se sustituyen según las reglas 11,
+   12 y 13.
 2. **Idempotente:** mandar lo mismo dos veces deja el mismo estado (y la misma respuesta).
 3. **Gana la fecha más antigua** (`enrolledAt` y cada `masteredAt`): es cuándo pasó por primera vez,
    desde cualquier móvil.
@@ -119,19 +128,19 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
    versiones, y uno que el autor haya quitado (`REMOVED_IDS`) simplemente deja de contar en la app.
 6. **400 `MALFORMED_BODY`** solo si el cuerpo no tiene la forma de arriba: cuerpo vacío o JSON roto;
    texto sobrante tras el JSON; una clave repetida en cualquier objeto (también en un campo ignorado);
-   falta `enrollments` o una clave de una entrada, o vale `null` sin poder (ver «Cuerpo de la
-   petición»); tipos equivocados (un número donde va texto, un objeto donde va una lista…); una fecha
-   que no cumple lo de «Cuerpo de la petición»; UTF-8 inválido o con BOM; o un recordatorio que incumple
-   la regla 10, aunque su curso fuera a ir a `skipped`. Los problemas de valor de las reglas 4 y 7 van a
-   `skipped`.
+   falta `enrollments`, `reminderSettings` o una clave de una entrada, o vale `null` sin poder (ver «Cuerpo
+   de la petición»); tipos equivocados (un número donde va texto, un texto o decimal donde va entero, un
+   objeto donde va una lista…); una fecha que no cumple lo de «Cuerpo de la petición»; UTF-8 inválido o con
+   BOM; un `reminderSettings` con algoritmo desconocido u hora/minuto fuera de rango; o un recordatorio que
+   incumple la regla 10, aunque su curso fuera a ir a `skipped`. Los problemas de valor de las reglas 4 y 7
+   van a `skipped`.
 7. **`moduleId` vacío o solo espacios** → ese módulo va a `skipped` con `REQUIRED` (y su `moduleId`);
    el resto de la inscripción se guarda.
 8. **Fechas pasadas por naturaleza** (`enrolledAt`, `masteredAt`, `pause.updatedAt`,
-   `reminder.lastReviewedAt` y `reminder.updatedAt`): si llegan en el futuro (reloj del móvil
-   adelantado) se recortan a la hora del servidor y **después** se truncan a microsegundos, todo ello
-   **antes** de fusionar. **`reminder.nextDueAt` no se
-   recorta**: es futura por diseño. No hay regla para un `masteredAt` anterior a `enrolledAt`: se
-   guardan tal cual.
+   `reminderSettings.updatedAt`, `reminder.lastReviewedAt` y `reminder.updatedAt`): si llegan en el futuro
+   (reloj del móvil adelantado) se recortan a la hora del servidor y **después** se truncan a microsegundos,
+   todo ello **antes** de fusionar. **`reminder.nextDueAt` no se recorta**: es futura por diseño. No hay
+   regla para un `masteredAt` anterior a `enrolledAt`: se guardan tal cual.
 9. **Repetidos en la misma petición** (inscripción o módulo) se fusionan con las reglas 3, 11 y 12, sin
    error.
 10. **Rangos del recordatorio** (los mismos en el servidor, en los `CHECK` de la base de datos y en la
@@ -145,10 +154,15 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
     `enabled = true`. El recordatorio gana entero: no se mezclan campos de los dos.
     - **Limitación conocida:** si empatan en las tres cosas pero difieren en otros campos, gana el que ya
       estaba (el guardado o, entre repetidos, el primero). En ese caso la fusión **no es conmutativa**.
+13. **Preferencias de recordatorios (`reminderSettings`): gana el cambio más reciente.** Cualquier valor
+    gana a `null`, y `null` frente a `null` da `null`. Entre dos ajustes, gana el de `updatedAt` mayor (`>`).
+    En empate exacto de `updatedAt`, desempata la clave natural `(algorithm, hour, minute)` ganando la mayor:
+    `algorithm` en orden lexicográfico (`"SM2" > "LEITNER" > "FSRS"`), y `hour` y `minute` numéricamente.
+    Al ser un orden total sobre todos los campos, la fusión es determinista, conmutativa e idempotente.
 
 **En la app (ediciones en vuelo):** un cambio local hecho mientras viaja la petición queda pendiente para
 el siguiente `sync`. La app solo quita la marca de pendiente si el `updatedAt` local sigue siendo el que
-envió. Si lo que devuelve el servidor gana según las reglas 11 o 12, sobrescribe el valor local y quita
+envió. Si lo que devuelve el servidor gana según las reglas 11, 12 o 13, sobrescribe el valor local y quita
 la marca; si gana el local, no toca ni el valor ni la marca.
 
 ## Baja de un curso (`DELETE /api/progress/enrollments/{courseId}`)

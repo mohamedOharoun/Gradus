@@ -4,6 +4,7 @@ import es.ulpgc.pamn.dominio.backend.application.progress.EnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPause;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
+import es.ulpgc.pamn.dominio.backend.domain.progress.ReminderSettings;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -14,6 +15,7 @@ import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import static es.ulpgc.pamn.dominio.backend.infrastructure.persistence.Timestamps.toColumn;
@@ -75,29 +77,39 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
 
     /**
      * Una transacción, en el orden fijo de {@link EnrollmentWriteOrder}: primero todas las inscripciones,
-     * después todos los módulos y al final los recordatorios (cada inscripción, antes que lo suyo: la clave
-     * ajena lo exige). La fusión la hace PostgreSQL con {@code ON CONFLICT}; aquí no se lee nada.
+     * después todos los módulos, luego los recordatorios por curso y al final las preferencias globales de
+     * recordatorios (solo si vienen). Sin datos que fusionar no abre conexión ni transacción.
      */
     @Override
-    public void mergeAll(UUID userId, List<Enrollment> enrollments) {
-        if (enrollments.isEmpty()) {
+    public void mergeAll(UUID userId, List<Enrollment> enrollments, Optional<ReminderSettings> reminderSettings) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(enrollments, "enrollments");
+        Objects.requireNonNull(reminderSettings, "reminderSettings");
+        if (enrollments.isEmpty() && reminderSettings.isEmpty()) {
             return; // Nada que fusionar (y el puerto nunca borra): ni conexión ni transacción.
         }
         List<Enrollment> ordered = EnrollmentWriteOrder.sorted(enrollments);
         transactions.inTransaction(connection -> {
-            mergeEnrollments(connection, userId, ordered);
-            mergeModules(connection, userId, ordered);
-            mergeReminders(connection, userId, ordered);
+            if (!ordered.isEmpty()) {
+                mergeEnrollments(connection, userId, ordered);
+                mergeModules(connection, userId, ordered);
+                mergeReminders(connection, userId, ordered);
+            }
+            if (reminderSettings.isPresent()) {
+                UserReminderSettingsSql.merge(connection, userId, reminderSettings.get());
+            }
             return null;
         });
     }
 
     @Override
-    public List<Enrollment> findAll(UUID userId) {
-        return transactions.inSnapshot(connection -> EnrollmentRows.assemble(
-                query(connection, SELECT_ENROLLMENTS, userId, EnrollmentRows::enrollment),
-                query(connection, SELECT_MODULES, userId, EnrollmentRows::module),
-                query(connection, CourseReminderSql.SELECT, userId, CourseReminderSql::row)));
+    public ProgressSnapshot findProgress(UUID userId) {
+        return transactions.inSnapshot(connection -> new ProgressSnapshot(
+                EnrollmentRows.assemble(
+                        query(connection, SELECT_ENROLLMENTS, userId, EnrollmentRows::enrollment),
+                        query(connection, SELECT_MODULES, userId, EnrollmentRows::module),
+                        query(connection, CourseReminderSql.SELECT, userId, CourseReminderSql::row)),
+                UserReminderSettingsSql.find(connection, userId)));
     }
 
     /**

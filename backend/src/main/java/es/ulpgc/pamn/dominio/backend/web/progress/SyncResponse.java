@@ -6,21 +6,35 @@ import es.ulpgc.pamn.dominio.backend.domain.progress.CourseReminderSnapshot;
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPause;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
+import es.ulpgc.pamn.dominio.backend.domain.progress.ReminderSettings;
 import es.ulpgc.pamn.dominio.backend.domain.progress.SkippedEntry;
 
 import java.util.List;
 
 /**
  * El cuerpo de la respuesta 200 (api-progreso.md). Mapper de {@link SyncResult} a registros de solo datos:
- * no reordena nada, las listas salen en el orden en que llegan. {@code pause} y {@code reminder} se escriben
- * siempre, como {@code null} si no hay.
+ * no reordena nada, las listas salen en el orden en que llegan. {@code reminderSettings}, {@code pause} y
+ * {@code reminder} se escriben siempre, como {@code null} si no hay.
  */
-public record SyncResponse(List<EnrollmentResponse> enrollments, List<SkippedResponse> skipped) {
+public record SyncResponse(List<EnrollmentResponse> enrollments, ReminderSettingsResponse reminderSettings,
+        List<SkippedResponse> skipped) {
 
     public static SyncResponse from(SyncResult result) {
         return new SyncResponse(
                 result.enrollments().stream().map(EnrollmentResponse::from).toList(),
+                result.reminderSettings().map(ReminderSettingsResponse::from).orElse(null),
                 result.skipped().stream().map(SkippedResponse::from).toList());
+    }
+
+    public record ReminderSettingsResponse(String algorithm, int hour, int minute, String updatedAt) {
+
+        static ReminderSettingsResponse from(ReminderSettings settings) {
+            return new ReminderSettingsResponse(
+                    settings.algorithm().name(),
+                    settings.hour(),
+                    settings.minute(),
+                    IsoInstants.format(settings.updatedAt()));
+        }
     }
 
     public record EnrollmentResponse(String courseId, String enrolledAt, List<MasteredResponse> mastered,

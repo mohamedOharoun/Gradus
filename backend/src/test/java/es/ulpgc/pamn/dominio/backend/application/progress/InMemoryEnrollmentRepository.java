@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.application.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
 import es.ulpgc.pamn.dominio.backend.domain.progress.ProgressMerge;
+import es.ulpgc.pamn.dominio.backend.domain.progress.ReminderSettings;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,13 +15,14 @@ import java.util.UUID;
 /** Repositorio falso: un progreso por usuario, fusionado con {@link ProgressMerge}, y registro de llamadas. */
 public final class InMemoryEnrollmentRepository implements EnrollmentRepository {
 
-    record MergeCall(UUID userId, List<Enrollment> enrollments) {
+    record MergeCall(UUID userId, List<Enrollment> enrollments, Optional<ReminderSettings> reminderSettings) {
     }
 
     record DeleteCall(UUID userId, UUID courseId) {
     }
 
     private final Map<UUID, List<Enrollment>> byUser = new HashMap<>();
+    private final Map<UUID, ReminderSettings> settingsByUser = new HashMap<>();
     private final List<MergeCall> mergeCalls = new ArrayList<>();
     private final List<DeleteCall> deleteCalls = new ArrayList<>();
     private int findAllCalls;
@@ -38,15 +40,27 @@ public final class InMemoryEnrollmentRepository implements EnrollmentRepository 
     }
 
     @Override
-    public void mergeAll(UUID userId, List<Enrollment> enrollments) {
-        mergeCalls.add(new MergeCall(userId, List.copyOf(enrollments)));
-        byUser.merge(userId, List.copyOf(enrollments), ProgressMerge::merge);
+    public void mergeAll(UUID userId, List<Enrollment> enrollments, Optional<ReminderSettings> reminderSettings) {
+        mergeCalls.add(new MergeCall(userId, List.copyOf(enrollments), reminderSettings));
+        if (!enrollments.isEmpty()) {
+            byUser.merge(userId, List.copyOf(enrollments), ProgressMerge::merge);
+        }
+        if (reminderSettings.isPresent()) {
+            ReminderSettings current = settingsByUser.get(userId);
+            ReminderSettings winner = ProgressMerge.mergeReminderSettings(
+                    Optional.ofNullable(current), reminderSettings).orElseThrow();
+            if (!winner.equals(current)) {
+                settingsByUser.put(userId, winner);
+            }
+        }
     }
 
     @Override
-    public List<Enrollment> findAll(UUID userId) {
+    public ProgressSnapshot findProgress(UUID userId) {
         findAllCalls++;
-        return byUser.getOrDefault(userId, List.of());
+        return new ProgressSnapshot(
+                byUser.getOrDefault(userId, List.of()),
+                Optional.ofNullable(settingsByUser.get(userId)));
     }
 
     @Override

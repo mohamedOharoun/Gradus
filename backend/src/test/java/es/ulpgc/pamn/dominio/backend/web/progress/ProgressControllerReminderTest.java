@@ -29,7 +29,8 @@ class ProgressControllerReminderTest extends ProgressHttpFixture {
     void syncRoundTripsAPauseAndACompleteReminderKeepingTheFutureNextDueAt() throws Exception {
         syncOk(body(PAUSE, REMINDER));
 
-        JsonNode saved = firstEnrollment(post("/api/progress/sync", bearer(ANA_TOKEN), "{\"enrollments\":[]}"));
+        JsonNode saved = firstEnrollment(post("/api/progress/sync", bearer(ANA_TOKEN),
+                "{\"enrollments\":[],\"reminderSettings\":null}"));
 
         assertEquals(MAPPER.readTree(PAUSE), saved.get("pause"));
         assertEquals(MAPPER.readTree(REMINDER), saved.get("reminder"));
@@ -98,7 +99,7 @@ class ProgressControllerReminderTest extends ProgressHttpFixture {
     private static String body(String pause, String reminder) {
         return """
                 {"enrollments":[{"courseId":"%s","enrolledAt":"2026-11-24T09:00:00Z","mastered":[],\
-                "pause":%s,"reminder":%s}]}""".formatted(COURSE_A, pause, reminder);
+                "pause":%s,"reminder":%s}],"reminderSettings":null}""".formatted(COURSE_A, pause, reminder);
     }
 
     /** Sincroniza, exige 200 y devuelve la única inscripción de la respuesta. */

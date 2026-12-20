@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
@@ -24,6 +25,16 @@ public final class ProgressMerge {
                     .thenComparingLong(reminder -> (long) reminder.repetitions() + reminder.lapses())
                     .thenComparing(CourseReminderSnapshot::enabled);
 
+    /**
+     * Orden total para {@link ReminderSettings}: más reciente; en empate exacto, clave natural
+     * {@code (algorithm.name(), hour, minute)} tomando la mayor (algoritmo lexicográfico, hora y minuto numéricos).
+     */
+    private static final Comparator<ReminderSettings> SETTINGS_PRECEDENCE =
+            Comparator.comparing(ReminderSettings::updatedAt)
+                    .thenComparing(settings -> settings.algorithm().name())
+                    .thenComparingInt(ReminderSettings::hour)
+                    .thenComparingInt(ReminderSettings::minute);
+
     private ProgressMerge() {
     }
 
@@ -33,6 +44,17 @@ public final class ProgressMerge {
                 .collect(Collectors.toMap(Enrollment::courseId, Function.identity(),
                         ProgressMerge::combine, LinkedHashMap::new))
                 .values().stream().toList();
+    }
+
+    /**
+     * Fusión LWW determinista, conmutativa e idempotente de las preferencias de recordatorios (regla 13 de
+     * {@code api-progreso.md}). {@code Optional.empty()} pierde frente a cualquier valor.
+     */
+    public static Optional<ReminderSettings> mergeReminderSettings(
+            Optional<ReminderSettings> stored, Optional<ReminderSettings> incoming) {
+        Objects.requireNonNull(stored, "stored");
+        Objects.requireNonNull(incoming, "incoming");
+        return latest(stored, incoming, (a, b) -> SETTINGS_PRECEDENCE.compare(b, a) > 0 ? b : a);
     }
 
     private static Enrollment combine(Enrollment a, Enrollment b) {

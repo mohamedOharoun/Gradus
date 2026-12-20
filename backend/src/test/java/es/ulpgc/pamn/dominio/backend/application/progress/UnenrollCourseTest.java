@@ -1,11 +1,13 @@
 package es.ulpgc.pamn.dominio.backend.application.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
+import es.ulpgc.pamn.dominio.backend.domain.progress.ReminderSettings;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.ANA;
@@ -132,12 +134,13 @@ class UnenrollCourseTest {
         IllegalStateException failure = new IllegalStateException("database down");
         EnrollmentRepository broken = new EnrollmentRepository() {
             @Override
-            public void mergeAll(UUID userId, List<Enrollment> enrollments) {
+            public void mergeAll(UUID userId, List<Enrollment> enrollments,
+                    Optional<ReminderSettings> reminderSettings) {
             }
 
             @Override
-            public List<Enrollment> findAll(UUID userId) {
-                return List.of();
+            public ProgressSnapshot findProgress(UUID userId) {
+                return new ProgressSnapshot(List.of(), Optional.empty());
             }
 
             @Override
