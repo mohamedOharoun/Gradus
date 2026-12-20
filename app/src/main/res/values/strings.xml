@@ -347,7 +347,6 @@
     <string name="tab_search">Buscar</string>
     <string name="tab_my_courses">Mis cursos</string>
     <string name="tab_settings">Ajustes</string>
-    <string name="placeholder_note">Pantalla provisional</string>
 
     <!-- Tarjeta y ficha de un curso (paso 9a). Título, autor y etiquetas los escribe la persona: van como dato. -->
     <plurals name="course_modules">
@@ -504,6 +503,23 @@
     <string name="my_courses_notice_file_too_large">El fichero supera el límite de 2 MiB y no se ha podido subir.</string>
     <string name="my_courses_notice_file_unreadable">No se ha podido leer el fichero elegido. Prueba con otro JSON.</string>
     <string name="my_courses_notice_dismiss">Cerrar aviso</string>
+
+    <!-- Guía para crear cursos con IA (mejoras-mis-cursos, paso 3a) -->
+    <string name="course_guide_intro">Genera un curso completo en JSON con ayuda de una IA y súbelo desde «Mis cursos» para revisarlo antes de publicarlo.</string>
+    <string name="course_guide_steps_heading">Cómo funciona</string>
+    <string name="course_guide_step_badge" translatable="false">%1$d.</string>
+    <string name="course_guide_step_1">Pide el curso a tu asistente de IA usando el prompt de esta guía.</string>
+    <string name="course_guide_step_2">Guarda la respuesta como fichero .json y súbelo desde «Mis cursos».</string>
+    <string name="course_guide_step_3">Si falla la validación, copia el informe de errores y pásaselo a la IA para que lo corrija.</string>
+    <string name="course_guide_step_4">Cuando quede aceptado, publícalo para que aparezca en el catálogo.</string>
+    <string name="course_guide_rules_heading">Reglas clave del formato v1</string>
+    <string name="course_guide_rule_1">Fichero JSON UTF-8 de hasta 2 MiB, sin campos extra en la raíz (ni id del curso, ni author, ni version, ni fechas).</string>
+    <string name="course_guide_rule_2">En la raíz: formatVersion en 1, title, description, language (código ISO 639-1, como es o en), tags (1 a 10 etiquetas), defaults.mastery y modules (1 a 100).</string>
+    <string name="course_guide_rule_3">En defaults.mastery indica questions y minCorrect, con minCorrect ≤ questions.</string>
+    <string name="course_guide_rule_4">Cada módulo tiene un id único en kebab-case (por ejemplo, bases-sql) que debe mantenerse igual entre versiones.</string>
+    <string name="course_guide_rule_5">En requires lista los ids de módulos previos sin formar ciclos ni apuntar al propio módulo.</string>
+    <string name="course_guide_rule_6">Cada módulo lleva steps (1 a 50) y review (1 a 100), con al menos tantos ejercicios en review como marque questions (idealmente el doble).</string>
+    <string name="course_guide_rule_7">Tipos disponibles: lesson (Markdown, solo en steps), singleChoice (2 a 6 opciones), multipleChoice (3 a 6, nunca todas correctas), matching (2 a 8 parejas) y photo (solo en steps, nunca en review). Todo ejercicio necesita explanation.</string>
     <!-- Opiniones y valoraciones de un curso (paso 6): resumen, histograma y elemento de opinión -->
     <plurals name="opinion_ratings_count">
         <item quantity="one">%1$d valoración</item>

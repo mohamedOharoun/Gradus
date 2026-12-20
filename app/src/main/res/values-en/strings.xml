@@ -338,7 +338,6 @@
     <string name="tab_search">Search</string>
     <string name="tab_my_courses">My courses</string>
     <string name="tab_settings">Settings</string>
-    <string name="placeholder_note">Placeholder screen</string>
 
     <!-- Course card and course page (step 9a). Title, author and tags are written by people: passed as data. -->
     <plurals name="course_modules">
@@ -495,6 +494,22 @@
     <string name="my_courses_notice_file_too_large">The file exceeds the 2 MiB limit and couldn\'t be uploaded.</string>
     <string name="my_courses_notice_file_unreadable">The chosen file couldn\'t be read. Try another JSON.</string>
     <string name="my_courses_notice_dismiss">Dismiss notice</string>
+
+    <!-- Guide to create courses with AI (mejoras-mis-cursos, step 3a) -->
+    <string name="course_guide_intro">Generate a complete JSON course with an AI assistant and upload it from “My courses” to check it before publishing.</string>
+    <string name="course_guide_steps_heading">How it works</string>
+    <string name="course_guide_step_1">Ask your AI assistant for the course using the prompt in this guide.</string>
+    <string name="course_guide_step_2">Save the response as a .json file and upload it from “My courses”.</string>
+    <string name="course_guide_step_3">If validation fails, copy the error report and send it back to the AI to fix it.</string>
+    <string name="course_guide_step_4">Once accepted, publish it so it appears in the catalog.</string>
+    <string name="course_guide_rules_heading">Key v1 format rules</string>
+    <string name="course_guide_rule_1">UTF-8 JSON file up to 2 MiB, with no extra fields at the root (no course id, author, version, or dates).</string>
+    <string name="course_guide_rule_2">At the root: formatVersion set to 1, title, description, language (ISO 639-1 code, such as es or en), tags (1 to 10), defaults.mastery, and modules (1 to 100).</string>
+    <string name="course_guide_rule_3">In defaults.mastery, set questions and minCorrect with minCorrect ≤ questions.</string>
+    <string name="course_guide_rule_4">Each module needs a unique kebab-case id (for example, sql-basics) that stays stable across versions.</string>
+    <string name="course_guide_rule_5">In requires, list prerequisite module ids without cycles or self-references.</string>
+    <string name="course_guide_rule_6">Each module has steps (1 to 50) and review (1 to 100), with at least as many exercises in review as questions (ideally double).</string>
+    <string name="course_guide_rule_7">Available types: lesson (Markdown, steps only), singleChoice (2 to 6 options), multipleChoice (3 to 6, never all correct), matching (2 to 8 pairs), and photo (steps only, never in review). Every exercise requires explanation.</string>
     <!-- Course ratings and opinions (step 6): summary, histogram and opinion item -->
     <plurals name="opinion_ratings_count">
         <item quantity="one">%1$d rating</item>

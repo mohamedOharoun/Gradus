@@ -2,7 +2,7 @@
 
 Rama: `dev/my-courses-polish` (desde `develop` en `8f4474b`, `v1.0`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **en curso — Pasos 1 y 2 (2a + 2b) cerrados; pendiente el Paso 3** (2026-12-20).
+Estado: **en curso — Pasos 1, 2 (2a + 2b) y 3a cerrados; pendiente el Paso 3b (tarjeta del prompt) y el Paso 4** (2026-12-20).
 
 Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cerrada), [`valoraciones-app.md`](valoraciones-app.md) (pestaña Opiniones y componentes de valoración), [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (deuda II.3.2), [`../especificacion.md`](../especificacion.md) (§5) y [`../../backend/docs/especificacion-cursos-v1.md`](../../backend/docs/especificacion-cursos-v1.md) (formato v1).
 
@@ -12,11 +12,10 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** Pasos 1 y 2 cerrados. Paso 1: `AuthorCourseCard.kt` dividido en 4 ficheros. Paso 2: valoración real en la tarjeta (`visibleAverage`, TalkBack sin `★`) y botón «Ver opiniones» (`Route.CourseDetail(courseId, openOpinions)` + `initialDetailTab`).
-- **Decisiones D1–D4 sin cambios.**
-- **En el Paso 3 hay que PREGUNTAR al usuario** si autoriza borrar `PlaceholderScreen.kt` y `placeholder_note` (`AGENTS.md` §9).
-- **Pendiente de ejecutar en el Paso 4:** los tests instrumentados de 2a/2b (`ScreenMyCoursesTest`) aún no se han corrido en emulador.
-- **Siguiente:** propuesta del Implementador para el Paso 3 (`ScreenCourseGuide` con pasos, prompt copiable con `LocalClipboard` + `ClipEntry` y resumen de las reglas v1).
+- **Dónde estamos (2026-12-20):** Pasos 1 y 2 cerrados; 3a cerrado (guía real con `CourseGuideSection` reutilizable y `PlaceholderScreen` borrado).
+- **Siguiente:** implementar el Paso 3b según la propuesta aprobada: `CourseGuidePromptCard`, `course_guide_prompt` ES/EN con `[TEMA]`/`[TOPIC]` y `%1$s`, `course_guide_prompt_example` con `translatable="false"`, test JVM que lee los `strings.xml` reales, `Clipboard` falso en el instrumentado, sin parámetro `onCopied`.
+- **3b:** el prompt debe pedir en `language` el código ISO 639-1 del idioma del curso (no solo es/en).
+- **Pendiente del Paso 4:** ejecutar en el emulador `ScreenMyCoursesTest` (incluida la l. 331) y `ScreenCourseGuideTest`, y quitar `PlaceholderScreen` de la lista de componentes de `docs/tareas/progreso-app.md:123`.
 
 ---
 
@@ -71,7 +70,7 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
   1. Flujo en pasos (generar JSON con IA → subir en «Mis cursos» → si falla, copiar el informe y pasarlo a la IA → publicar).
   2. Tarjeta con **plantilla de *prompt* lista para copiar** (adaptada al idioma ES/EN) y botón «Copiar prompt» usando **`LocalClipboard.current` + `ClipEntry(ClipData.newPlainText(...))`** (patrón vigente de `CourseReportSheet.kt`, sin el obsoleto `LocalClipboardManager`), con aviso accesible `LiveRegionMode.Polite` e icono `ic_content_copy`.
   3. Resumen conciso de reglas y límites clave del formato v1.
-- **D4. `PlaceholderScreen.kt`:** sin otros usos ni tests en `app/src/`. No se borra ni se elimina `placeholder_note` sin OK explícito del usuario en el Paso 3 (`AGENTS.md` §9).
+- **D4. `PlaceholderScreen.kt`:** sin otros usos ni tests en `app/src/`. No se borra ni se elimina `placeholder_note` sin OK explícito del usuario en el Paso 3 (`AGENTS.md` §9). Resuelto (2026-12-20): borrados con permiso del usuario en 3a.
 
 ---
 
@@ -135,7 +134,8 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 - **2026-12-20:** **Paso 1 — revisado y aprobado (2026-12-20).** Refactor de `AuthorCourseCard.kt` (534 → 153 l.) sin cambios de comportamiento ni firmas públicas: extraídos `AuthorCourseBody.kt` (142 l., con su `Column` original y `modifier: Modifier = Modifier`), `AuthorCourseActionsRow.kt` (105 l., con `modifier: Modifier = Modifier`) y `AuthorCourseCardPreviews.kt` (197 l., solo llamadas a `AuthorCourseCard`). `CourseMetricsLine` intacto (se borra en Paso 2).
 - **2026-12-20:** **Paso 2a — revisado y aprobado (2026-12-20).** Valoración real en `AuthorCourseCard` (`AuthorCourseRatingLine` según `rating.visibleAverage`, TalkBack sin `★` vía `CourseRating.myCoursesRatingDescription()`), eliminación de `AuthorCourseMetrics`/`CourseMetricsLine`, `@LightDarkPreviews` y tests JVM/instrumentados (ES/EN).
 - **2026-12-20:** **Paso 2b — revisado y aprobado (2026-12-20).** Botón «Ver opiniones» en `AuthorCourseActionsRow` (solo si `item.published != null`, pasando `published.id`, ≥ 48 dp), `Route.CourseDetail(courseId, openOpinions = false)`, `initialDetailTab` en `DetailTab.kt` usado por `CourseDetailDestination`, cableado protegido con `onlyWhenResumed`, ajuste semántico de 2a en `ScreenMyCoursesTest` y tests JVM/instrumentados (ES/EN).
+- **2026-12-20:** **Paso 3a — revisado y aprobado (2026-12-20).** `ScreenCourseGuide` real sin estado de negocio (cabecera `BackButton` + título con `heading()`, intro, pasos y reglas v1; `safeDrawingPadding` antes de `verticalScroll`), `CourseGuideContent.kt` (`courseGuideSteps` / `courseGuideRules` en `List<UiText>`), `CourseGuideSection.kt` reutilizable (numerado y con viñeta, `mergeDescendants = true`, `@LightDarkPreviews`), strings ES/EN y tests `CourseGuideContentTest` + `ScreenCourseGuideTest`. `PlaceholderScreen.kt` y `placeholder_note` borrados (D4, con permiso del usuario).
 
 ## Siguiente paso
 
-Empezar el Paso 3: el Orquestador genera el prompt del Implementador para la propuesta de la guía real de cursos con IA.
+Implementar el Paso 3b (propuesta ya aprobada) y pasarlo a revisión.
