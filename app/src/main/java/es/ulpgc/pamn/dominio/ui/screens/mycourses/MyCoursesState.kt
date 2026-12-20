@@ -22,12 +22,6 @@ data class OpenCourseReport(
     val isRejection: Boolean,
 )
 
-// Hueco preparado para futuras métricas del curso (estudiantes y valoración); hoy siempre es null.
-data class AuthorCourseMetrics(
-    val studentCount: Int,
-    val rating: Double,
-)
-
 // Estado inmutable de la pantalla «Mis cursos».
 data class MyCoursesUiState(
     val items: List<AuthorCourseItem> = emptyList(),
@@ -47,6 +41,7 @@ data class MyCoursesActions(
     val onOpenGuide: () -> Unit = {},
     val onSelectFilter: (AuthorCourseFilter) -> Unit = {},
     val onUploadNewVersion: (AuthorCourseItem) -> Unit = {},
+    val onOpenOpinions: (String) -> Unit = {},
     val onPublish: (String) -> Unit = {},
     val onOpenReport: (AuthorCourseItem) -> Unit = {},
     val onCloseReport: () -> Unit = {},

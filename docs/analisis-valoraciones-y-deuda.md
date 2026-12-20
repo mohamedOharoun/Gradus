@@ -154,6 +154,7 @@ Hoy existen **tres sitios** donde un curso puede estar en memoria o disco al vol
      - **Inscrito (`EnrolledProgress`):** muestra fecha de publicación y barra de progreso; aquí habría que mostrar también el resumen de valoración del curso.
 3. **Tarjetas de «Mis cursos» (`AuthorCourseCard.kt`):**
    - El backend ya envía `rating` en `GET /api/users/me/courses`. Mostrar `★ 4,7 (32)` en los cursos publicados permite al autor ver cómo está valorado su curso (sin permitirle valorarse).
+   - *Resuelto en `dev/my-courses-polish` (2026-12-20).*
 
 #### 2. Interactuar: ver tu nota, valorar y editar valoración (`CourseDetailViewModel` + `ScreenCourseDetail`)
 
@@ -303,7 +304,7 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 
 #### 2. Ficheros de UI demasiado largos respecto a `AGENTS.md` §6 *(Severidad: Media)*
 - **Ubicación (líneas actuales):**
-  - `ui/screens/mycourses/AuthorCourseCard.kt` — **535 líneas**
+  - `ui/screens/mycourses/AuthorCourseCard.kt` — **535 líneas** *(resuelto en `dev/my-courses-polish`, 2026-12-20: dividido en `AuthorCourseCard.kt` 201 l., `AuthorCourseBody.kt` 142 l., `AuthorCourseActionsRow.kt` 117 l. y `AuthorCourseCardPreviews.kt` 265 l.)*
   - `ui/screens/mycourses/CourseReportSheet.kt` — **388 líneas**
   - `ui/screens/detail/CourseDetailHeader.kt` — **344 líneas**
   - `ui/screens/ScreenMyCourses.kt` — **262 líneas**
@@ -312,7 +313,7 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
   - `ui/screens/search/SearchViewModel.kt` — **217 líneas**
 - **Por qué importa:** `AGENTS.md` prioriza clases pequeñas y separación de responsabilidades. Además, **`CourseDetailHeader.kt` (344 l.) y `AuthorCourseCard.kt` (535 l.) son justo dos de los ficheros que habrá que tocar al añadir valoraciones**; añadirles aún más UI sin dividirlos primero los hará difíciles de leer y mantener.
 - **Solución concreta:** aplicar la regla del *boy scout* por partes (en commits separados de refactor antes de añadir nuevas features):
-  - Extraer subcomponentes coherentes de `AuthorCourseCard.kt` (cabecera, estado/badges, acciones, previews en fichero aparte).
+  - Extraer subcomponentes coherentes de `AuthorCourseCard.kt` (cabecera, estado/badges, acciones, previews en fichero aparte). *(Resuelto en `dev/my-courses-polish`, 2026-12-20.)*
   - Extraer las previews y los bloques `UnenrolledStats` / `EnrolledProgress` de `CourseDetailHeader.kt` antes de meterle el bloque de valoraciones.
 
 #### 3. Crecimiento de `AppContainer.kt` y constructores de ViewModels *(Severidad: Media)*
@@ -358,7 +359,7 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 |---|---|---|---|
 | **1** | **Ya / antes de nuevas features de backend** | Arreglar cuerpo literal `null` → 500 en `UserController` y `SessionController` usando `RequestBody.read` | Muy bajo (1 paso pequeño) |
 | **2** | **Justo antes de empezar valoraciones en app** | Actualizar `AGENTS.md` §6 (textos en `strings.xml`) + mover infraestructura HTTP compartida fuera de `account/http/` a `dominio/http/` | Bajo (refactor mecánico) |
-| **3** | **Antes de tocar `CourseDetailHeader` / `AuthorCourseCard`** | Partir `CourseDetailHeader.kt` (y `AuthorCourseCard.kt`) en piezas más pequeñas | Bajo-Medio |
+| **3** | **Antes de tocar `CourseDetailHeader` / `AuthorCourseCard`** | Partir `CourseDetailHeader.kt` (y `AuthorCourseCard.kt` — *resuelto en `dev/my-courses-polish`, 2026-12-20*) en piezas más pequeñas | Bajo-Medio |
 | **4** | **Durante valoraciones en app** | Diseñar actualización/invalidación limpia de `CachingCourseGateway` + compatibilidad offline `rating = null` en `CourseVersionDto` | Incluido en la feature |
 | **5** | **Antes de añadir más pantallas o entregar PAMN** | Enseñar el próximo recordatorio en Inicio y en el camino (II.3.5); cerrar la sesión aunque falle la limpieza al eliminar la cuenta (II.3.6); agrupar `AppContainer` en módulos; revisar `GradusDatabase` (`exportSchema`) | Medio |
 | **6** | **Al introducir CI/CD o antes de «Mejor valorados»** | Extraer montaje de rutas de `App.main` + tests de integración JDBC; decidir estrategia SQL/desnormalización para «Mejor valorados»; manejador uniforme 413 | Medio-Alto |

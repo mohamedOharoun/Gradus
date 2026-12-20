@@ -718,20 +718,26 @@ class MyCoursesViewModelTest {
         val viewModel = buildViewModel(sessions = sessions)
         runCurrent()
 
+        val openedOpinions = mutableListOf<String>()
         val onUpload: () -> Unit = {}
         val onVersion: (AuthorCourseItem) -> Unit = {}
         val onGuide: () -> Unit = {}
+        val onOpinions: (String) -> Unit = { openedOpinions += it }
 
-        val first = viewModel.actions(onUpload, onVersion, onGuide)
-        val second = viewModel.actions(onUpload, onVersion, onGuide)
+        val first = viewModel.actions(onUpload, onVersion, onGuide, onOpinions)
+        val second = viewModel.actions(onUpload, onVersion, onGuide, onOpinions)
         assertSame(onUpload, first.onUploadCourse)
         assertSame(onVersion, first.onUploadNewVersion)
         assertSame(onGuide, first.onOpenGuide)
+        assertSame(onOpinions, first.onOpenOpinions)
         assertEquals(first, second)
-        assertNotEquals(first, viewModel.actions({}, onVersion, onGuide))
+        assertNotEquals(first, viewModel.actions({}, onVersion, onGuide, onOpinions))
+        assertNotEquals(first, viewModel.actions(onUpload, onVersion, onGuide, {}))
 
         first.onSelectFilter(AuthorCourseFilter.PUBLISHED)
+        first.onOpenOpinions("course-42")
         assertEquals(AuthorCourseFilter.PUBLISHED, viewModel.uiState.filter)
+        assertEquals(listOf("course-42"), openedOpinions)
     }
 
     // --- Ayudantes y fakes locales ---

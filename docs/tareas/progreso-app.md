@@ -120,7 +120,7 @@ desde el camino (C-6); «cerrar sesión» y una lista de cursos inscritos en «M
   `LoginViewModelTest`, `ProgressSyncLauncherTest` (respuestas controladas con `CompletableDeferred`).
 - **Tests de Room** en `app/src/androidTest/.../data/progress/` con `RoomProgressRule` (base en memoria) y
   `listenTo` (un `Channel` para esperar valores de un `Flow` sin `delay`).
-- **Componentes:** `PrimaryButton`, `EnrollButton`, `PlaceholderScreen`, `FormTopBar`. **Previews:**
+- **Componentes:** `PrimaryButton`, `EnrollButton`, `FormTopBar`. **Previews:**
   `@LightDarkPreviews`. **Pantallas a pantalla completa:** `Surface(background)` + `safeDrawingPadding`
   (como `ScreenLogin` y `ScreenCourseOverview`).
 

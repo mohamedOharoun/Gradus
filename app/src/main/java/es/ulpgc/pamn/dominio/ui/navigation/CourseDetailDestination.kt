@@ -15,8 +15,8 @@ import es.ulpgc.pamn.dominio.data.AppContainer
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailState
 import es.ulpgc.pamn.dominio.ui.screens.detail.CourseDetailViewModel
-import es.ulpgc.pamn.dominio.ui.screens.detail.DetailTab
 import es.ulpgc.pamn.dominio.ui.screens.detail.ScreenCourseDetail
+import es.ulpgc.pamn.dominio.ui.screens.detail.initialDetailTab
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsActions
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsState
 import es.ulpgc.pamn.dominio.ui.screens.detail.opinions.CourseOpinionsViewModel
@@ -49,7 +49,7 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
             ),
         )
         // La pestaña elegida sobrevive a girar la pantalla (rememberSaveable); la pantalla no guarda estado.
-        var selectedTab by rememberSaveable { mutableStateOf(DetailTab.ABOUT) }
+        var selectedTab by rememberSaveable { mutableStateOf(initialDetailTab(route.openOpinions)) }
         // El ViewModel de las opiniones necesita el autor, que viene del curso ya descargado: solo se crea con
         // la ficha en `Ready`. La `key` por curso hace que cambiar de pestaña no lo recree ni repita la carga
         // (se carga al crearse, aunque se esté en «Sobre el curso», para que la pestaña tenga su número).

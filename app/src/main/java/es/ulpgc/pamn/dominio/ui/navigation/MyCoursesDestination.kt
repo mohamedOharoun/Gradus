@@ -65,6 +65,11 @@ internal fun MyCoursesRoute(navController: NavController, modifier: Modifier = M
         }
     }
     val onOpenGuide = dropUnlessResumed { navController.navigate(Route.CourseGuide) }
+    val onOpenOpinions = remember(lifecycleOwner, navController) {
+        lifecycleOwner.onlyWhenResumed { courseId: String ->
+            navController.navigate(Route.CourseDetail(courseId, openOpinions = true))
+        }
+    }
 
     ScreenMyCourses(
         state = viewModel.uiState,
@@ -72,6 +77,7 @@ internal fun MyCoursesRoute(navController: NavController, modifier: Modifier = M
             onUploadCourse = onUploadCourse,
             onUploadNewVersion = onUploadNewVersion,
             onOpenGuide = onOpenGuide,
+            onOpenOpinions = onOpenOpinions,
         ),
         modifier = modifier,
     )
