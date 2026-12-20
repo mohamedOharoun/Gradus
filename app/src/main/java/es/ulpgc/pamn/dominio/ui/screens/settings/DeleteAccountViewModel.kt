@@ -16,6 +16,7 @@ import es.ulpgc.pamn.dominio.data.reminder.ClearUserReminders
 import es.ulpgc.pamn.dominio.data.session.SessionSignOut
 import es.ulpgc.pamn.dominio.model.DeleteAccountForm
 import es.ulpgc.pamn.dominio.model.Submission
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 // El diálogo «Eliminar cuenta» de Ajustes (docs/tareas/ajustes.md, fase 2, decisiones H e I). Va aparte
@@ -79,9 +80,10 @@ class DeleteAccountViewModel(
         when (val outcome = accounts.deleteAccount(session, form.password)) {
             // La cuenta ya no existe: limpiamos borradores y recordatorios locales antes de cerrar
             // sesión para que navegar fuera no cancele el viewModelScope a mitad de la limpieza.
+            // Cada limpieza corre aislada para que un fallo local no bloquee el cierre de sesión.
             DeleteAccountOutcome.Deleted -> {
-                clearUserDrafts.clearForUser(session.account.id)
-                clearUserReminders.clearForUser(session.account.id)
+                attempt { clearUserDrafts.clearForUser(session.account.id) }
+                attempt { clearUserReminders.clearForUser(session.account.id) }
                 signOut.signOut()
                 state = DeleteAccountState.LoggedOut
             }
@@ -97,5 +99,16 @@ class DeleteAccountViewModel(
     private fun updateForm(change: (DeleteAccountForm) -> DeleteAccountForm) {
         val open = state as? DeleteAccountState.Open ?: return
         state = DeleteAccountState.Open(change(open.form))
+    }
+
+    // Patrón Execute-Around: aísla fallos locales (Exception) pero siempre propaga la cancelación.
+    private suspend fun attempt(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            // La cuenta ya no existe en el servidor; un fallo local no debe impedir cerrar sesión.
+        }
     }
 }
