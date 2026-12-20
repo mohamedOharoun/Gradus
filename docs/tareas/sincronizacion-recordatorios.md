@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-sync` (desde `develop` en `c47f00c`, tras integrar `dev/reminders-ux`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v5 + WorkManager).
 
-Estado: **en curso — Pasos 1–5 cerrados (Bloques A, B y C), pendiente de Paso 6 (cierre)** (2026-12-20).
+Estado: **cerrada — Pasos 1–6 revisados y aprobados (Bloques A, B y C y cierre)** (2026-12-20).
 
 Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda de sincronización), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.3 y II.3.7).
 
@@ -12,14 +12,12 @@ Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda 
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** **Bloques A (`backend/`), B (`sharedLogic/`) y C (`app/`) cerrados y aprobados** (Pasos 1–5).
-- **Decisiones clave vigentes en `app/`:**
-  - Room guarda cada `Instant` en nanosegundos (`Long`, sin pérdida); los tests de precisión confirman que no hay «ping-pong» frente al truncado a microsegundos del servidor.
-  - En `ProgressSyncWorker`, un fallo de `syncReminderSchedule.sync()` tras `Synced` deja el trabajo `FAILED` sin reintento, sin perder datos ya fusionados, y la alarma queda desactualizada hasta el siguiente `sync()` (arranque, cambio de sesión o edición de pausa/recordatorio).
-- **Qué pide el Paso 6 (cierre):**
-  - Batería completa en los 3 módulos (`mvn test`, `:sharedLogic:testAndroidHostTest`, `:app:testDebugUnitTest :app:lintDebug`), compilación iOS (`:sharedLogic:compileKotlinIosSimulatorArm64`) y emulador (`data.progress`, `data.reminder`, `data.course`, `AppContainerTest`, `home`, `course` y `detail`).
-  - Guía manual E2E con `pm clear`, incluido el recorrido completo HTTP → PostgreSQL.
-  - Documentación: `arquitectura-progreso.md`, `especificacion.md` (§4.7 y §8) y `analisis-valoraciones-y-deuda.md` (II.3.7).
+- **Tarea `3a` cerrada (2026-12-20)** en `dev/reminders-sync`, commits `998cf96`–`6555898` más el cierre documental del Paso 6: la pausa y los recordatorios por curso se sincronizan en `POST /api/progress/sync` con LWW.
+- **Decisiones vigentes:**
+  - Room guarda cada `Instant` en nanosegundos (sin pérdida); el servidor trunca a microsegundos y `settle` evita el «ping-pong».
+  - Si `syncReminderSchedule.sync()` falla tras `Synced`, el trabajo queda `FAILED` sin reintento y sin perder datos; la alarma queda desactualizada hasta el siguiente `sync()`.
+- **Pendiente del usuario:** ejecutar la «Guía de prueba manual E2E» y fusionar la rama en `main`.
+- **Ampliación futura (`3b`):** migración `011` en `users`, `reminderSettings` en el sync y preferencias por cuenta (algoritmo y hora preferida).
 
 ---
 
@@ -150,7 +148,7 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
   - **Tests mínimos:** JVM de mappers + instrumentados (`adb shell am instrument`) de `ProgressDatabaseMigrationTest` (`v4 → v5`), `RoomSettlePausedTest` / `RoomProgressSyncTest` (LWW, ediciones en vuelo, cascada en baja, aislamiento por usuario), `ProgressSyncWorkerTest` (reprograma alarma solo en `Synced`) y `ReminderModuleTest` / `AppContainerTest`.
   - **Aceptación:** `:app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.data.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` + pase instrumentado de `data.progress`, `data.reminder`, `data.course` y `AppContainerTest` en verde.
 
-- [ ] **Paso 6 — Cierre: batería completa, guía E2E y documentación.**
+- [x] **Paso 6 — Cierre: batería completa, guía E2E y documentación.**
   - Batería completa:
     - `cd backend && mvn test`
     - `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`
@@ -192,7 +190,71 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
   - **Room guarda cada `Instant` en nanosegundos desde 1970 (`Long`, sin pérdida)**; el servidor trunca a microsegundos y los tests de precisión comprueban que no hay «ping-pong».
   - 5b (WorkManager y módulos): `ProgressSyncWorker.factory(sessionSync, syncReminderSchedule)` llama a `syncReminderSchedule.sync()` solo con `Finished(Synced)` y después de que `settle` haya guardado; `ReminderModule` recibe el `ProgressSyncTrigger` (cableado en `AppContainer` con una sola línea, sin propiedades nuevas).
   - JVM `data.*`: 155 en verde. Instrumentados: `data.progress` 217, `data.reminder` 67, `data.course` 8 y `AppContainerTest` 27, todos en verde. Compilación y `lintDebug` sin avisos nuevos.
+- **2026-12-20 — Paso 6 (cierre): revisado y aprobado.** Solo documentación; afirmaciones cotejadas con el código (migración, `settle`, *trigger*, *worker*, límites FSRS) y sin credenciales en el diff.
+  - **Batería completa:** `backend/` (`mvn test`): **1662**; `sharedLogic/` (`:sharedLogic:testAndroidHostTest` + `:sharedLogic:compileKotlinIosSimulatorArm64`): **2319** (compilación iOS en verde); `app/` JVM (`:app:testDebugUnitTest` + `:app:lintDebug`): **1360** (0 errores de lint); emulador (`adb shell am instrument`, 0 reintentos): `data.progress` **217**, `data.reminder` **67**, `data.course` **8**, `AppContainerTest` **27**, `ui.screens.home` **56**, `ui.screens.course` **19** y `ui.screens.detail` **83** (total instrumentados: **477**).
+  - **Prueba HTTP → PostgreSQL 18** (`gradus-pg-sync-test` desechable en `127.0.0.1`, migraciones `001`–`010` con `db/migrate.sh`, backend arrancado con `mvn -q compile exec:java`, limpio al terminar sin tocar `gradus-postgres`):
+    1. Registro (`POST /api/users`), login (`POST /api/sessions`) y publicación de curso (`POST /api/courses`): `201`, `201`, `201` (OK).
+    2. `POST /api/progress/sync` con `pause` (`paused: true`) y `reminder` (con FSRS y `nextDueAt` futuro en ns): `200`, devuelve ambos campos guardados (OK).
+    3. `POST /api/progress/sync` con `pause: null` y `reminder: null`: `200`, devuelve los mismos valores guardados; `psql` confirma filas intactas en `enrollments` y `course_reminders` (OK).
+    4. `POST /api/progress/sync` con `pause` y `reminder` de `updatedAt` más viejo: `200`, pierde por LWW y conserva los valores más recientes (OK).
+    5. `POST /api/progress/sync` con `easeFactor: 1.2`: `400 MALFORMED_BODY` (OK).
+    6. `DELETE /api/progress/enrollments/{courseId}`: `204`; `psql` confirma `enrollments = 0` y `course_reminders = 0` por cascada (OK).
+    7. `POST /api/progress/sync` con `pause.updatedAt` y `reminder.updatedAt` en 2035: `200`, vuelven recortados a la hora del servidor (OK).
+    8. Comprobación sobre el caso 2: `nextDueAt` futuro (`2027-01-15T19:00:00.987654321Z`) vuelve intacto (sin recortar) y truncado a microsegundos (`2027-01-15T19:00:00.987654Z`) (OK).
+  - **Guía E2E y documentación:** añadida sección «Guía de prueba manual E2E» abajo y actualizados `arquitectura-progreso.md`, `especificacion.md`, `analisis-valoraciones-y-deuda.md` y `recordatorios.md`.
+
+---
+
+## Guía de prueba manual E2E
+
+Comprueba el recorrido completo en el emulador (y, opcionalmente, un segundo emulador o móvil) contra el backend local sin usar credenciales reales.
+
+### 1. Preparación
+1. Arranca el backend local desde `backend/` con `./gradus.sh` (aplica hasta la migración `010` y ejecuta `adb reverse tcp:7070 tcp:7070`).
+   - *Resultado esperado:* el servidor escucha en `http://localhost:7070` y los dispositivos ven el backend por `localhost:7070` (si hay dos dispositivos conectados, ejecuta `adb -s <serial> reverse tcp:7070 tcp:7070` en ambos).
+2. Instala la variante `debug` en el dispositivo A (`./gradlew :app:installDebug`), abre la app y crea o inicia sesión con una cuenta de prueba desechable.
+   - *Resultado esperado:* entras en la pantalla **Inicio** con la sesión activa.
+
+### 2. Crear estado inicial (pausa, recordatorio e historial)
+1. En **Ajustes → Recordatorios**, elige un algoritmo (p. ej. **FSRS** o **Leitner**) y una hora preferida distinta a la por defecto (p. ej. `20:30`).
+   - *Resultado esperado:* Ajustes muestra el algoritmo y la hora elegidos.
+2. Inscríbete en dos cursos del catálogo (curso A y curso B).
+   - *Resultado esperado:* ambos cursos aparecen en **Inicio → Tus cursos**.
+3. En la ficha del **curso A**, activa **«Recordarme este curso»** (concede permiso de notificaciones si aparece), abre el curso y completa una práctica o prueba de dominio de un módulo.
+   - *Resultado esperado:* la ficha muestra el recordatorio activo con su próxima fecha (`nextDueAt`) a la hora elegida y el historial actualizado (SM-2/Leitner/FSRS).
+4. En la ficha del **curso B**, activa **«Recordarme este curso»** y después pulsa `⋮ → Pausar curso`.
+   - *Resultado esperado:* el curso B muestra la insignia **«Pausado»**, pasa a **Inicio → Cursos pausados** y no aparece en «Recordatorios de hoy».
+5. Espera unos segundos con red activa (puedes comprobar en **Android Studio › App Inspection › Background Task Inspector** que `progress-sync` pasó a `SUCCEEDED`; alternativa sin Android Studio: `adb shell dumpsys jobscheduler | grep -A3 es.ulpgc.pamn.dominio`, avisando de que solo muestra `SystemJobService`).
+   - *Resultado esperado:* el progreso, la pausa y los dos recordatorios quedan sincronizados en el servidor.
+
+### 3. Recuperación tras `pm clear`
+1. Borra todos los datos locales de la app en el dispositivo A: `adb shell pm clear es.ulpgc.pamn.dominio`.
+   - *Resultado esperado:* la app vuelve a la pantalla de **Bienvenida** sin datos locales.
+2. Inicia sesión con la misma cuenta de prueba y espera a que termine la sincronización inicial tras el login.
+   - *Resultado esperado:*
+     - **Aviso esperado (`3b`):** en **Ajustes → Recordatorios**, el algoritmo de repaso (`SM-2`) y la hora preferida (`19:00`) vuelven a sus valores por defecto porque las preferencias por cuenta pertenecen al alcance `3b` (fuera de esta tarea).
+     - El **curso B** vuelve en **Cursos pausados** con insignia «Pausado» y su recordatorio conservado.
+     - El **curso A** vuelve inscrito con su recordatorio activado y la **misma fecha y hora (`nextDueAt`)** exacta que tenía antes de `pm clear` (también visible en «Continúa donde lo dejaste» y en la píldora del camino).
+     - Al repetir una práctica del curso A, el siguiente intervalo continúa desde el historial SM-2/Leitner/FSRS recuperado (no se reinicia a 1 día como si fuera nuevo).
+     - **Android Studio › App Inspection › Background Task Inspector:** el trabajo `course-reminders` aparece en `ENQUEUED`, con su hora prevista.
+     - **Alternativa sin Android Studio:** `adb shell dumpsys jobscheduler | grep -A3 es.ulpgc.pamn.dominio` (solo muestra `SystemJobService`, no el nombre del worker).
+
+### 4. Edición sin red y subida al reconectar
+1. Activa el **Modo avión** en el dispositivo A (sin red).
+   - *Resultado esperado:* la app sigue funcionando sin conexión.
+2. En la ficha del **curso B**, pulsa `⋮ → Reanudar curso` (o desactiva el recordatorio del curso A).
+   - *Resultado esperado:* el cambio se refleja al instante en la interfaz y en Room queda marcado como pendiente (`pause_pending = 1` o `pending = 1`).
+3. Desactiva el **Modo avión** y espera a que WorkManager ejecute `"progress-sync"`.
+   - *Resultado esperado:* el cambio sube automáticamente al recuperar la conexión; en otro dispositivo (o tras un nuevo `pm clear` + login) aparece ya reanudado/actualizado.
+
+### 5. Edición simultánea en dos dispositivos (LWW: gana la más reciente)
+1. Con la misma cuenta iniciada en el dispositivo A y en un segundo dispositivo B (con `adb -s <serial> reverse tcp:7070 tcp:7070` y ambos sincronizados), pon ambos en **Modo avión**.
+   - *Resultado esperado:* los dos parten del mismo estado del curso A (sin pausar).
+2. En el dispositivo **A** (a las `T₁`), pausa el curso A (`⋮ → Pausar curso`). Espera al menos 2 segundos y, en el dispositivo **B** (a las `T₂ > T₁`), pausa y vuelve a reanudar el curso A (o modifica el estado de su recordatorio).
+   - *Resultado esperado:* cada dispositivo muestra su cambio local mientras está sin red.
+3. Reconecta primero **B** (espera a que sincronice) y después reconecta **A** (o viceversa: reconecta **A** primero y después **B**). Si alguno ya estaba abierto en Inicio, fuerza un nuevo arranque para recibir la última instantánea.
+   - *Resultado esperado:* en ambos dispositivos prevalece siempre la edición más reciente (`T₂`, la de B), sin que la edición más vieja (`T₁`, de A) sobrescriba a la nueva y sin entrar en bucles de sincronización.
 
 ## Siguiente paso
 
-Ejecutar el **Paso 6 (cierre)**: batería completa en los 3 módulos (`backend/`, `sharedLogic/` + compilación iOS y `app/` + `lintDebug` + pase instrumentado en emulador), guía breve de prueba manual E2E con `pm clear` (incluido el recorrido HTTP → PostgreSQL) y actualización de [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../especificacion.md`](../especificacion.md) (§4.7 y §8) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.7).
+Ninguno dentro de esta tarea. La guía E2E manual y el merge de `dev/reminders-sync` en `main` los hace el usuario; la ampliación `3b` necesitará su propio documento de tarea.

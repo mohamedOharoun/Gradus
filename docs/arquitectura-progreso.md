@@ -18,16 +18,17 @@ Paquete `course/progress/` (Kotlin puro, sin textos):
 | `StudyAccess` (`Allowed \| NotEnrolled`) | Si se puede estudiar un curso | Jerarquía sellada (tipo suma): el `when` es exhaustivo |
 | `studyAccess(enrolled)` | Decide el acceso solo por la inscripción | Función pura |
 | `ModuleTap` (`OpenPractice \| Locked(missing) \| NotEnrolled`) y `Course.tapModule(moduleId, mastered, access): ModuleTap?` | Qué pasa al tocar un módulo del camino: combina `StudyAccess` con `ModuleState`. Sin inscripción gana `NotEnrolled` (C-6); `Locked` lleva los prerrequisitos directos que faltan (`missingFor`); `null` si el módulo no existe | Jerarquía sellada (tipo suma) y función pura (extensión) |
-| `Enrollment(courseId, enrolledAt)` | Una inscripción y su fecha | *Value object* (`data class`) |
+| `Enrollment(courseId, enrolledAt)` y `EnrollmentPause(paused, updatedAt)` | Una inscripción con su fecha y el estado de pausa con marca de edición | *Value object* (`data class`) |
 | `MasteredModule(moduleId, masteredAt)` | Un módulo dominado y su fecha | *Value object* (`data class`) |
 | `EnrollmentStore` | Puerto: `enrolled(courseId): Flow<Boolean>`, `suspend enroll(courseId)` y `suspend unenroll(userId, courseId)` (`userId` explícito, idempotente, sin leer sesión) | *Strategy* (puerto con implementaciones intercambiables) |
 | `ProgressStore` | Puerto: `mastered(courseId): Flow<Set<String>>` y `suspend markMastered(courseId, moduleId)` | *Strategy* |
-| `ProgressSnapshot(enrollments)` → `EnrollmentSnapshot(enrollment, mastered)` | Lo que se envía o se recibe al sincronizar, con la forma del contrato (lo dominado dentro de su inscripción). Las listas no tienen orden garantizado; `isEmpty` = nada que subir (`ProgressSync` llama igual, B-10) | *Value object* / DTO de dominio |
+| `ProgressSnapshot(enrollments)` → `EnrollmentSnapshot(enrollment, mastered, pause, reminder)` | Lo que se envía o se recibe al sincronizar, con la forma del contrato (módulos dominados, pausa y recordatorio dentro de su inscripción). Las listas no tienen orden garantizado; `isEmpty` = nada que subir (`ProgressSync` llama igual, B-10) | *Value object* / DTO de dominio |
 | `ProgressSyncStore` | Puerto de la sincronización: `suspend pending(userId)` y `suspend settle(userId, sent, remote)`; el usuario va por parámetro (decisión 11) | *Strategy* |
-| `CoursePauseStore` | Puerto: `paused(courseId): Flow<Boolean>`, `pausedCourseIds(): Flow<Set<String>>` y `suspend setPaused(courseId, paused)`. La pausa es solo de este móvil. Lo implementan `InMemoryProgressStore` y `RoomProgressStore` | *Strategy*; *Interface Segregation* |
-| `InMemoryProgressStore(sessions, clock)` | Implementa **los tres puertos** de progreso (y, entre otros, `CoursePauseStore`) con un solo `MutableStateFlow`; en la app se usa `RoomProgressStore` (queda para tests en `sharedLogic`) | *Interface Segregation* (un objeto, tres puertos pequeños); inyección de dependencias (`SessionStore`, `Clock`) |
-| `UserProgress` → `CourseProgress` (`internal`) | El estado de un usuario: `courses: courseId → CourseProgress(enrollment, mastered, enrollmentPending, pendingModules)`, con transformación pura `withoutCourse(courseId)` para la baja | Valor inmutable con transformaciones puras (enfoque funcional) |
-| `UserProgress.pending()` y `.settled(sent, remote)` (`internal`, `UserProgressSync.kt`) | Las transformaciones puras de la sincronización | Funciones puras (extensión) |
+| `ProgressSyncTrigger` | `fun interface` (`requestSync()`) en `sharedLogic` para que los casos de uso de `course/reminder/` pidan sincronizar sin depender de Android ni WorkManager | *Command* / *Dependency Inversion* |
+| `CoursePauseStore` | Puerto: `paused(courseId): Flow<Boolean>`, `pausedCourseIds(): Flow<Set<String>>` y `suspend setPause(courseId, pause: EnrollmentPause)`. Se sincroniza con el servidor por LWW. Lo implementan `InMemoryProgressStore` y `RoomProgressStore` | *Strategy*; *Interface Segregation* |
+| `InMemoryProgressStore(sessions, clock)` | Implementa los puertos de progreso, pausa y `ReminderStore` con un solo `MutableStateFlow`; en la app se usan `RoomProgressStore` y `RoomReminderStore` (queda para tests en `sharedLogic`) | *Interface Segregation* (un objeto, varios puertos pequeños); inyección de dependencias (`SessionStore`, `Clock`) |
+| `UserProgress` → `CourseProgress` (`internal`) | El estado de un usuario: `courses: courseId → CourseProgress(enrollment, mastered, enrollmentPending, pendingModules, pause, pausePending, reminder, reminderPending)`, con transformación pura `withoutCourse(courseId)` para la baja | Valor inmutable con transformaciones puras (enfoque funcional) |
+| `UserProgress.pending()`, `.settled(sent, remote)`, `mergePause` y `mergeReminder` (`UserProgressSync.kt`) | Las transformaciones puras de la sincronización; `mergePause` y `mergeReminder` son públicas y puras para reutilizar la misma fusión LWW en Room | Funciones puras (extensión) |
 | `SyncResponse(remote, skipped)` | Un 200 de la sincronización en el modelo de la app: todo el progreso remoto (`ProgressSnapshot`) y lo omitido | *Value object* |
 | `SkippedProgress` (`WholeEnrollment \| SingleModule`) | Lo que el servidor no guardó, con su `code` como texto. Solo informativo (B-8, B-9) | Jerarquía sellada (tipo suma) |
 | `ProgressGateway` | Puerto: `suspend sync(session, pending): SyncOutcome` y `suspend unenroll(session, courseId): UnenrollOutcome`. La `Session` va por parámetro (decisión 11) | *Strategy* |
@@ -62,26 +63,26 @@ Paquete `course/progress/http/` (`internal`, traduce entre el modelo y el JSON; 
 
 | Pieza | Qué es | Patrón |
 |---|---|---|
-| `ProgressDtos.kt` (`SyncRequestDto`, `EnrollmentDto`, `MasteredDto`, `SyncResponseDto`, `SkippedDto`) | El JSON de `POST /api/progress/sync`, campo a campo | DTO |
+| `ProgressDtos.kt` (`SyncRequestDto`, `EnrollmentDto`, `MasteredDto`, `PauseDto`, `ReminderDto`, `SyncResponseDto`, `SkippedDto`) | El JSON de `POST /api/progress/sync`, campo a campo (`pause` y `reminder` obligatorios, sin valores por defecto; `explicitNulls = true`) | DTO |
 | `encodeSyncRequest(snapshot)` | `ProgressSnapshot` → texto JSON de la petición | *Mapper*, función pura |
-| `decodeSyncResponse(body)` | Texto JSON de un 200 → `SyncResponse?` (`null` = no se puede leer; no lanza) | *Mapper*, función pura |
+| `decodeSyncResponse(body)` | Texto JSON de un 200 → `SyncResponse?` (`null` = no se puede leer o incumple invariantes del recordatorio; no lanza) | *Mapper*, función pura |
 | `HttpProgressGateway(client, baseUrl)` | Adaptador Ktor del puerto: `POST /api/progress/sync` y `DELETE /api/progress/enrollments/{courseId}` (`encodeSlash = true`, sin cuerpo) con `Authorization: Bearer`. Solo HTTP: el JSON es de los mappers; las excepciones van por `callServer` | Adaptador (*Adapter*); `callServer` es una función de orden superior |
 
 Paquete `app/.../data/progress/` (Room, solo Android; desde 7a–7c, conectado a `AppContainer` en 7d a través de `ProgressModule`):
 
 | Pieza | Qué es | Patrón |
 |---|---|---|
-| `EnrollmentEntity` | Tabla `enrollments(user_id, course_id, enrolled_at, pending)`, clave primaria `(user_id, course_id)` | Entidad de persistencia (fila de tabla) |
+| `EnrollmentEntity` | Tabla `enrollments(user_id, course_id, enrolled_at, pending, paused, paused_updated_at, pause_pending)`, clave primaria `(user_id, course_id)`. Desde v5 guarda la marca de edición (`paused_updated_at`) y si la pausa está pendiente de subir (`pause_pending`) | Entidad de persistencia (fila de tabla) |
 | `MasteredModuleEntity` | Tabla `mastered_modules(user_id, course_id, module_id, mastered_at, pending)`, clave primaria `(user_id, course_id, module_id)` y clave foránea `(user_id, course_id)` → `enrollments`. Desde v4 (`MIGRATION_3_4`) la clave foránea lleva `ON DELETE CASCADE`: borrar la inscripción borra sus módulos dominados (y su recordatorio, en `course_reminders`). La clave foránea es el principio de la clave primaria, así que su índice la cubre | Entidad de persistencia |
-| `InstantConverter` | `Instant` ↔ `Long` en nanosegundos desde 1970: exacto y conserva el orden (`MIN` = la más antigua). Rango: 1677-09-21T00:12:43.145224192Z a 2262-04-11T23:47:16.854775807Z; fuera, `IllegalArgumentException` | *Adapter* (*TypeConverter*), funciones puras |
-| `ProgressDao` | Insertar y leer (7a); `insert…IfAbsent` (`INSERT OR IGNORE`) y los `Flow` `watchEnrolled` / `watchMasteredIds` (7b); sincronización (7c: `pendingRows` y `settle`, `@Transaction`, nunca `DELETE`); baja y marcado seguro (B4): `deleteEnrollment` (un solo `DELETE`; la cascada hace el resto) y `markMasteredIfEnrolled` (`@Transaction`, comprueba e inserta sin carreras con una baja concurrente); pausa: `watchPaused`, `watchPausedCourseIds` y `updatePaused` | *DAO* (*Data Access Object*); *Unit of Work* (`@Transaction`) |
-| `ProgressRows(enrollments, modules)`, `ProgressSnapshot.toRows(userId)` y `ProgressRows.toSnapshot()` | Las filas de las dos tablas y su traducción a la forma del contrato. `toRows` pone el usuario y `pending = false`; `toSnapshot` mete cada módulo en la inscripción de su mismo usuario y curso (un módulo sin ella se queda fuera) | *Mapper*, funciones puras |
+| `InstantConverter` | `Instant` ↔ `Long` en nanosegundos desde 1970: sin pérdida y conserva el orden (`MIN` = la más antigua). Aunque el servidor trunca a microsegundos, `settle` evita el «ping-pong» (probado en `RoomSettlePrecisionTest`). Rango: 1677-09-21T00:12:43.145224192Z a 2262-04-11T23:47:16.854775807Z; fuera, `IllegalArgumentException` | *Adapter* (*TypeConverter*), funciones puras |
+| `ProgressDao` | Insertar y leer (7a); `insert…IfAbsent` (`INSERT OR IGNORE`) y los `Flow` `watchEnrolled` / `watchMasteredIds` (7b); sincronización (`pendingRows` y `settle`, `@Transaction`, nunca `DELETE`, con `ProgressSettle.kt` aplicando `mergePause` y `mergeReminder` y protegiendo ediciones en vuelo); baja y marcado seguro (B4): `deleteEnrollment` (un solo `DELETE`; la cascada hace el resto) y `markMasteredIfEnrolled` (`@Transaction`); pausa: `watchPaused`, `watchPausedCourseIds` y `updatePause` | *DAO* (*Data Access Object*); *Unit of Work* (`@Transaction`) |
+| `ProgressRows(enrollments, modules, reminders)`, `ProgressSnapshot.toRows(userId)` y `ProgressRows.toSnapshot()` | Las filas de las tres tablas (`enrollments`, `mastered_modules` y `course_reminders`) y su traducción a la forma del contrato. `toRows` pone el usuario y `pending = false`; `toSnapshot` anida cada módulo y recordatorio en su inscripción | *Mapper*, funciones puras |
 | `RoomProgressStore(dao, sessions, clock)` | Implementa **los tres puertos** (`ProgressStore`, `EnrollmentStore` y `ProgressSyncStore`; además, `CoursePauseStore`) con Room, igual que `InMemoryProgressStore` | *Adapter* de los puertos; *Interface Segregation*; inyección de dependencias (`ProgressDao`, `SessionStore`, `Clock`) |
 | `ProgressModule(database, sessions, gateway)` | Crea **un** `RoomProgressStore` y lo expone como `progressStore`, `enrollmentStore`, `syncStore` y `coursePauseStore` (entre otros): todos son el mismo objeto. Sobre ese **mismo** objeto construye `sync` (`ProgressSync`), `sessionSync` (`SessionProgressSync`) y `unenroll` (`UnenrollFromCourse`, B4). Recibe la base ya creada (y no el `Context`) para probarlo con una base en memoria | *Facade*; inyección de dependencias |
-| `ProgressSyncRequester` | `fun interface` con `requestSync()` (no `suspend`): pedir sincronizar sin esperar al resultado. Es lo que reciben los ViewModels (8b); en sus tests basta una lambda | *Command* |
-| `ProgressSyncWorker` (`CoroutineWorker`) (13b-1) | Ejecuta `sessionSync.run()` y traduce `backgroundSyncDecision(result, runAttemptCount)` a `Result` (`Done` → `success`, `Retry` → `retry`, `GiveUp` → `failure`). Constructor público de 2 argumentos usa `AppContainer.sessionProgressSync`; constructor `internal` + `ProgressSyncWorker.factory(sessionSync)` permiten probarlo sin `AppContainer`. No captura excepciones (errores de almacén pasan a `FAILED` en WorkManager; cancelación se propaga) | *Worker*; *Factory method* (`factory`) |
+| `ProgressSyncRequester` | `fun interface` con `requestSync()` (no `suspend`): pedir sincronizar sin esperar al resultado. Es lo que reciben los ViewModels (8b) y se adapta a `ProgressSyncTrigger` en `AppContainer` para `ReminderModule`; en tests basta una lambda | *Command* |
+| `ProgressSyncWorker` (`CoroutineWorker`) (13b-1; ampliado en v5) | Ejecuta `sessionSync.run()`, traduce `backgroundSyncDecision(result, runAttemptCount)` a `Result` (`Done` → `success`, `Retry` → `retry`, `GiveUp` → `failure`) y, **solo tras `Finished(Synced)`** (ya confirmado `settle`), ejecuta `syncReminderSchedule.sync()` para reprogramar la alarma `course-reminders`. Constructor público usa `AppContainer.sessionProgressSync` y `AppContainer.reminderSync`; constructor `internal` + `ProgressSyncWorker.factory(sessionSync, syncReminderSchedule)` permiten probarlo sin `AppContainer`. No captura excepciones (si falla el almacén o `syncReminderSchedule.sync()`, el trabajo pasa a `FAILED` sin reintento y sin perder datos ya fusionados; la cancelación se propaga) | *Worker*; *Factory method* (`factory`) |
 | `WorkSyncRequester(workManager)` (13b-1) | Implementa `ProgressSyncRequester` encolando trabajo único `"progress-sync"` (`ExistingWorkPolicy.REPLACE`, `NetworkType.CONNECTED`, `BackoffPolicy.EXPONENTIAL` de 30 s) | *Command*; *Adapter* sobre WorkManager |
-| `ProgressDatabase` y `create(context, name = DATABASE_NAME)` | Versión 4 (`enrollments`, con la columna `paused`, `mastered_modules`, `course_copies`, `course_drafts` y `course_reminders`), **esquema congelado** (`exportSchema = true`, `app/schemas/es.ulpgc.pamn.dominio.data.progress.ProgressDatabase/4.json`, `MIGRATION_2_3` y `MIGRATION_3_4`, con `ON DELETE CASCADE` hacia `enrollments`) y sin borrado destructivo (futuros cambios exigen `Migration`). El fichero es `gradus-progress.db`; los tests pasan otro nombre | *Factory method* |
+| `ProgressDatabase` y `create(context, name = DATABASE_NAME)` | Versión **5** (`enrollments` con `paused`, `paused_updated_at` y `pause_pending`, `mastered_modules`, `course_copies`, `course_drafts` y `course_reminders` con `updated_at` y `pending`), **esquema congelado** (`exportSchema = true`, `app/schemas/es.ulpgc.pamn.dominio.data.progress.ProgressDatabase/5.json`, `MIGRATION_2_3`, `MIGRATION_3_4` y `MIGRATION_4_5` minimalista de 4 `ALTER TABLE` sin *backfill*) y sin borrado destructivo. El fichero es `gradus-progress.db`; los tests pasan otro nombre | *Factory method* |
 
 Paquete `app/.../data/course/` (copias locales de cursos en Room; solo Android, desde 12b-1):
 
@@ -171,20 +172,28 @@ Cómo está hecho `RoomProgressStore` (7b, 7c y B4):
   con ese `userId`. Sin sesión emite el vacío y termina sin abrir la consulta. Room vuelve a consultar
   con cualquier cambio en la tabla (otro curso, otro usuario): `distinctUntilChanged` no deja pasar el
   valor repetido.
-- **`pending(userId)`** (no lee la sesión: decisión 11) = `dao.pendingRows(userId).toSnapshot()`. Dos
-  lecturas en una transacción (las dos ven el mismo estado):
-  - las inscripciones del usuario con `pending = 1` **o** con `EXISTS` algún módulo suyo con `pending = 1`;
-  - los módulos del usuario con `pending = 1`.
-  Así un módulo pendiente va dentro de su inscripción aunque ya estuviera subida, y solo con los pendientes.
+- **`pending(userId)`** (no lee la sesión: decisión 11) = `dao.pendingRows(userId).toSnapshot()`. Tres
+  lecturas en una transacción (todas ven el mismo estado):
+  - las inscripciones del usuario con `pending = 1`, `pause_pending = 1`, `EXISTS` algún módulo suyo con
+    `pending = 1` **o** `EXISTS` su recordatorio con `pending = 1` (solo se incluye `pause` en la instantánea
+    si `pause_pending = 1`);
+  - los módulos del usuario con `pending = 1`;
+  - los recordatorios del usuario con `pending = 1`.
+  Así cada módulo, pausa o recordatorio pendiente viaja dentro de su inscripción aunque la inscripción ya
+  estuviera subida, y un `pause = null` / `reminder = null` indica «sin cambio que subir».
 - **`settle(userId, sent, remote)`** = `dao.settle(sent.toRows(userId), remote.toRows(userId))`, **una sola
-  transacción** (`@Transaction` en un método con cuerpo del DAO; sin `room-ktx`), en este orden:
-  1. por cada inscripción y cada módulo de `sent`, `UPDATE … SET pending = 0 WHERE` su clave (usuario,
-     curso; usuario, curso, módulo): por clave, nunca por fecha; si no existe, no cambia nada;
-  2. por cada inscripción de `remote` y **después** cada módulo (por la clave foránea), `INSERT OR IGNORE`
-     con `pending = 0` y `UPDATE … SET fecha = MIN(fecha, :remota) WHERE` su clave (la más antigua; el
-     `pending` de lo que ya estaba no cambia).
-  Nunca `DELETE`. Idempotente (repetir cada sentencia da lo mismo). Si algo lanza a mitad, se deshace
-  todo. Los `Flow` emiten lo fusionado porque Room avisa al terminar la transacción.
+  transacción** (`@Transaction` en un método con cuerpo del DAO; sin `room-ktx`, apoyado en `ProgressSettle.kt`),
+  en este orden:
+  1. por cada inscripción y cada módulo de `sent`, `UPDATE … SET pending = 0 WHERE` su clave (nunca por
+     fecha); para cada pausa y recordatorio de `sent`, solo se limpia `pause_pending = 0` / `pending = 0`
+     si el `updated_at` local sigue coincidiendo con el enviado (`AND updated_at = :sentUpdatedAt`), para
+     proteger ediciones locales hechas mientras viajaba la petición HTTP;
+  2. por cada inscripción de `remote`, después cada módulo y cada recordatorio (por las claves foráneas),
+     `INSERT OR IGNORE` con `pending = 0`, `UPDATE` de fecha mínima (`MIN`) para inscripción y módulos, y
+     fusión LWW con `mergePause` / `mergeReminder` para pausa y recordatorio (si gana `remote`, sobrescribe
+     y pone `pending = 0`; si gana el local, no toca ni el valor ni `pending`).
+  Nunca `DELETE`. Idempotente. Si algo lanza a mitad, se deshace todo. Los `Flow` emiten lo fusionado
+  porque Room avisa al terminar la transacción.
 - **Sin UPSERT** (`INSERT … ON CONFLICT DO UPDATE`): necesita SQLite 3.24 y Android 10 (`minSdk` 29) trae
   la 3.22. Tampoco `@Upsert` de Room: reescribe la fila entera, `pending` incluido.
 - **Tests** (`app/src/androidTest/.../data/progress/`, base en memoria): `RoomEnrollmentTest`,
@@ -272,7 +281,9 @@ Reglas que nunca se rompen (p. ej. no hay módulo dominado sin inscripción).
   borra `course_copies`, notas ni entregas con foto.
 - **Un módulo pendiente está dominado:** `pendingModules ⊆ mastered.keys` (los tests lo comprueban
   donde se marca y donde se fusiona).
-- **La cola se vacía por clave, nunca por fecha** (el servidor redondea a microsegundos). Lo que
+- **La cola de inscripciones y módulos se vacía por clave, nunca por fecha** (el servidor trunca a
+  microsegundos). Para pausa y recordatorio (LWW), `settle` solo limpia `pending` si el `updatedAt`
+  local sigue coincidiendo con el enviado (`sent`), para no descartar ediciones hechas en vuelo. Lo que
   `sent` tenga y el móvil no, se ignora.
 - **La fusión es unión y gana la fecha más antigua**, en los dos sentidos. Nunca borra nada local ni
   cambia la marca de pendiente de lo que ya estaba: lo pendiente que también llega del servidor sigue
@@ -300,13 +311,19 @@ Reglas que nunca se rompen (p. ej. no hay módulo dominado sin inscripción).
 
 ## Recordatorios
 
-- `ReminderStore` es el puerto; `RoomReminderStore` lo implementa sobre `course_reminders`.
+- `ReminderStore` es el puerto; `RoomReminderStore` lo implementa sobre `course_reminders` (guardando
+  `updated_at` en nanosegundos y `pending = true` en cada mutación local).
 - Casos de uso de `course/reminder/`: `ToggleCourseReminder`, `RecordCoursePractice`,
-  `ToggleCoursePause` y `ChangeReminderTime`. Los cuatro reprograman la alarma (`SyncReminderSchedule`):
-  la interfaz no llama a `sync()` tras usarlos.
-- `ReminderModule` (*Facade*) comparte un solo almacén y un solo `SyncReminderSchedule`.
-- La alarma es el trabajo único de WorkManager `course-reminders`.
-- Detalle y decisiones: [`tareas/recordatorios.md`](tareas/recordatorios.md).
+  `ToggleCoursePause` y `ChangeReminderTime`. Los cuatro fijan `updatedAt = clock.now().truncateToMicros()`,
+  reprograman la alarma (`SyncReminderSchedule`) y, solo cuando cambia el estado, llaman a
+  `ProgressSyncTrigger.requestSync()`: la interfaz no llama ni a `sync()` ni a `progressSync.requestSync()`.
+- `ReminderModule` (*Facade*) comparte un solo almacén, un solo `SyncReminderSchedule` y recibe el
+  `ProgressSyncTrigger` desde `AppContainer` (sin añadir propiedades nuevas al contenedor).
+- La alarma es el trabajo único de WorkManager `course-reminders`, y `ProgressSyncWorker` la reprograma
+  automáticamente tras cada `SessionSyncResult.Finished(Synced)` para reflejar pausas y recordatorios
+  llegados desde otro dispositivo.
+- Detalle y decisiones: [`tareas/recordatorios.md`](tareas/recordatorios.md) y
+  [`tareas/sincronizacion-recordatorios.md`](tareas/sincronizacion-recordatorios.md).
 
 ## Contrato ↔ DTO
 
@@ -316,24 +333,24 @@ Código: `course/progress/http/` (`ProgressDtos.kt` y `ProgressDtoMappers.kt`). 
 estado y los desenlaces son del gateway (`HttpProgressGateway`, mismo paquete).
 
 **Petición** (`encodeSyncRequest`):
-- Todos los campos se escriben, también `"mastered":[]`. Los DTO **no tienen valores por defecto** y el
-  `Json` lleva `encodeDefaults = true` (refuerzo: si alguien añade un valor por defecto, no deja de
-  escribirse y el servidor no responde 400).
+- Todos los campos se escriben, también `"mastered":[]`, `"pause":null` y `"reminder":null`. Los DTO
+  **no tienen valores por defecto** y el `Json` lleva `encodeDefaults = true` y `explicitNulls = true`
+  (el servidor exige todas las claves y responde `400 MALFORMED_BODY` si falta alguna).
 - Las fechas van con `Instant.toString()`: UTC con `Z`. Con nanosegundos, se escriben todos; el servidor
-  redondea a microsegundos.
-- Lo dominado va dentro de su inscripción (la forma de `ProgressSnapshot`).
+  **trunca** a microsegundos (y recorta al presente las fechas pasadas, pero **no** `reminder.nextDueAt`).
+- Lo dominado, la pausa y el recordatorio van dentro de su inscripción (la forma de `ProgressSnapshot`).
 
 **Respuesta 200** (`decodeSyncResponse`):
 
 | Contrato | En la app |
 |---|---|
-| `enrollments[]` (`courseId`, `enrolledAt`, `mastered[]`) | `SyncResponse.remote` (`ProgressSnapshot`); `courseId` tal cual llega |
-| Fechas con 0, 3 o 6 decimales | `Instant.parse` las acepta todas |
+| `enrollments[]` (`courseId`, `enrolledAt`, `mastered[]`, `pause`, `reminder`) | `SyncResponse.remote` (`ProgressSnapshot`); `courseId` tal cual llega |
+| Fechas con 0, 3 o 6 decimales (`nextDueAt` futura intacta) | `Instant.parse` las acepta todas |
 | `skipped[]` sin `moduleId` **o con `"moduleId": null`** | `SkippedProgress.WholeEnrollment(courseId, code)` |
 | `skipped[]` con `moduleId` (también `""` y `" "`) | `SkippedProgress.SingleModule(courseId, moduleId, code)` |
 | `code` | Texto: la app no depende de los códigos |
 | Campos desconocidos | Se ignoran en todos los niveles |
-| Falta un campo obligatorio, vale `null`, tipo equivocado o fecha inválida | `null` (no se puede leer) |
+| Falta un campo obligatorio, vale `null` sin poder, tipo equivocado, fecha o invariante de recordatorio inválido | `null` (no se puede leer) |
 | JSON roto, cuerpo vacío o no JSON | `null` |
 
 - Obligatorio es todo salvo `moduleId` en `skipped`. Estricto en `enrollments`; tolerante con lo
@@ -342,8 +359,9 @@ estado y los desenlaces son del gateway (`HttpProgressGateway`, mismo paquete).
   hacer ilegible la respuesta por un campo que nadie usa impediría `settle` y vaciar la cola.
 - `decodeSyncResponse` captura `IllegalArgumentException` (de ella heredan `SerializationException` y
   el error de fecha): nunca sale una excepción hacia fuera.
-- Quien use el resultado no debe emparejar lo enviado con lo recibido por fecha (el servidor redondea):
-  se empareja por clave (`settle`).
+- Quien use el resultado no debe emparejar inscripciones ni módulos por fecha (el servidor trunca a
+  microsegundos): se emparejan por clave (`settle`). Para pausa y recordatorio, `settle` compara
+  `updatedAt` local contra `sent` (los dos en nanosegundos de Room) y fusiona `remote` con LWW.
 
 **Estados → desenlaces** (`HttpProgressGateway`; mira primero el estado y solo lee el cuerpo en el 200):
 
@@ -451,7 +469,7 @@ estado y los desenlaces son del gateway (`HttpProgressGateway`, mismo paquete).
 - **Gradle con DataStore (11b) y WorkManager (13b-1):** `datastore = "1.3.0"` (`androidx-datastore`), `work = "2.12.0"` (`androidx-work-runtime` y `androidx-work-testing`) en `gradle/libs.versions.toml`, e `implementation(libs.androidx.datastore)`, `implementation(libs.androidx.work.runtime)` y `androidTestImplementation(libs.androidx.work.testing)` en `app/build.gradle.kts`.
 - **`app/.../data/AppContainer.kt`, progreso, copias y notas (desde 7d; WorkManager 13b; copias 12b; merge `dev/joel`; baja B4):**
   `private var appContext: Context?`, `private fun requireContext()` y `fun init(context)` (solo cuenta la
-  primera llamada, desde `GradusApplication.onCreate`). Hay dos bases Room separadas: `progressDatabase` (`ProgressDatabase` v4 en `gradus-progress.db`, compartida entre `progress`, `courseGateway` con `OfflineCourseGateway` + `RoomCourseCopyStore` y `courseDraftStore`) y `database` (`GradusDatabase` en `gradus.db` para `notesStore`). Encima de `progress`: `val progressStore: ProgressStore`, `val enrollmentStore: EnrollmentStore`, `val sessionProgressSync: SessionProgressSync` y `val unenrollFromCourse: UnenrollFromCourse` (tienen que salir del **mismo** `ProgressModule`; lo comprueba `AppContainerTest`). `val progressSync: ProgressSyncRequester` usa `WorkSyncRequester`, y `val courseCopy: CourseCopyRequester` usa `CourseCopyLauncher(courseGateway, appScope)`. La sesión usa una **única** instancia de `DataStoreSessionStore` (`persistentSessions`) envuelta en `sessionMonitor: SessionMonitor`, expuesto como `sessionStore: SessionStore`, `sessionSignOut: SessionSignOut` y `sessionUpdates: Flow<SessionUpdate>`. Todo lo que usa `Context` pasa por `requireContext()` (lo comprueban `AppContainerInitTest` y `AppContainerTest`).
+  primera llamada, desde `GradusApplication.onCreate`). Hay dos bases Room separadas: `progressDatabase` (`ProgressDatabase` v5 en `gradus-progress.db`, compartida entre `progress`, `courseGateway` con `OfflineCourseGateway` + `RoomCourseCopyStore` y `courseDraftStore`) y `database` (`GradusDatabase` en `gradus.db` para `notesStore`). Encima de `progress`: `val progressStore: ProgressStore`, `val enrollmentStore: EnrollmentStore`, `val sessionProgressSync: SessionProgressSync` y `val unenrollFromCourse: UnenrollFromCourse` (tienen que salir del **mismo** `ProgressModule`; lo comprueba `AppContainerTest`). `val progressSync: ProgressSyncRequester` usa `WorkSyncRequester` (también adaptado como `ProgressSyncTrigger` para `ReminderModule`), y `val courseCopy: CourseCopyRequester` usa `CourseCopyLauncher(courseGateway, appScope)`. La sesión usa una **única** instancia de `DataStoreSessionStore` (`persistentSessions`) envuelta en `sessionMonitor: SessionMonitor`, expuesto como `sessionStore: SessionStore`, `sessionSignOut: SessionSignOut` y `sessionUpdates: Flow<SessionUpdate>`. Todo lo que usa `Context` pasa por `requireContext()` (lo comprueban `AppContainerInitTest` y `AppContainerTest`).
 - **`GradusApplication` y el manifiesto (7d):** `GradusApplication : Application` llama a
   `AppContainer.init(this)` en `onCreate`, y `AndroidManifest.xml` lleva `android:name=".GradusApplication"`
   (junto a `android:localeConfig="@xml/locales_config"` y el permiso `CAMERA`). Sin `GradusApplication`,

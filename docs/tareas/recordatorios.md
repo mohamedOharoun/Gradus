@@ -8,13 +8,13 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 
 ## Relevo
 
-- **Funcionalidad cerrada (2026-12-16).** Se puede activar el recordatorio de un curso, elegir algoritmo y hora en Ajustes, pausar cursos, ver «Recordatorios de hoy» y «Cursos pausados» en Inicio, y abrir el curso desde el aviso. Todo es local del móvil.
+- **Funcionalidad cerrada (2026-12-16).** Se puede activar el recordatorio de un curso, elegir algoritmo y hora en Ajustes, pausar cursos, ver «Recordatorios de hoy» y «Cursos pausados» en Inicio, y abrir el curso desde el aviso. En la iteración inicial todo era local del móvil; la sincronización de pausa y recordatorios por curso (`3a`) se añadió después en `docs/tareas/sincronizacion-recordatorios.md`.
 - **Casos de uso (`AppContainer`):** `toggleCourseReminder`, `recordCoursePractice`, `changeReminderTime` y `toggleCoursePause`. Son `suspend` y **ya reprograman la alarma**: la interfaz no llama a `sync()`. La baja la reprograma `CourseDetailViewModel`.
 - **Alarma:** `ReminderModule` crea el único `SyncReminderSchedule`; el trabajo único es `course-reminders`. `GradusApplication` **no** debe llamar a `sync()`.
 - **Interfaz:** tarjeta del recordatorio en `ui/screens/detail/reminder/`, Inicio en `HomeUiBuilder.kt` y aviso → curso en `PendingCourseViewModel` y `pendingCourseAction`.
-- **Datos:** `ProgressDatabase` v4 (`4.json` congelado). Borrar la inscripción borra en cascada módulos dominados y recordatorio.
+- **Datos:** `ProgressDatabase` v4 (`4.json` congelado; ampliado a v5 en `sincronizacion-recordatorios.md`). Borrar la inscripción borra en cascada módulos dominados y recordatorio.
 - **Tests:** para no desinstalar la app, usar `adb shell am instrument`, no `connectedDebugAndroidTest`. Al subir la versión de la base de datos, pasar también `data.course`.
-- **Para seguir:** ver «Mejoras futuras». La primera (enseñar el próximo recordatorio en Inicio y en el camino) ya está hecha en `docs/tareas/mejoras-recordatorios.md`; queda pendiente la sincronización entre dispositivos.
+- **Para seguir:** ver «Mejoras futuras». La primera está hecha en `docs/tareas/mejoras-recordatorios.md` y el alcance `3a` de sincronización (pausa y recordatorios por curso) en `docs/tareas/sincronizacion-recordatorios.md`; queda pendiente solo `3b` (algoritmo y hora preferida por cuenta).
 
 ## Acuerdos de flujo
 
@@ -54,7 +54,7 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 ## Fuera de alcance
 
 - **Alcance 2 (repasos por pregunta/módulo):** registro inmutable de cada respuesta individual (`especificacion.md` §4.4), cuarto estado visual `NEEDS_REVIEW` en `ModuleState` / grafo y pantalla dedicada de sesión de repaso multi-módulo.
-- **Cambios en `backend/`:** ni recordatorios ni «Pausar curso» se sincronizan con el servidor en esta versión (son locales al dispositivo, igual que notas con cámara y etiquetas preferidas).
+- **Cambios en `backend/`:** ni recordatorios ni «Pausar curso» se sincronizan con el servidor en esta versión (son locales al dispositivo, igual que notas con cámara y etiquetas preferidas) (superado en [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md)).
 - **Botones manuales de autoevaluación** («Fácil / Bien / Difícil / Repetir») para marcar un recordatorio sin hacer ejercicios.
 - **Alarmas exactas al minuto (`AlarmManager` + `SCHEDULE_EXACT_ALARM` + `BOOT_COMPLETED`):** se usa `WorkManager` (ya en el proyecto, sin dependencias ni permisos de alarma exacta).
 - **Dependencias nuevas** en `gradle/libs.versions.toml` (ni `kotlinx-datetime`, ni librerías de FSRS, ni librerías de iconos).
@@ -88,7 +88,7 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
   - Al activar un recordatorio en un curso, su primer `nextDueAt` se fija para **mañana a la hora preferida** (`intervalDays = 1`). Reactivarlo conserva el historial y avisa en la fecha más tardía entre la que tenía y mañana a esa hora.
   - Al cambiar la hora (`ChangeReminderTime`), los recordatorios no vencidos del usuario pasan al mismo día local con la hora nueva, también los desactivados; los vencidos no se tocan.
   - Como `sharedLogic` (`commonMain`) no tiene `java.time.ZoneId`, el cálculo de «hoy + N días a la hora local `HH:mm` → `Instant`» vive detrás del puerto `LocalReminderClock` en `sharedLogic`, implementado en `app/data/reminder/AndroidLocalReminderClock.kt` con `java.time`.
-- **D5. Persistencia 100 % local en `ProgressDatabase` v4 (`MIGRATION_3_4`):**
+- **D5. Persistencia 100 % local en `ProgressDatabase` v4 (`MIGRATION_3_4`):** (superado en [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md))
   - Se sube `ProgressDatabase` de v3 a **v4** con migración explícita y esquema exportado `4.json` (sin borrado destructivo):
     1. `ALTER TABLE enrollments ADD COLUMN paused INTEGER NOT NULL DEFAULT 0`. `ProgressDao.settle` no sobrescribe `paused` (solo hace `INSERT OR IGNORE` + `UPDATE enrolled_at = MIN(...)`), así que la sincronización con el servidor conserva intacto el estado pausado local.
     2. Reconstruir `mastered_modules` añadiendo `ON DELETE CASCADE` en su clave ajena hacia `enrollments` (cierra la deuda prevista en `MasteredModuleEntity.kt:15`).
@@ -122,7 +122,7 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 |---|---|---|
 | **Dominio** *(modelos y reglas puras + Strategy)* | `sharedLogic/src/commonMain/.../course/reminder/`, `home/`, `settings/` | `ReminderAlgorithm`, `ReviewGrade`, `ReminderTime`, `MemoryState`, `ReminderState`, `CourseReminder`, `ReminderScheduler` (*Strategy*), `Sm2Scheduler`, `LeitnerScheduler`, `FsrsScheduler`, `ReminderSchedulers` (*Factory Method*), `reviewGrade()`, `adopt` / `adaptTo`, `dueReminders`, `nextTriggerInstant`, `HomeSummary` (con pausados) |
 | **Aplicación** *(casos de uso y puertos)* | `sharedLogic/src/commonMain/.../course/reminder/`, `course/progress/`, `settings/` | Puertos: `ReminderStore`, `CoursePauseStore`, `SettingsStore`, `LocalReminderClock`, `ReminderAlarmScheduler`. Casos de uso: `ToggleCourseReminder`, `RecordCoursePractice`, `ChangeReminderTime`, `ToggleCoursePause`, `SyncReminderSchedule` |
-| **Infraestructura** *(adaptadores salientes)* | `app/src/main/.../data/reminder/`, `data/progress/`, `data/` | `CourseReminderEntity`, `CourseReminderDao`, `RoomReminderStore`, `RoomProgressStore` (+ `CoursePauseStore`), `ProgressDatabase` v4 (`MIGRATION_3_4`), `ReminderModule`, `ClearUserReminders`, `SharedPreferencesSettingsStore`, `AndroidLocalReminderClock`, `AndroidReminderNotifier`, `ReminderNotificationChannel`, `ReminderWorker`, `WorkReminderScheduler` |
+| **Infraestructura** *(adaptadores salientes)* | `app/src/main/.../data/reminder/`, `data/progress/`, `data/` | `CourseReminderEntity`, `CourseReminderDao`, `RoomReminderStore`, `RoomProgressStore` (+ `CoursePauseStore`), `ProgressDatabase` v4 (`MIGRATION_3_4`) (superado en [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md)), `ReminderModule`, `ClearUserReminders`, `SharedPreferencesSettingsStore`, `AndroidLocalReminderClock`, `AndroidReminderNotifier`, `ReminderNotificationChannel`, `ReminderWorker`, `WorkReminderScheduler` |
 | **Interfaz** *(adaptadores entrantes)* | `app/src/main/.../ui/screens/{settings,detail,home,exercise}/`, `ui/navigation/`, `MainActivity.kt` | Sección de recordatorios y diálogos en Ajustes, control de pausa y recordatorio en Ficha del curso, actualización automática en `ExerciseViewModel`, tarjeta «Recordatorios de hoy» y sección «Cursos pausados» en Inicio, *deep-link* en `MainActivity` y `GradusNavHost` |
 
 ## Plan de tareas
@@ -269,7 +269,7 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 Anotadas también como deuda técnica en [`docs/analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.5 a II.3.7).
 
 - ~~**Ver el próximo recordatorio sin buscar el curso**~~ *(Hecho en [`mejoras-recordatorios.md`](mejoras-recordatorios.md), rama `dev/reminders-ux`)*: Inicio muestra el próximo recordatorio activo en la tarjeta «Continúa donde lo dejaste», y el camino añade el botón `ⓘ` y la píldora clicable de pausa/recordatorio para abrir la ficha (que sigue siendo el único lugar donde se edita).
-- **Sincronizar entre dispositivos** los recordatorios, la pausa, el algoritmo y la hora preferida. Hoy son locales del móvil; haría falta ampliar `POST /api/progress/sync` o un servicio nuevo en `backend/`.
+- ~~**Sincronizar entre dispositivos los recordatorios y la pausa** (`3a`)~~ *(Hecho en [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md), rama `dev/reminders-sync`)*: pausa y recordatorios por curso se sincronizan en `POST /api/progress/sync`. **Pendiente (`3b`):** sincronizar el algoritmo de repaso y la hora preferida por cuenta.
 
 ## Siguiente paso
 

@@ -40,19 +40,23 @@ desbloquea cuando se dominan sus prerrequisitos, y los repasos espaciados evitan
    (con un valor por defecto y, si hace falta, uno propio por módulo); ver §2.6 y §5 de
    `backend/docs/especificacion-cursos-v1.md`. El modelo va detrás de una interfaz para poder
    cambiarlo más adelante (por ejemplo, por BKT).
-4. Hoy se guardan por cuenta en Room (`ProgressDatabase` v4) las inscripciones, el **hecho** «módulo
+4. Hoy se guardan por cuenta en Room (`ProgressDatabase` v5) las inscripciones, el **hecho** «módulo
    dominado en la fecha Y» (no se recalcula si el autor cambia `minCorrect`), la pausa de cada
-   curso, los recordatorios y los borradores locales de cursos; el progreso se sincroniza con el
-   servidor mediante `POST /api/progress/sync` y WorkManager en segundo plano, y la baja de un curso
-   se ejecuta en línea con `DELETE /api/progress/enrollments/{courseId}`. Sigue pendiente el
-   registro inmutable de cada respuesta individual (pregunta, acierto, fecha): servirá para los
-   repasos por módulo, sin atarlo a SM-2 (ver `tareas/seguimiento-progreso.md`).
+   curso, los recordatorios y los borradores locales de cursos; el progreso —incluidas la pausa y los
+   recordatorios por curso— se sincroniza con el servidor mediante `POST /api/progress/sync` y
+   WorkManager en segundo plano, y la baja de un curso se ejecuta en línea con
+   `DELETE /api/progress/enrollments/{courseId}`. Sigue pendiente el registro inmutable de cada
+   respuesta individual (pregunta, acierto, fecha): servirá para los repasos por módulo, sin atarlo
+   a SM-2 (ver `tareas/seguimiento-progreso.md`).
 5. Si se falla el repaso de un módulo dominado, se marca como «necesita repaso», pero **no** se
    vuelven a bloquear los módulos que dependen de él. *(Decisión provisional.)*
 6. Las tarjetas autoevaluadas (cuando existan, ver §7) cuentan para los repasos, pero no para
    desbloquear módulos.
-7. Hoy hay recordatorios **por curso** (`tareas/recordatorios.md`):
-   - Los activa el estudiante y son locales del móvil.
+7. Hoy hay recordatorios **por curso** (`tareas/recordatorios.md` y
+   `tareas/sincronizacion-recordatorios.md`):
+   - Los activa el estudiante y se sincronizan entre dispositivos junto con la pausa del curso en
+     `POST /api/progress/sync` (activado/desactivado, próxima fecha e historial SM-2/Leitner/FSRS;
+     fusión *last-write-wins*). El algoritmo y la hora preferida siguen siendo locales del móvil.
    - El algoritmo (SM-2, Leitner o FSRS) y la hora preferida se eligen en Ajustes.
    - Con el recordatorio activado, la fecha se recalcula sola al terminar un módulo (con prueba de
      dominio, se apruebe o no, o sin ella), sin botones de autoevaluación. Aprobar antes de que
@@ -112,7 +116,7 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
     (módulos o ejercicios eliminados).
   - Cuatro estados: **Publicado**, **Aceptado** (listo para publicar), **Pendiente** (en espera de
     red para validarse o publicarse en segundo plano) y **Rechazado** (con errores de validación).
-  - Los borradores se guardan localmente por cuenta en Room (`ProgressDatabase` v4, con el JSON
+  - Los borradores se guardan localmente por cuenta en Room (`ProgressDatabase` v5, con el JSON
     como fichero privado), se completan en segundo plano con WorkManager al recuperar la conexión
     (con aviso en pantalla si falta red o caduca la sesión) y se borran al eliminar la cuenta.
   - Filtro desplegable por estado con contadores (conservado entre pestañas), papelera con
@@ -147,8 +151,8 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
     Ajustes ›»** para ir a la pestaña Ajustes. En Android 13 o posterior pide permiso de
     notificaciones al activarla; sin permiso, el recordatorio sigue activo y se ve en Inicio.
   - **«Darse de baja»** (en línea, con diálogo destructivo de confirmación): confirma contra el
-    servidor (`DELETE /api/progress/enrollments/{courseId}`), borra la inscripción y los módulos
-    dominados de esa cuenta en servidor y móvil, y el recordatorio en el móvil (sin borrar notas con
+    servidor (`DELETE /api/progress/enrollments/{courseId}`), borra la inscripción, los módulos
+    dominados, la pausa y el recordatorio de esa cuenta en servidor y móvil (sin borrar notas con
     cámara, entregas con foto ni la copia local del curso) y devuelve la ficha al estado no
     inscrito. Si no hay conexión o el servidor falla, avisa dentro del diálogo y no borra nada.
 - **Camino del curso:**
@@ -263,8 +267,8 @@ Previstos para versiones posteriores del formato:
 |---|---|
 | Kotlin nativo | App en Kotlin con Jetpack Compose; la lógica, en Kotlin puro |
 | API del dispositivo | Cámara (CameraX, dentro de la app) para fotografiar apuntes y asociarlos a módulos, y para entregar los ejercicios con foto |
-| SQLite | Room: `ProgressDatabase` v4 (`gradus-progress.db`) para inscripciones, pausa de cursos, recordatorios, módulos dominados por cuenta, copias locales de cursos sin conexión y borradores locales de cursos (con el JSON como fichero privado), y `GradusDatabase` (`gradus.db`) para las notas con cámara (fotos como ficheros; en la base de datos, su ruta, curso, módulo, fecha y pie). Pendiente: registro de respuestas. Además, la sesión se guarda cifrada con DataStore y Android Keystore |
-| Backend | Anillo 2: servidor Javalin (Java) con PostgreSQL: cuentas, catálogo, subida validada, descarga, entregas con foto, progreso (`POST /api/progress/sync` y `DELETE /api/progress/enrollments/{courseId}`) y valoraciones. La app lo llama con Ktor Client desde `sharedLogic` y sincroniza en segundo plano con WorkManager |
+| SQLite | Room: `ProgressDatabase` v5 (`gradus-progress.db`) para inscripciones, pausa de cursos, recordatorios (con cola de sincronización), módulos dominados por cuenta, copias locales de cursos sin conexión y borradores locales de cursos (con el JSON como fichero privado), y `GradusDatabase` (`gradus.db`) para las notas con cámara (fotos como ficheros; en la base de datos, su ruta, curso, módulo, fecha y pie). Pendiente: registro de respuestas. Además, la sesión se guarda cifrada con DataStore y Android Keystore |
+| Backend | Anillo 2: servidor Javalin (Java) con PostgreSQL: cuentas, catálogo, subida validada, descarga, entregas con foto, progreso —inscripciones, módulos dominados, pausa y recordatorios por curso— (`POST /api/progress/sync` y `DELETE /api/progress/enrollments/{courseId}`) y valoraciones. La app lo llama con Ktor Client desde `sharedLogic` y sincroniza en segundo plano con WorkManager |
 
 ## 9. Plan por anillos
 

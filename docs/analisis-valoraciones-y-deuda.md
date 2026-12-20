@@ -331,9 +331,10 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 #### 6. ~~Si falla la limpieza local al eliminar la cuenta, no se cierra la sesión~~ *(Resuelto el 2026-12-20 en `dev/reminders-ux`)*
 - Aisladas `clearUserDrafts` y `clearUserReminders` en `DeleteAccountViewModel` (`e9c94ae`), relanzando siempre `CancellationException`, para que un fallo de limpieza local no impida cerrar la sesión.
 
-#### 7. Recordatorios y pausa no se sincronizan entre dispositivos *(Severidad: Baja — deuda deliberada)*
-- **Qué ocurre hoy:** recordatorios, pausa, algoritmo y hora preferida son locales del móvil. Al cambiar de móvil se pierden, aunque el progreso sí se recupera.
-- **Solución concreta:** ampliar `POST /api/progress/sync` o crear un servicio nuevo en `backend/`.
+#### 7. Recordatorios y pausa no se sincronizan entre dispositivos *(Severidad: Baja — **3a resuelto** el 2026-12-20 en `dev/reminders-sync`; **3b pendiente**)*
+- **Resuelto (`3a` — `dev/reminders-sync`, commits `998cf96`, `b634351`, `a7a9b05`, `24e8fae`, `4f72a59`, `6555898`):** pausa y recordatorios por curso (activado/desactivado, `nextDueAt` e historial SM-2/Leitner/FSRS) se sincronizan en `POST /api/progress/sync` con fusión LWW, `ProgressDatabase` v5 y reprogramación automática de `course-reminders` tras sincronizar (`docs/tareas/sincronizacion-recordatorios.md`).
+- **Pendiente (`3b`):** el algoritmo de repaso y la hora preferida siguen siendo locales del móvil (`SharedPreferencesSettingsStore`).
+- **Solución concreta para `3b`:** añadir migración `011` en `users`, `reminderSettings` en `POST /api/progress/sync` y preferencias por cuenta.
 
 #### 8. Contraste insuficiente (4.29:1) en `course_progress` de `CourseHeader.kt` *(Severidad: Baja — accesibilidad, preexistente)*
 - **Ubicación:** `app/src/main/java/es/ulpgc/pamn/dominio/ui/screens/course/CourseHeader.kt`.
@@ -363,4 +364,4 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 | **5** | **Antes de añadir más pantallas o entregar PAMN** | ~~Enseñar el próximo recordatorio en Inicio y en el camino (II.3.5)~~ y ~~cerrar la sesión aunque falle la limpieza al eliminar la cuenta (II.3.6)~~ *(resueltos en `dev/reminders-ux`, 2026-12-20)*; **pendiente:** agrupar `AppContainer` en módulos; revisar `GradusDatabase` (`exportSchema`) | Medio |
 | **6** | **Al introducir CI/CD o antes de «Mejor valorados»** | Extraer montaje de rutas de `App.main` + tests de integración JDBC; decidir estrategia SQL/desnormalización para «Mejor valorados»; manejador uniforme 413 | Medio-Alto |
 | **7** | **Limpieza puntual / cierre del proyecto** | Unificar `courseNotFound` en backend; limpiar plantilla KMP (`gradus/`); verificar sincronización visual en Yaak | Bajo |
-| **8** | **Solo si hace falta usar varios móviles** | Sincronizar recordatorios, pausa y preferencias con el backend (II.3.7) | Medio-Alto |
+| **8** | **Solo si hace falta usar varios móviles** | ~~Sincronizar recordatorios y pausa por curso (`3a`, resuelto en `dev/reminders-sync`, 2026-12-20)~~; **pendiente (`3b`):** sincronizar algoritmo de repaso y hora preferida por cuenta (II.3.7) | Bajo-Medio |
