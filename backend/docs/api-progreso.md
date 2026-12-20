@@ -137,7 +137,7 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
 10. **Rangos del recordatorio** (los mismos en el servidor, en los `CHECK` de la base de datos y en la
     app): `repetitions >= 0`; `lapses >= 0`; `intervalDays` de 1 a 36 500; `easeFactor >= 1.3` y finito;
     `leitnerBox` de 0 a 4; `fsrsStability` y `fsrsDifficulty` los dos `null` o los dos presentes, con
-    `fsrsStability >= 0.01` y finito, y `fsrsDifficulty` de 1.0 a 10.0.
+    `fsrsStability` de 0.01 a 36 500, y `fsrsDifficulty` de 1.0 a 10.0.
 11. **Pausa: gana el cambio más reciente.** Cualquier pausa gana a ninguna. Entre dos, la de `updatedAt`
     mayor; en empate exacto queda `paused = true` si alguna de las dos lo es.
 12. **Recordatorio: gana el cambio más reciente.** Cualquier recordatorio gana a ninguno. Entre dos, el

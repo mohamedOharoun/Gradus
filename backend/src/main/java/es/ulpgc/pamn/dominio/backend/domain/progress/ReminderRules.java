@@ -32,8 +32,8 @@ final class ReminderRules {
                         rule(Double.isFinite(easeFactor) && easeFactor >= 1.3,
                                 "reminder.easeFactor debe ser un número finito desde 1.3."),
                         rule(leitnerBox >= 0 && leitnerBox <= 4, "reminder.leitnerBox debe estar entre 0 y 4."),
-                        rule(fsrs.map(memory -> Double.isFinite(memory.stability()) && memory.stability() >= 0.01)
-                                .orElse(true), "reminder.fsrsStability debe ser un número finito desde 0.01."),
+                        rule(fsrs.map(memory -> memory.stability() >= 0.01 && memory.stability() <= 36_500)
+                                .orElse(true), "reminder.fsrsStability debe estar entre 0.01 y 36500."),
                         rule(fsrs.map(memory -> memory.difficulty() >= 1.0 && memory.difficulty() <= 10.0)
                                 .orElse(true), "reminder.fsrsDifficulty debe estar entre 1.0 y 10.0."))
                 .flatMap(Optional::stream)

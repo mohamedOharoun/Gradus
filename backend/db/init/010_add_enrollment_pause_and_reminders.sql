@@ -60,7 +60,7 @@ ALTER TABLE course_reminders
         CHECK ((fsrs_stability IS NULL) = (fsrs_difficulty IS NULL)),
     DROP CONSTRAINT IF EXISTS course_reminders_fsrs_stability_range,
     ADD CONSTRAINT course_reminders_fsrs_stability_range
-        CHECK (fsrs_stability >= 0.01 AND fsrs_stability < 'Infinity'),
+        CHECK (fsrs_stability BETWEEN 0.01 AND 36500),
     DROP CONSTRAINT IF EXISTS course_reminders_fsrs_difficulty_range,
     ADD CONSTRAINT course_reminders_fsrs_difficulty_range
         CHECK (fsrs_difficulty BETWEEN 1.0 AND 10.0);

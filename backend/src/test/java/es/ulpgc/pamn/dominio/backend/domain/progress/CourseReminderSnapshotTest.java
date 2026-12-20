@@ -80,8 +80,8 @@ class CourseReminderSnapshotTest {
 
     @Test
     void fsrsStabilityLimits() {
-        assertValid(aReminder().fsrs(0.01, 5.0));
-        assertInvalid(aReminder().fsrs(0.009, 5.0), aReminder().fsrs(Double.NaN, 5.0),
+        assertValid(aReminder().fsrs(0.01, 5.0), aReminder().fsrs(36_500.0, 5.0));
+        assertInvalid(aReminder().fsrs(0.009, 5.0), aReminder().fsrs(36_500.01, 5.0), aReminder().fsrs(Double.NaN, 5.0),
                 aReminder().fsrs(Double.POSITIVE_INFINITY, 5.0), aReminder().fsrs(Double.NEGATIVE_INFINITY, 5.0));
     }
 

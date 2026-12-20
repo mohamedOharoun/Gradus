@@ -124,6 +124,7 @@ BEGIN
             ('course_reminders', 'fsrs_stability = NULL', 'course_reminders_fsrs_pair'),
             ('course_reminders', 'fsrs_difficulty = NULL', 'course_reminders_fsrs_pair'),
             ('course_reminders', 'fsrs_stability = 0.009', 'course_reminders_fsrs_stability_range'),
+            ('course_reminders', 'fsrs_stability = 36500.01', 'course_reminders_fsrs_stability_range'),
             ('course_reminders', 'fsrs_stability = ''NaN''', 'course_reminders_fsrs_stability_range'),
             ('course_reminders', 'fsrs_stability = ''Infinity''', 'course_reminders_fsrs_stability_range'),
             ('course_reminders', 'fsrs_difficulty = 0.9', 'course_reminders_fsrs_difficulty_range'),
@@ -151,7 +152,7 @@ UPDATE course_reminders
         fsrs_stability = 0.01, fsrs_difficulty = 1.0
     WHERE user_id = 'aaaaaaaa-0000-0000-0000-000000000000';
 UPDATE course_reminders
-    SET interval_days = 36500, leitner_box = 4, fsrs_difficulty = 10.0
+    SET interval_days = 36500, leitner_box = 4, fsrs_stability = 36500, fsrs_difficulty = 10.0
     WHERE user_id = 'aaaaaaaa-0000-0000-0000-000000000000';
 \echo 'OK 5: valores límite admitidos'
 
