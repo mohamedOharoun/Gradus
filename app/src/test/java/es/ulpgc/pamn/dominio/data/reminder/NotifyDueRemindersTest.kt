@@ -24,6 +24,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 
 // La lógica del ReminderWorker (recordatorios.md, D7 y 4b) con almacenes en memoria. La alarma y el
 // notificador falsos apuntan en el MISMO registro, para comprobar también el orden.
@@ -122,7 +123,7 @@ class NotifyDueRemindersTest {
     fun `a paused course is not notified`() = runTest {
         val fixture = Fixture().loggedIn()
         fixture.remind("graphs", due = NOW - 1.hours, title = "Grafos")
-        fixture.pauses.setPaused("graphs", paused = true)
+        fixture.pauses.setPause("graphs", EnrollmentPause(true, REMINDER_EDITED_AT))
 
         fixture.notify.run()
 
@@ -260,7 +261,7 @@ private class Fixture(
     // copia local válida a través de OfflineCourseGateway (decodeCourseVersion es internal).
     suspend fun remind(courseId: String, due: Instant, title: String?, enabled: Boolean = true) {
         pauses.enroll(courseId)
-        reminders.update(courseId) { CourseReminder(courseId, enabled, ReminderState(nextDueAt = due)) }
+        reminders.update(courseId) { CourseReminder(courseId, enabled, ReminderState(nextDueAt = due), updatedAt = REMINDER_EDITED_AT) }
         if (title != null) {
             val course = demoCourse.copy(id = courseId, title = title)
             OfflineCourseGateway(FakeCourseGateway(listOf(course)), copies).course(courseId)

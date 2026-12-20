@@ -27,6 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.data.reminder.REMINDER_EDITED_AT
 
 // Los diálogos de «Recordatorios» en Ajustes (recordatorios.md, paso 5). Usa el caso de uso REAL
 // ChangeReminderTime con almacenes en memoria y la alarma que guarda las llamadas.
@@ -51,7 +52,7 @@ class SettingsViewModelRemindersTest {
 
     // 19:00 en Madrid del día siguiente (invierno: 18:00 UTC). No ha vencido a las 10:00 UTC de «hoy».
     private val dueTomorrow = Instant.parse("2026-12-16T18:00:00Z")
-    private val reminder = CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueTomorrow))
+    private val reminder = CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueTomorrow), updatedAt = REMINDER_EDITED_AT)
 
     private suspend fun seedReminder() {
         sessions.save(Session("token", "2026-12-17T10:00:00Z", ana))

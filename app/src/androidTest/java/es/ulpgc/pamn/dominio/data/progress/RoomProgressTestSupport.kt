@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.ulpgc.pamn.dominio.account.Account
 import es.ulpgc.pamn.dominio.account.InMemorySessionStore
 import es.ulpgc.pamn.dominio.account.Session
+import es.ulpgc.pamn.dominio.data.reminder.RoomReminderStore
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.Flow
@@ -47,12 +48,17 @@ class RoomProgressRule : ExternalResource() {
         private set
     val dao: ProgressDao get() = database.progressDao()
 
+    // El almacén de recordatorios sobre la misma base y las mismas sesiones (escribe course_reminders).
+    lateinit var reminders: RoomReminderStore
+        private set
+
     override fun before() {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
             ProgressDatabase::class.java,
         ).build()
         store = RoomProgressStore(database.progressDao(), sessions, clock)
+        reminders = RoomReminderStore(database.courseReminderDao(), sessions)
     }
 
     override fun after() = database.close()

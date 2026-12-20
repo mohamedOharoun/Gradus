@@ -159,6 +159,7 @@ object AppContainer {
             alarm = WorkReminderScheduler(WorkManager.getInstance(context)),
             localClock = AndroidLocalReminderClock(),
             notifier = AndroidReminderNotifier(context),
+            progressSync = { progressSync.requestSync() },
         )
     }
     val reminderStore: ReminderStore get() = reminders.reminderStore

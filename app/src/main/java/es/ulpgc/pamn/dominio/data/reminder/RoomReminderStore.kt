@@ -27,13 +27,15 @@ class RoomReminderStore(
 
     // La sesión se lee antes de abrir la transacción: sin sesión termina sin llamar a change.
     // Dentro de la transacción, si change devuelve otro courseId lanza IllegalArgumentException
-    // antes del upsert y no se escribe nada.
+    // antes del upsert y no se escribe nada. Si change devuelve un recordatorio igual al actual no se
+    // escribe (ni queda pendiente); si cambia, se guarda con pending = true (D1).
     override suspend fun update(courseId: String, change: (CourseReminder?) -> CourseReminder?) {
         val userId = sessions.current()?.account?.id ?: return
         dao.updateIfEnrolled(userId, courseId) { current ->
-            val changed = change(current?.toDomain()) ?: return@updateIfEnrolled null
+            val before = current?.toDomain()
+            val changed = change(before) ?: return@updateIfEnrolled null
             require(changed.courseId == courseId) { "change must keep the course id $courseId" }
-            changed.toEntity(userId)
+            if (changed == before) null else changed.toEntity(userId, pending = true)
         }
     }
 }

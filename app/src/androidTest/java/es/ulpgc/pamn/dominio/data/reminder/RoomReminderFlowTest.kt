@@ -162,5 +162,6 @@ class RoomReminderFlowTest {
         courseId = courseId,
         enabled = enabled,
         state = ReminderState(nextDueAt = START + days.days),
+        updatedAt = REMINDER_EDITED_AT,
     )
 }

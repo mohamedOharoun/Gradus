@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.data.reminder.REMINDER_EDITED_AT
 
 // Piezas comunes de CourseReminderViewModelTest y CourseReminderPermissionTest.
 
@@ -40,7 +41,7 @@ internal class ControlledReminderStore : ReminderStore {
     override suspend fun update(courseId: String, change: (CourseReminder?) -> CourseReminder?) = Unit
 }
 
-internal fun enabledReminder(dueAt: Instant = dueTomorrow) = CourseReminder("g", enabled = true, ReminderState(nextDueAt = dueAt))
+internal fun enabledReminder(dueAt: Instant = dueTomorrow) = CourseReminder("g", enabled = true, ReminderState(nextDueAt = dueAt), updatedAt = REMINDER_EDITED_AT)
 
 // El ViewModel con el caso de uso REAL ToggleCourseReminder, almacenes en memoria y la alarma que guarda las
 // llamadas. `store` sustituye al almacén del kit (ControlledReminderStore); el caso de uso sigue escribiendo

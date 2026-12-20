@@ -14,6 +14,7 @@ import es.ulpgc.pamn.dominio.course.Module
 import es.ulpgc.pamn.dominio.course.ModuleState
 import es.ulpgc.pamn.dominio.course.masteredCount
 import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.ModuleTap
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
@@ -100,7 +101,7 @@ private data class CourseSnapshot(
 private object NoPausesStore : CoursePauseStore {
     override fun paused(courseId: String): Flow<Boolean> = flowOf(false)
     override fun pausedCourseIds(): Flow<Set<String>> = flowOf(emptySet())
-    override suspend fun setPaused(courseId: String, paused: Boolean) = Unit
+    override suspend fun setPause(courseId: String, pause: EnrollmentPause) = Unit
 }
 
 private object NoRemindersStore : ReminderStore {

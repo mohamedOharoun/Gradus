@@ -23,6 +23,9 @@ import es.ulpgc.pamn.dominio.course.progress.ProgressSyncStore
 import es.ulpgc.pamn.dominio.course.progress.SessionProgressSync
 import es.ulpgc.pamn.dominio.course.progress.SyncOutcome
 import es.ulpgc.pamn.dominio.course.progress.SyncResponse
+import es.ulpgc.pamn.dominio.course.reminder.InMemoryReminderStore
+import es.ulpgc.pamn.dominio.course.reminder.SyncReminderSchedule
+import es.ulpgc.pamn.dominio.data.reminder.NoAlarm
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -56,7 +59,7 @@ class WorkSyncRequesterTest {
     private fun initWorkManager(sessionSync: SessionProgressSync, clock: Clock = Clock { FIXED_NOW }): WorkSyncRequester {
         val config = Configuration.Builder()
             .setExecutor(SynchronousExecutor())
-            .setWorkerFactory(ProgressSyncWorker.factory(sessionSync))
+            .setWorkerFactory(ProgressSyncWorker.factory(sessionSync, idleSchedule()))
             .setClock(clock)
             .build()
         WorkManagerTestInitHelper.initializeTestWorkManager(context, config)
@@ -231,6 +234,12 @@ private val ANA_SESSION = Session(
 )
 
 private fun emptySynced() = SyncOutcome.Synced(SyncResponse(ProgressSnapshot(emptyList()), emptyList()))
+
+// La alarma de recordatorios no es lo que se prueba aquí: una programación con alarma que no hace nada.
+private fun idleSchedule(): SyncReminderSchedule {
+    val sessions = InMemorySessionStore()
+    return SyncReminderSchedule(InMemoryReminderStore(sessions), InMemoryProgressStore(sessions), NoAlarm)
+}
 
 private class RequesterFixture(
     answer: suspend (Session, ProgressSnapshot) -> SyncOutcome = { _, _ -> emptySynced() },

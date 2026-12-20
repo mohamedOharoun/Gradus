@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
+import es.ulpgc.pamn.dominio.data.reminder.CourseReminderEntity
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 
@@ -50,6 +52,9 @@ interface ProgressDao {
     @Query("SELECT * FROM mastered_modules WHERE user_id = :userId")
     fun watchMasteredModules(userId: String): Flow<List<MasteredModuleEntity>>
 
+    @Query("SELECT * FROM course_reminders WHERE user_id = :userId")
+    fun watchCourseReminders(userId: String): Flow<List<CourseReminderEntity>>
+
     // Ids de todos los cursos en los que está inscrito el usuario. Como los otros Flow, se repite con
     // cualquier cambio en las tablas: RoomProgressStore filtra los valores iguales.
     @Query("SELECT course_id FROM enrollments WHERE user_id = :userId")
@@ -57,17 +62,26 @@ interface ProgressDao {
 
     // --- Sincronización (7c): lo usan pendingRows y settle, de abajo. ---
 
-    // Las inscripciones que hay que subir: las pendientes y las que tienen algún módulo pendiente (el
-    // contrato no admite módulos sueltos: van dentro de su inscripción aunque ya estuviera subida).
+    // Las inscripciones que hay que subir: las pendientes y las que tienen algún módulo, la pausa o el
+    // recordatorio pendientes (el contrato no admite nada suelto: van dentro de su inscripción aunque ya
+    // estuviera subida).
     @Query(
-        """SELECT * FROM enrollments WHERE user_id = :userId AND (pending = 1 OR EXISTS (
-               SELECT 1 FROM mastered_modules AS m WHERE m.user_id = enrollments.user_id
-               AND m.course_id = enrollments.course_id AND m.pending = 1))""",
+        """SELECT * FROM enrollments WHERE user_id = :userId AND (pending = 1 OR pause_pending = 1
+               OR EXISTS (SELECT 1 FROM mastered_modules AS m WHERE m.user_id = enrollments.user_id
+                          AND m.course_id = enrollments.course_id AND m.pending = 1)
+               OR EXISTS (SELECT 1 FROM course_reminders AS r WHERE r.user_id = enrollments.user_id
+                          AND r.course_id = enrollments.course_id AND r.pending = 1))""",
     )
     suspend fun enrollmentsToUpload(userId: String): List<EnrollmentEntity>
 
     @Query("SELECT * FROM mastered_modules WHERE user_id = :userId AND pending = 1")
     suspend fun pendingModules(userId: String): List<MasteredModuleEntity>
+
+    @Query("SELECT * FROM course_reminders WHERE user_id = :userId AND pending = 1")
+    suspend fun pendingReminders(userId: String): List<CourseReminderEntity>
+
+    @Query("SELECT * FROM course_reminders WHERE user_id = :userId AND course_id = :courseId")
+    suspend fun reminder(userId: String, courseId: String): CourseReminderEntity?
 
     // Sacar de la cola por clave, sin mirar fechas. Si la fila no existe, no cambia nada.
     @Query("UPDATE enrollments SET pending = 0 WHERE user_id = :userId AND course_id = :courseId")
@@ -78,6 +92,33 @@ interface ProgressDao {
             "WHERE user_id = :userId AND course_id = :courseId AND module_id = :moduleId",
     )
     suspend fun unqueueModule(userId: String, courseId: String, moduleId: String)
+
+    // La pausa / el recordatorio salen de la cola solo si su fecha de edición local es la enviada: una
+    // edición hecha mientras la petición viajaba tiene otra fecha y sigue pendiente (D3).
+    @Query(
+        "UPDATE enrollments SET pause_pending = 0 " +
+            "WHERE user_id = :userId AND course_id = :courseId AND paused_updated_at = :sentUpdatedAt",
+    )
+    suspend fun unqueuePause(userId: String, courseId: String, sentUpdatedAt: Instant)
+
+    @Query(
+        "UPDATE course_reminders SET pending = 0 " +
+            "WHERE user_id = :userId AND course_id = :courseId AND updated_at = :sentUpdatedAt",
+    )
+    suspend fun unqueueReminder(userId: String, courseId: String, sentUpdatedAt: Instant)
+
+    // Gana la pausa remota (LWW): sobrescribe valor y fecha y deja de estar pendiente.
+    @Query(
+        "UPDATE enrollments SET paused = :paused, paused_updated_at = :updatedAt, pause_pending = 0 " +
+            "WHERE user_id = :userId AND course_id = :courseId",
+    )
+    suspend fun overwritePause(userId: String, courseId: String, paused: Boolean, updatedAt: Instant)
+
+    // Gana el recordatorio remoto: se escribe la fila entera (pending = false). @Upsert de Room hace
+    // INSERT y, si choca con la clave, UPDATE (no usa la sintaxis de SQLite 3.24). Es seguro aquí: no
+    // borra la fila y course_reminders no tiene hijos. Sin inscripción, la clave foránea lanza.
+    @Upsert
+    suspend fun upsertReminder(reminder: CourseReminderEntity)
 
     // Quedarse con la fecha más antigua (MIN con dos argumentos da el menor; las fechas son
     // nanosegundos, que conservan el orden). pending no se toca.
@@ -93,31 +134,23 @@ interface ProgressDao {
     )
     suspend fun keepOlderMasteredDate(userId: String, courseId: String, moduleId: String, masteredAt: Instant)
 
-    // Lo pendiente del usuario. Las dos lecturas van en una transacción: ven el mismo estado, así que
-    // cada módulo pendiente tiene su inscripción en la otra lista.
+    // Lo pendiente del usuario. Las tres lecturas van en una transacción: ven el mismo estado (una foto
+    // consistente), así que cada módulo y cada recordatorio pendiente tiene su inscripción en la lista.
     @Transaction
     suspend fun pendingRows(userId: String): ProgressRows =
-        ProgressRows(enrollmentsToUpload(userId), pendingModules(userId))
+        ProgressRows(enrollmentsToUpload(userId), pendingModules(userId), pendingReminders(userId))
 
-    // settle en UNA transacción: si algo lanza, se deshace todo. Nunca DELETE.
-    // 1. sent sale de la cola por clave (de sent solo se usan las claves, nunca sus fechas).
-    // 2. remote se fusiona: lo que no está entra con su pending (false, de toRows); en lo que ya
-    //    estaba gana la fecha más antigua y su pending no cambia. Las inscripciones van antes que
-    //    los módulos por la clave foránea.
-    // Sin UPSERT (INSERT … ON CONFLICT DO UPDATE): necesita SQLite 3.24 y Android 10 trae la 3.22.
-    // Tampoco @Upsert de Room: reescribe la fila entera, pending incluido.
+    // settle en UNA transacción: si algo lanza, se deshace todo. Nunca DELETE. Patrón Unit of Work.
+    // 1. sent sale de la cola (unqueueSent, en ProgressSettle.kt).
+    // 2. remote se fusiona (mergeRemote): lo que no está entra con su pending a false (de toRows); en lo
+    //    que ya estaba gana la fecha más antigua y su pending no cambia; la pausa y el recordatorio van
+    //    por LWW. Orden: enrollments → mastered_modules → course_reminders (claves foráneas).
+    // Sin UPSERT manual (INSERT … ON CONFLICT DO UPDATE): necesita SQLite 3.24 y Android 10 trae la 3.22.
+    // Tampoco @Upsert en enrollments: reescribiría la fila entera, pending incluido.
     @Transaction
     suspend fun settle(sent: ProgressRows, remote: ProgressRows) {
-        sent.enrollments.forEach { unqueueEnrollment(it.userId, it.courseId) }
-        sent.modules.forEach { unqueueModule(it.userId, it.courseId, it.moduleId) }
-        remote.enrollments.forEach {
-            insertEnrollmentIfAbsent(it)
-            keepOlderEnrollmentDate(it.userId, it.courseId, it.enrolledAt)
-        }
-        remote.modules.forEach {
-            insertMasteredModuleIfAbsent(it)
-            keepOlderMasteredDate(it.userId, it.courseId, it.moduleId, it.masteredAt)
-        }
+        unqueueSent(sent)
+        mergeRemote(remote)
     }
 
     // --- Baja local y marcado protegido en transacción (B4) ---
@@ -140,20 +173,26 @@ interface ProgressDao {
 
     // --- Pausa local de cursos (recordatorios.md, D6 / 3b) ---
 
+    // Sin fecha (paused_updated_at nulo) no hay pausa guardada: el `paused` de v4 no cuenta.
     @Query(
-        "SELECT EXISTS(SELECT 1 FROM enrollments " +
-            "WHERE user_id = :userId AND course_id = :courseId AND paused = 1)",
+        "SELECT EXISTS(SELECT 1 FROM enrollments WHERE user_id = :userId AND course_id = :courseId " +
+            "AND paused = 1 AND paused_updated_at IS NOT NULL)",
     )
     fun watchPaused(userId: String, courseId: String): Flow<Boolean>
 
-    @Query("SELECT course_id FROM enrollments WHERE user_id = :userId AND paused = 1")
+    @Query(
+        "SELECT course_id FROM enrollments " +
+            "WHERE user_id = :userId AND paused = 1 AND paused_updated_at IS NOT NULL",
+    )
     fun watchPausedCourseIds(userId: String): Flow<List<String>>
 
-    // Un solo UPDATE: solo toca la fila si el valor cambia, no crea inscripción si no existe y
-    // deja intactos enrolled_at y pending.
+    // Un solo UPDATE: guarda estado y fecha y deja la pausa pendiente, pero solo si el estado cambia
+    // (la fecha no cuenta; sin pausa guardada, el estado actual es «no pausado»). No crea inscripción si
+    // no existe y deja intactos enrolled_at y pending.
     @Query(
-        "UPDATE enrollments SET paused = :paused " +
-            "WHERE user_id = :userId AND course_id = :courseId AND paused != :paused",
+        "UPDATE enrollments SET paused = :paused, paused_updated_at = :updatedAt, pause_pending = 1 " +
+            "WHERE user_id = :userId AND course_id = :courseId " +
+            "AND (CASE WHEN paused_updated_at IS NULL THEN 0 ELSE paused END) != :paused",
     )
-    suspend fun updatePaused(userId: String, courseId: String, paused: Boolean)
+    suspend fun updatePause(userId: String, courseId: String, paused: Boolean, updatedAt: Instant)
 }

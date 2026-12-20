@@ -29,6 +29,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.data.reminder.REMINDER_EDITED_AT
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 
 // Recordatorio del curso en «Continúa donde lo dejaste» (docs/tareas/mejoras-recordatorios.md, paso 2):
 // estado en HomeUiState y función pura continueReminderOf.
@@ -66,7 +68,7 @@ class HomeContinueReminderTest {
     )
 
     private suspend fun remind(courseId: String, dueIn: Duration, enabled: Boolean = true) =
-        reminders.update(courseId) { CourseReminder(courseId, enabled, ReminderState(nextDueAt = clock.time + dueIn)) }
+        reminders.update(courseId) { CourseReminder(courseId, enabled, ReminderState(nextDueAt = clock.time + dueIn), updatedAt = REMINDER_EDITED_AT) }
 
     private fun TestScope.opened(): HomeViewModel {
         val viewModel = HomeViewModel(sessions, store, store, reminders, FakeCourseGateway(listOf(graphs, kotlin)), clock)
@@ -169,7 +171,7 @@ class HomeContinueReminderTest {
     @Test
     fun `muted reminder returns null`() {
         val now = clock.time
-        val reminder = CourseReminder("grafos", enabled = true, state = ReminderState(nextDueAt = now + 2.hours))
+        val reminder = CourseReminder("grafos", enabled = true, state = ReminderState(nextDueAt = now + 2.hours), updatedAt = REMINDER_EDITED_AT)
 
         assertNull(continueReminderOf("grafos", listOf(reminder), pausedCourseIds = setOf("grafos"), now = now))
     }
@@ -178,7 +180,7 @@ class HomeContinueReminderTest {
     fun `without continue course reminder is null`() = runTest {
         logIn()
         store.enroll("grafos")
-        store.setPaused("grafos", true)
+        store.setPause("grafos", EnrollmentPause(true, REMINDER_EDITED_AT))
         remind("grafos", 2.hours)
 
         val ui = opened().ui

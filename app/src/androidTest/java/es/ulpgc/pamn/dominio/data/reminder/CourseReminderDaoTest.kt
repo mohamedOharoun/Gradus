@@ -36,6 +36,7 @@ class CourseReminderDaoTest {
         leitnerBox = 0,
         fsrsStability = null,
         fsrsDifficulty = null,
+        updatedAt = REMINDER_EDITED_AT,
     )
 
     private suspend fun enroll() =

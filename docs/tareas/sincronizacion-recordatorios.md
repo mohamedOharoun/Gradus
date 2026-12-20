@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-sync` (desde `develop` en `c47f00c`, tras integrar `dev/reminders-ux`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v5 + WorkManager).
 
-Estado: **en curso — Pasos 1–4 cerrados (Bloques A y B), pendiente de Paso 5** (2026-12-20).
+Estado: **en curso — Pasos 1–5 cerrados (Bloques A, B y C), pendiente de Paso 6 (cierre)** (2026-12-20).
 
 Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda de sincronización), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.3 y II.3.7).
 
@@ -12,15 +12,14 @@ Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda 
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** **Bloques A (`backend/`, con la 4c) y B (`sharedLogic/`, Pasos 3 y 4) cerrados y aprobados.** `:sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`: 2319 en verde; `mvn test`: 1662 en verde.
-- **Qué cablea el Paso 5 (`app/`):**
-  - `ReminderModule` inyecta `ProgressSyncTrigger { progressSync.requestSync() }` en `ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice` y `ChangeReminderTime` (parámetro obligatorio).
-  - `RoomProgressStore` reutiliza `mergePause` y `mergeReminder` (públicas y puras) dentro de `withTransaction`.
-  - D4: `MIGRATION_4_5` con 4 `ALTER TABLE ADD COLUMN`, sin *backfill* y sin `ON CONFLICT DO UPDATE` manual (SQLite 3.22).
-  - `ProgressSyncWorker` llama a `syncReminderSchedule.sync()` tras `SessionSyncResult.Synced`.
-- **Compilación:** `app/` no compila ahora mismo (firmas nuevas de los casos de uso); vuelve a compilar con el Paso 5.
-- **Pendiente de cierre:** la prueba HTTP → PostgreSQL de punta a punta queda para la guía E2E del Paso 6.
-- **Siguiente paso:** Paso 5 — propuesta, probablemente partida en 5a (Room) y 5b (WorkManager y módulos).
+- **Dónde estamos (2026-12-20):** **Bloques A (`backend/`), B (`sharedLogic/`) y C (`app/`) cerrados y aprobados** (Pasos 1–5).
+- **Decisiones clave vigentes en `app/`:**
+  - Room guarda cada `Instant` en nanosegundos (`Long`, sin pérdida); los tests de precisión confirman que no hay «ping-pong» frente al truncado a microsegundos del servidor.
+  - En `ProgressSyncWorker`, un fallo de `syncReminderSchedule.sync()` tras `Synced` deja el trabajo `FAILED` sin reintento, sin perder datos ya fusionados, y la alarma queda desactualizada hasta el siguiente `sync()` (arranque, cambio de sesión o edición de pausa/recordatorio).
+- **Qué pide el Paso 6 (cierre):**
+  - Batería completa en los 3 módulos (`mvn test`, `:sharedLogic:testAndroidHostTest`, `:app:testDebugUnitTest :app:lintDebug`), compilación iOS (`:sharedLogic:compileKotlinIosSimulatorArm64`) y emulador (`data.progress`, `data.reminder`, `data.course`, `AppContainerTest`, `home`, `course` y `detail`).
+  - Guía manual E2E con `pm clear`, incluido el recorrido completo HTTP → PostgreSQL.
+  - Documentación: `arquitectura-progreso.md`, `especificacion.md` (§4.7 y §8) y `analisis-valoraciones-y-deuda.md` (II.3.7).
 
 ---
 
@@ -144,7 +143,7 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
 
 ### Bloque C — App Android (`app/data/`) y cierre
 
-- [ ] **Paso 5 — Room v5 (`MIGRATION_4_5`), `settle` atómico, cableado y `ProgressSyncWorker`.** *(Divisible en `5a` Room y `5b` WorkManager/módulos si el cambio supera ~150 líneas.)*
+- [x] **Paso 5 — Room v5 (`MIGRATION_4_5`), `settle` atómico, cableado y `ProgressSyncWorker`.** *(Divisible en `5a` Room y `5b` WorkManager/módulos si el cambio supera ~150 líneas.)*
   - Subir `ProgressDatabase` v4 → **v5** con `MIGRATION_4_5` minimalista (4 `ALTER TABLE`, sin *backfill*, D4) y exportar `5.json`.
   - Actualizar `EnrollmentEntity`, `CourseReminderEntity`, `CourseReminderMapper`, `ProgressDao`, `CourseReminderDao` (sin `ON CONFLICT DO UPDATE` manual por SQLite 3.22 / Android 10), `RoomProgressStore` y `RoomReminderStore` (`pending` y `settle` atómicos en una sola transacción, actualizando `RoomSettlePausedTest` a la nueva semántica LWW).
   - Conectar en `ProgressModule` y `ReminderModule` (sin engordar `AppContainer.kt`, `II.3.3`) los disparadores hacia `progressSync.requestSync()` y la llamada a `syncReminderSchedule.sync()` tras `SessionSyncResult.Synced` en `ProgressSyncWorker` (con su `factory` de test).
@@ -182,14 +181,18 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
   - 3b: `CourseProgress` es la raíz del agregado y guarda `pause`, `pausePending`, `reminder`, `reminderPending` y la consulta derivada `paused`. `pending()` y `settle` siguen D3 (ediciones en vuelo y LWW). `InMemoryProgressStore` también implementa `ReminderStore`. `CoursePauseStore.setPause(courseId, EnrollmentPause)`.
   - `./gradlew :sharedLogic:testAndroidHostTest --tests "es.ulpgc.pamn.dominio.course.*"`: 1813 en verde (59 nuevos).
   - **Provisionales para el Paso 4:** `ProgressDtoMappers` lee `pause = null, reminder = null`; `ToggleCoursePause` usa `Clock.System` por defecto; `RecordCoursePractice` y `ChangeReminderTime` copian el `updatedAt` viejo; `ToggleCourseReminder` solo pone `updatedAt = now` al crear el recordatorio.
-  - `app/` no compila hasta el Paso 5.
 - **2026-12-20 — Paso 4 (4a + 4b): revisado y aprobado** (tras añadir `RetryingReminderStore` y un test de reintento de `update` por caso de uso, dejar una sola guarda `newDue == oldDue` en `ChangeReminderTime` y quitar la salida anticipada de `ToggleCoursePause`).
   - 4a: `PauseDto`, `ReminderDto` y `EnrollmentDto` (`pause` y `reminder` sin defaults), `progressJson` con `explicitNulls = true`, mappers bidireccionales DTO ↔ dominio (`nextDueAt` intacto), invariantes D2 centralizados en el dominio (`FsrsMemory.ofNullable`, `easeFactor.isFinite()` en `MemoryState`), tests con `MockEngine` y `FakeProgressGateway`, y ajustes opcionales en `SettleInFlightTest` y `PauseLwwTest`.
   - 4b: `fun interface ProgressSyncTrigger { fun requestSync() }` (en `course/progress/ProgressSyncTrigger.kt`), `internal fun Instant.truncateToMicros()` (en `course/reminder/TruncateToMicros.kt`) y los cuatro casos de uso actualizados (`ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice`, `ChangeReminderTime`) recibiendo `progressSync: ProgressSyncTrigger` (obligatorio, antes de `clock: Clock = Clock.System`), fijando `updatedAt = clock.now().truncateToMicros()` y disparando sync solo ante cambios reales; resueltos los 4 provisionales del Relevo.
   - `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`: 2319 en verde (46 nuevos: 26 en 4a + 20 en 4b), sin avisos nuevos (solo el previo de `HttpSubmissionGatewayTest.kt:63`).
   - **Para el cableado del Paso 5 (`ReminderModule`):** inyectar `ProgressSyncTrigger { progressSync.requestSync() }` en `ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice` y `ChangeReminderTime`.
 - **2026-12-20 — 4c (backend, hecha por el Orquestador a petición del usuario; revisada y aprobada):** `fsrsStability` acotada a `0.01..36 500` en `ReminderRules`, `CHECK course_reminders_fsrs_stability_range` de la `010` (corregida en sitio: no estaba desplegada) y `010_reminders_sync_check.sql` (36 500,01 rechazado, 36 500 admitido), para igualar `FsrsMemory.MAX_STABILITY` de `sharedLogic` y que una estabilidad guardada en el servidor nunca haga fallar la respuesta entera en el cliente. D2 y `api-progreso.md` (regla 10) actualizados. `mvn test`: 1662 en verde (rojo previo en `fsrsStabilityLimits`); `001`–`010` + `010` repetida + check en PostgreSQL 18 desechable: todo OK.
+- **2026-12-20 — Paso 5 (5a + 5b): revisado y aprobado** (tras añadir `RoomReminderCascadeTest`, el test de no-escritura sin cambio en `RoomReminderStoreTest`, actualizar comentarios de `RoomSettlePausedTest` y compartir `store` en `WorkerFixture` con `Scheduled(remoteDue)` en `ProgressSyncWorkerTest`).
+  - 5a (Room): `ProgressDatabase` v5 con `MIGRATION_4_5` (4 `ALTER TABLE ADD COLUMN`, sin *backfill*) y `5.json`; pausa y recordatorio con `pending` y fecha de edición; `settle` atómico (`@Transaction` en `ProgressDao`, con `ProgressSettle.kt`) que reutiliza `mergePause` y `mergeReminder` y respeta las ediciones en vuelo con `... AND updated_at = :sentUpdatedAt`; `pending()` y `enrollments()` consistentes (un `@Transaction` y un `combine` de 3 flujos). Un v4 con `paused = 1` queda sin pausa guardada y los recordatorios v4 quedan con `updated_at = 0` y sin pendiente.
+  - **Room guarda cada `Instant` en nanosegundos desde 1970 (`Long`, sin pérdida)**; el servidor trunca a microsegundos y los tests de precisión comprueban que no hay «ping-pong».
+  - 5b (WorkManager y módulos): `ProgressSyncWorker.factory(sessionSync, syncReminderSchedule)` llama a `syncReminderSchedule.sync()` solo con `Finished(Synced)` y después de que `settle` haya guardado; `ReminderModule` recibe el `ProgressSyncTrigger` (cableado en `AppContainer` con una sola línea, sin propiedades nuevas).
+  - JVM `data.*`: 155 en verde. Instrumentados: `data.progress` 217, `data.reminder` 67, `data.course` 8 y `AppContainerTest` 27, todos en verde. Compilación y `lintDebug` sin avisos nuevos.
 
 ## Siguiente paso
 
-Empezar el **Paso 5** (Bloque C, `app/`): el Orquestador genera el prompt del Implementador para **proponer** el plan, probablemente partido en **5a** (Room v5: `MIGRATION_4_5` y `5.json`, entidades, DAO sin `ON CONFLICT DO UPDATE`, `RoomProgressStore` y `RoomReminderStore` con `pending` y `settle` atómicos usando `mergePause`/`mergeReminder`) y **5b** (`ProgressModule` y `ReminderModule` con `ProgressSyncTrigger`, `syncReminderSchedule.sync()` tras `Synced` en `ProgressSyncWorker` con su `factory` de test, sin engordar `AppContainer.kt`). Aceptación según el Paso 5 del plan.
+Ejecutar el **Paso 6 (cierre)**: batería completa en los 3 módulos (`backend/`, `sharedLogic/` + compilación iOS y `app/` + `lintDebug` + pase instrumentado en emulador), guía breve de prueba manual E2E con `pm clear` (incluido el recorrido HTTP → PostgreSQL) y actualización de [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../especificacion.md`](../especificacion.md) (§4.7 y §8) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.7).

@@ -83,6 +83,6 @@ internal class ReminderWorkFixture(
 
     suspend fun remind(courseId: String, due: Instant) {
         pauses.enroll(courseId)
-        reminders.update(courseId) { CourseReminder(courseId, enabled = true, state = ReminderState(nextDueAt = due)) }
+        reminders.update(courseId) { CourseReminder(courseId, enabled = true, state = ReminderState(nextDueAt = due), updatedAt = REMINDER_EDITED_AT) }
     }
 }
