@@ -81,8 +81,8 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
 **Con sesión** (barra inferior: Inicio, Buscar, Mis cursos, Ajustes):
 
 - **Inicio:** saludo, «Recordatorios de hoy» (solo los cursos que ya toca repasar), «Continúa donde
-  lo dejaste», «Tus cursos» con su porcentaje y «Cursos pausados». Un curso pausado abre su ficha;
-  los demás, su camino.
+  lo dejaste» (con el próximo recordatorio del curso si está activo), «Tus cursos» con su
+  porcentaje y «Cursos pausados». Un curso pausado abre su ficha; los demás, su camino.
 - **Buscar:**
   - Búsqueda por título o descripción mientras se escribe, con el número de resultados.
   - Cada tarjeta muestra la valoración media y el número de valoraciones (o «Sin valoraciones»),
@@ -136,14 +136,16 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
       Al inscribirse se guarda en Room, se solicita sincronización y precarga de la copia local, y
       la pantalla cambia automáticamente al estado inscrito.
     - **Ya inscrito:** cabecera tintada con menú `⋮`, fecha de publicación y bloque de progreso
-      (porcentaje, barra lineal y «X de Y módulos dominados»), mismo cuerpo y botón inferior fijo
-      **«Ir al curso →»**.
+      (porcentaje, barra lineal y «X de Y módulos dominados»; si el curso tiene al menos un módulo y
+      todos están dominados, muestra **«✓ Completado»**), mismo cuerpo y botón inferior fijo
+      **«Ir al curso →»** (también cuando está completado).
   - El menú `⋮` ofrece **«Pausar curso»** y **«Darse de baja»**. Pausar silencia sus recordatorios y
     lo mueve a «Cursos pausados» sin perder progreso; la opción pasa a **«Reanudar curso»** y la ficha
     muestra «Pausado».
-  - Tarjeta **«Recordarme este curso»**, solo si está inscrito, con la próxima fecha. En Android 13 o
-    posterior pide permiso de notificaciones al activarla; sin permiso, el recordatorio sigue activo
-    y se ve en Inicio.
+  - Tarjeta **«Recordarme este curso»** (con icono de campana), solo si está inscrito, con la
+    próxima fecha y, cuando muestra una fecha (pendiente o programado), la línea **«Cambiar en
+    Ajustes ›»** para ir a la pestaña Ajustes. En Android 13 o posterior pide permiso de
+    notificaciones al activarla; sin permiso, el recordatorio sigue activo y se ve en Inicio.
   - **«Darse de baja»** (en línea, con diálogo destructivo de confirmación): confirma contra el
     servidor (`DELETE /api/progress/enrollments/{courseId}`), borra la inscripción y los módulos
     dominados de esa cuenta en servidor y móvil, y el recordatorio en el móvil (sin borrar notas con
@@ -161,7 +163,10 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
   - Cada módulo tiene color e icono según su estado: dominado (morado, ✓), frontera (naranja, ▶)
     y bloqueado (gris, 🔒). Las líneas hacia un módulo desbloqueado son llenas y moradas; hacia
     uno bloqueado, discontinuas y grises.
-  - Cabecera con el título y el progreso («3 de 10 dominados»).
+  - Cabecera con el título, el progreso («3 de 10 dominados»), un botón `ⓘ` para abrir la ficha del
+    curso y una píldora clicable (que también abre la ficha) con el estado de pausa o el próximo
+    recordatorio: la pausa manda sobre el recordatorio y, si el curso no está pausado y el
+    recordatorio está desactivado, la píldora no aparece.
   - Tocar un módulo bloqueado dice qué falta para desbloquearlo. Tocar uno de la frontera o
     dominado abre su **hoja**: su título, su estado, «Estudiar» (o «Repasar» si ya está dominado) y
     «Mis notas · N». Al dominar un módulo o guardar una nota, el camino se actualiza solo.

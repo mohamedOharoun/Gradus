@@ -14,7 +14,7 @@ Bases anteriores: [`docs/tareas/ficha-e-inscripcion-curso.md`](ficha-e-inscripci
 - **Interfaz:** tarjeta del recordatorio en `ui/screens/detail/reminder/`, Inicio en `HomeUiBuilder.kt` y aviso → curso en `PendingCourseViewModel` y `pendingCourseAction`.
 - **Datos:** `ProgressDatabase` v4 (`4.json` congelado). Borrar la inscripción borra en cascada módulos dominados y recordatorio.
 - **Tests:** para no desinstalar la app, usar `adb shell am instrument`, no `connectedDebugAndroidTest`. Al subir la versión de la base de datos, pasar también `data.course`.
-- **Para seguir:** ver «Mejoras futuras». La primera es enseñar el próximo recordatorio en Inicio y en el camino.
+- **Para seguir:** ver «Mejoras futuras». La primera (enseñar el próximo recordatorio en Inicio y en el camino) ya está hecha en `docs/tareas/mejoras-recordatorios.md`; queda pendiente la sincronización entre dispositivos.
 
 ## Acuerdos de flujo
 
@@ -268,10 +268,7 @@ Cada paso sigue el ciclo de `AGENTS.md`: **proponer ficheros, forma y tests → 
 
 Anotadas también como deuda técnica en [`docs/analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.5 a II.3.7).
 
-- **Ver el próximo recordatorio sin buscar el curso** (tarea aparte, con su diseño en Figma). Hoy la fecha, el recordatorio y la pausa solo están en la ficha, y a la ficha de un curso activo solo se llega desde Buscar: Inicio y «Continúa» abren el camino. Ideas, sin decidir todavía:
-  - En el camino, una línea bajo el título («Próximo repaso: mañana · 23:00») que abra la ficha.
-  - En Inicio, la fecha en la tarjeta «Continúa» y en las filas de «Tus cursos».
-  - La ficha sigue siendo el único sitio donde se cambia algo, para no tener dos interruptores de lo mismo.
+- ~~**Ver el próximo recordatorio sin buscar el curso**~~ *(Hecho en [`mejoras-recordatorios.md`](mejoras-recordatorios.md), rama `dev/reminders-ux`)*: Inicio muestra el próximo recordatorio activo en la tarjeta «Continúa donde lo dejaste», y el camino añade el botón `ⓘ` y la píldora clicable de pausa/recordatorio para abrir la ficha (que sigue siendo el único lugar donde se edita).
 - **Sincronizar entre dispositivos** los recordatorios, la pausa, el algoritmo y la hora preferida. Hoy son locales del móvil; haría falta ampliar `POST /api/progress/sync` o un servicio nuevo en `backend/`.
 
 ## Siguiente paso
