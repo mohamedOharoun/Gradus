@@ -32,6 +32,7 @@ final class EnrollmentWriteOrder {
         List<MasteredModule> modules = enrollment.mastered().stream()
                 .sorted(Comparator.comparing(MasteredModule::moduleId))
                 .toList();
-        return new Enrollment(enrollment.courseId(), enrollment.enrolledAt(), modules);
+        return new Enrollment(enrollment.courseId(), enrollment.enrolledAt(), modules,
+                enrollment.pause(), enrollment.reminder());
     }
 }

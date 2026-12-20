@@ -4,6 +4,7 @@ import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.EnrollmentRows.EnrollmentRow;
 import es.ulpgc.pamn.dominio.backend.infrastructure.persistence.EnrollmentRows.ModuleRow;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -32,8 +33,10 @@ class EnrollmentRowsTest {
                 List.of(module(C1, "a", T3), module(C2, "b", T3), module(C1, "c", T3)));
 
         assertEquals(List.of(
-                new Enrollment(C1, T1, List.of(new MasteredModule("a", T3), new MasteredModule("c", T3))),
-                new Enrollment(C2, T2, List.of(new MasteredModule("b", T3)))), result);
+                new Enrollment(C1, T1, List.of(new MasteredModule("a", T3), new MasteredModule("c", T3)),
+                        Optional.empty(), Optional.empty()),
+                new Enrollment(C2, T2, List.of(new MasteredModule("b", T3)),
+                        Optional.empty(), Optional.empty())), result);
     }
 
     @Test

@@ -7,6 +7,7 @@ import es.ulpgc.pamn.dominio.backend.domain.progress.ProgressValidation;
 import es.ulpgc.pamn.dominio.backend.domain.progress.SkippedEntry;
 import es.ulpgc.pamn.dominio.backend.domain.progress.ValidatedProgress;
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
+import es.ulpgc.pamn.dominio.backend.domain.validation.Result;
 
 import java.time.Clock;
 import java.util.List;
@@ -34,9 +35,16 @@ public final class SyncProgress {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    /** El usuario es siempre el de la sesión; nunca se lee del cuerpo. */
-    public SyncResult sync(UUID userId, List<EnrollmentDraft> drafts) {
-        ValidatedProgress validated = ProgressValidation.validate(drafts, clock.instant());
+    /**
+     * El usuario es siempre el de la sesión; nunca se lee del cuerpo. Si algún dato incumple las reglas
+     * devuelve un fallo y no se consulta ni se guarda nada.
+     */
+    public Result<SyncResult> sync(UUID userId, List<EnrollmentDraft> drafts) {
+        return ProgressValidation.validate(drafts, clock.instant())
+                .map(validated -> save(userId, validated));
+    }
+
+    private SyncResult save(UUID userId, ValidatedProgress validated) {
         List<Enrollment> distinct = ProgressMerge.merge(List.of(), validated.valid());
         Set<UUID> existing = existingAmong(distinct);
 

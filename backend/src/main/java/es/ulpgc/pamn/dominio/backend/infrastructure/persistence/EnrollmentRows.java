@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static es.ulpgc.pamn.dominio.backend.infrastructure.persistence.Timestamps.fromColumn;
@@ -50,7 +51,8 @@ final class EnrollmentRows {
             byCourse.computeIfAbsent(row.courseId(), id -> new ArrayList<>()).add(row.module());
         }
         return enrollments.stream()
-                .map(e -> new Enrollment(e.courseId(), e.enrolledAt(), byCourse.getOrDefault(e.courseId(), List.of())))
+                .map(e -> new Enrollment(e.courseId(), e.enrolledAt(), byCourse.getOrDefault(e.courseId(), List.of()),
+                        Optional.empty(), Optional.empty()))
                 .toList();
     }
 }

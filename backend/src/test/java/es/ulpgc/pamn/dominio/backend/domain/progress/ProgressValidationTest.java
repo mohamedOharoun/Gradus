@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.domain.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static es.ulpgc.pamn.dominio.backend.domain.validation.ResultAssertions.assertSuccess;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,7 +22,7 @@ class ProgressValidationTest {
     private static final String OTHER_COURSE = "0b8f6d2e-0000-4000-8000-000000000002";
 
     private static EnrollmentDraft draft(String courseId, Instant enrolledAt, MasteredModuleDraft... modules) {
-        return new EnrollmentDraft(courseId, enrolledAt, List.of(modules));
+        return new EnrollmentDraft(courseId, enrolledAt, List.of(modules), Optional.empty(), Optional.empty());
     }
 
     private static MasteredModuleDraft module(String id, Instant at) {
@@ -29,7 +31,7 @@ class ProgressValidationTest {
 
     @Test
     void emptyInputGivesAnEmptyResult() {
-        ValidatedProgress result = ProgressValidation.validate(List.of(), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(List.of(), NOW));
 
         assertTrue(result.valid().isEmpty());
         assertTrue(result.skipped().isEmpty());
@@ -37,18 +39,18 @@ class ProgressValidationTest {
 
     @Test
     void aFullyValidEntryPassesUnchanged() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, PAST, module("bfs", PAST))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, PAST, module("bfs", PAST))), NOW));
 
         assertEquals(List.of(new Enrollment(UUID.fromString(COURSE), PAST,
-                List.of(new MasteredModule("bfs", PAST)))), result.valid());
+                List.of(new MasteredModule("bfs", PAST)), Optional.empty(), Optional.empty())), result.valid());
         assertTrue(result.skipped().isEmpty());
     }
 
     @Test
     void anInvalidUuidSkipsTheWholeEnrollmentEvenWithModules() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft("not-a-uuid", PAST, module("bfs", PAST), module(" ", PAST))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft("not-a-uuid", PAST, module("bfs", PAST), module(" ", PAST))), NOW));
 
         assertTrue(result.valid().isEmpty());
         assertEquals(List.of(SkippedEntry.enrollment("not-a-uuid", ErrorCode.COURSE_NOT_FOUND)), result.skipped());
@@ -57,8 +59,8 @@ class ProgressValidationTest {
     @Test
     void onlyTheCanonicalUuidFormatIsAccepted() {
         // UUID.fromString("1-1-1-1-1") no falla, pero eso no es un UUID de verdad.
-        ValidatedProgress result = ProgressValidation.validate(List.of(
-                draft("1-1-1-1-1", PAST), draft("", PAST), draft(COURSE.toUpperCase(), PAST)), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(List.of(
+                draft("1-1-1-1-1", PAST), draft("", PAST), draft(COURSE.toUpperCase(), PAST)), NOW));
 
         assertEquals(List.of(
                 SkippedEntry.enrollment("1-1-1-1-1", ErrorCode.COURSE_NOT_FOUND),
@@ -68,8 +70,8 @@ class ProgressValidationTest {
 
     @Test
     void anEmptyModuleIdSkipsOnlyThatModuleAndKeepsTheRest() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, PAST, module("bfs", PAST), module("", PAST), module("dfs", PAST))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, PAST, module("bfs", PAST), module("", PAST), module("dfs", PAST))), NOW));
 
         assertEquals(List.of(new MasteredModule("bfs", PAST), new MasteredModule("dfs", PAST)),
                 result.valid().get(0).mastered());
@@ -78,16 +80,16 @@ class ProgressValidationTest {
 
     @Test
     void aBlankModuleIdIsSkippedAndReportedAsItArrived() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, PAST, module(" \t ", PAST))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, PAST, module(" \t ", PAST))), NOW));
 
         assertEquals(List.of(SkippedEntry.module(COURSE, " \t ", ErrorCode.REQUIRED)), result.skipped());
     }
 
     @Test
     void anEnrollmentWhoseModulesAreAllInvalidIsStillKept() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, PAST, module(" ", PAST))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, PAST, module(" ", PAST))), NOW));
 
         assertEquals(1, result.valid().size());
         assertTrue(result.valid().get(0).mastered().isEmpty());
@@ -95,31 +97,31 @@ class ProgressValidationTest {
 
     @Test
     void aValidModuleIdIsNotTrimmed() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, PAST, module(" bfs ", PAST))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, PAST, module(" bfs ", PAST))), NOW));
 
         assertEquals(" bfs ", result.valid().get(0).mastered().get(0).moduleId());
     }
 
     @Test
     void aFutureEnrolledAtIsClippedToNow() {
-        ValidatedProgress result = ProgressValidation.validate(List.of(draft(COURSE, FUTURE)), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(List.of(draft(COURSE, FUTURE)), NOW));
 
         assertEquals(NOW, result.valid().get(0).enrolledAt());
     }
 
     @Test
     void aFutureMasteredAtIsClippedToNow() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, PAST, module("bfs", FUTURE))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, PAST, module("bfs", FUTURE))), NOW));
 
         assertEquals(NOW, result.valid().get(0).mastered().get(0).masteredAt());
     }
 
     @Test
     void aDateEqualToNowIsNotChanged() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, NOW, module("bfs", NOW))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, NOW, module("bfs", NOW))), NOW));
 
         assertEquals(NOW, result.valid().get(0).enrolledAt());
         assertEquals(NOW, result.valid().get(0).mastered().get(0).masteredAt());
@@ -127,8 +129,8 @@ class ProgressValidationTest {
 
     @Test
     void aPastDateIsNotChanged() {
-        ValidatedProgress result = ProgressValidation.validate(
-                List.of(draft(COURSE, PAST, module("bfs", PAST))), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(
+                List.of(draft(COURSE, PAST, module("bfs", PAST))), NOW));
 
         assertEquals(PAST, result.valid().get(0).enrolledAt());
         assertEquals(PAST, result.valid().get(0).mastered().get(0).masteredAt());
@@ -136,11 +138,11 @@ class ProgressValidationTest {
 
     @Test
     void skippedEntriesComeInRequestOrder() {
-        ValidatedProgress result = ProgressValidation.validate(List.of(
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(List.of(
                 draft("zzz", PAST),
                 draft(COURSE, PAST, module(" ", PAST), module("bfs", PAST), module("", PAST)),
                 draft("aaa", PAST),
-                draft(OTHER_COURSE, PAST, module("", PAST))), NOW);
+                draft(OTHER_COURSE, PAST, module("", PAST))), NOW));
 
         assertEquals(List.of(
                 SkippedEntry.enrollment("zzz", ErrorCode.COURSE_NOT_FOUND),
@@ -152,8 +154,8 @@ class ProgressValidationTest {
 
     @Test
     void validEnrollmentsKeepRequestOrderAndDuplicatesAreNotRemovedHere() {
-        ValidatedProgress result = ProgressValidation.validate(List.of(
-                draft(OTHER_COURSE, PAST), draft(COURSE, PAST), draft(OTHER_COURSE, PAST)), NOW);
+        ValidatedProgress result = assertSuccess(ProgressValidation.validate(List.of(
+                draft(OTHER_COURSE, PAST), draft(COURSE, PAST), draft(OTHER_COURSE, PAST)), NOW));
 
         assertEquals(List.of(OTHER_COURSE, COURSE, OTHER_COURSE),
                 result.valid().stream().map(e -> e.courseId().toString()).toList());

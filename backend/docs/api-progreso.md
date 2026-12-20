@@ -6,6 +6,11 @@ reales en PostgreSQL en la Parte A de `docs/tareas/ficha-e-inscripcion-curso.md`
 posterior se propone primero a los usuarios y se avisa en el Relevo general del índice de tarea
 correspondiente antes de aplicarlo.
 
+Ampliado el **2026-12-20** con `pause` y `reminder` en `POST /api/progress/sync`
+(`docs/tareas/sincronizacion-recordatorios.md`, decisiones D1–D3). Es el contrato acordado; el servidor
+todavía no lo implementa entero (pasos 1 y 2 de esa tarea). No hay compatibilidad con clientes
+anteriores.
+
 Mismas convenciones que `api-cursos.md`: base `http://localhost:7070`, sesión con
 `Authorization: Bearer <token>`, errores con `{ "errors": [ { "field", "code", "message" } ] }`.
 
@@ -34,18 +39,35 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
 ```json
 { "enrollments": [
     { "courseId": "0b8f6d2e-…", "enrolledAt": "2026-11-24T10:00:00Z",
-      "mastered": [ { "moduleId": "bfs", "masteredAt": "2026-11-24T10:20:00Z" } ] } ] }
+      "mastered": [ { "moduleId": "bfs", "masteredAt": "2026-11-24T10:20:00Z" } ],
+      "pause": { "paused": true, "updatedAt": "2026-11-24T10:30:00Z" },
+      "reminder": {
+        "enabled": true,
+        "nextDueAt": "2026-11-30T09:00:00Z",
+        "lastReviewedAt": "2026-11-24T10:20:00Z",
+        "repetitions": 1, "lapses": 0, "intervalDays": 6, "easeFactor": 2.5, "leitnerBox": 1,
+        "fsrsStability": null, "fsrsDifficulty": null,
+        "updatedAt": "2026-11-24T10:20:00Z" } } ] }
 ```
 
 - `courseId`: UUID del curso. `moduleId`: id de módulo del curso (texto, como en el JSON del curso).
-- **Todos los campos son obligatorios**, también `mastered` (puede ser `[]`). Los módulos dominados van
-  **dentro** de su inscripción: no existe un módulo dominado sin inscripción.
-- **Fechas** (`enrolledAt`, `masteredAt`): texto ISO-8601, las del reloj del móvil.
+- **Todas las claves son obligatorias**, también `mastered` (puede ser `[]`), `pause` y `reminder`. Los
+  módulos dominados, la pausa y el recordatorio van **dentro** de su inscripción: ninguno existe sin ella.
+- Solo pueden valer `null`: `pause`, `reminder` y, dentro de `reminder`, `lastReviewedAt`,
+  `fsrsStability` y `fsrsDifficulty`.
+- `pause`: `null` (sin pausa o sin cambio de pausa que subir) u objeto con `paused` (booleano) y
+  `updatedAt` (cuándo se cambió).
+- `reminder`: `null` (sin recordatorio o sin cambio que subir) u objeto **completo**, con las claves del
+  ejemplo. `repetitions`, `lapses`, `intervalDays` y `leitnerBox` son enteros; `easeFactor`,
+  `fsrsStability` y `fsrsDifficulty`, números. Sus rangos están en la regla 10.
+- Un `null` **nunca borra** lo que el servidor tenga guardado.
+- **Fechas** (`enrolledAt`, `masteredAt`, `pause.updatedAt` y, del recordatorio, `nextDueAt`,
+  `lastReviewedAt` y `updatedAt`): texto ISO-8601, las del reloj del móvil.
   - La app manda UTC con `Z` (`2026-11-24T10:00:00Z`). Se acepta también un desfase (`+01:00`), que se
     convierte al instante UTC equivalente.
   - Año entre 0001 y 9999, contado en UTC. Sin espacios alrededor.
-  - Se admite fracción de segundo; se guarda con precisión de **microsegundos**, redondeando
-    (`.123456789Z` vuelve como `.123457Z`).
+  - Se admite fracción de segundo; se guarda con precisión de **microsegundos**, truncando
+    (`.123456789Z` vuelve como `.123456Z`).
 - **Campos desconocidos se ignoran** en todos los niveles. El usuario es siempre el de la sesión: un
   `userId` en el cuerpo no se lee.
 - **Codificación:** UTF-8 válido y **sin BOM**.
@@ -55,15 +77,19 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
 ```json
 { "enrollments": [
     { "courseId": "0b8f6d2e-…", "enrolledAt": "2026-11-24T10:00:00Z",
-      "mastered": [ { "moduleId": "bfs", "masteredAt": "2026-11-24T10:20:00Z" } ] } ],
+      "mastered": [ { "moduleId": "bfs", "masteredAt": "2026-11-24T10:20:00Z" } ],
+      "pause": { "paused": true, "updatedAt": "2026-11-24T10:30:00Z" },
+      "reminder": null } ],
   "skipped": [ { "courseId": "9a1c…", "code": "COURSE_NOT_FOUND" },
                { "courseId": "0b8f6d2e-…", "moduleId": " ", "code": "REQUIRED" } ] }
 ```
 
 - `enrollments`: **todo** el progreso del usuario tras fusionar (no solo lo enviado).
   - `courseId` en forma canónica (UUID en minúsculas).
+  - `pause` y `reminder` aparecen **siempre**: `null` si el servidor no tiene ninguno guardado, o el
+    objeto completo (con las mismas claves que en la petición) tras fusionar.
   - Fechas en ISO-8601 UTC con `Z`: sin fracción si es cero; si la hay, con 3 o 6 decimales
-    (`.500Z`, `.123457Z`). La app debe aceptar los tres formatos.
+    (`.500Z`, `.123456Z`). La app debe aceptar los tres formatos.
   - **Orden:** inscripciones por `enrolledAt` y después `courseId`; módulos por `moduleId`. Es el orden
     de PostgreSQL: `courseId` se compara como bytes sin signo (no coincide con `UUID.compareTo` de
     Java) y `moduleId` según la *collation* de la base de datos. Es determinista para una misma base,
@@ -83,7 +109,8 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
 
 ## Reglas
 
-1. **Fusión = unión.** Lo enviado se añade a lo que ya hay; nunca se borra nada.
+1. **Fusión = unión.** Lo enviado se añade a lo que ya hay; nunca se borra nada. `pause` y `reminder`
+   son un solo valor por inscripción: se sustituyen según las reglas 11 y 12.
 2. **Idempotente:** mandar lo mismo dos veces deja el mismo estado (y la misma respuesta).
 3. **Gana la fecha más antigua** (`enrolledAt` y cada `masteredAt`): es cuándo pasó por primera vez,
    desde cualquier móvil.
@@ -93,15 +120,37 @@ del usuario en el servidor. Mandar `{ "enrollments": [] }` sirve para solo leer.
    versiones, y uno que el autor haya quitado (`REMOVED_IDS`) simplemente deja de contar en la app.
 6. **400 `MALFORMED_BODY`** solo si el cuerpo no tiene la forma de arriba: cuerpo vacío o JSON roto;
    texto sobrante tras el JSON; una clave repetida en cualquier objeto (también en un campo ignorado);
-   falta `enrollments` o un campo de una entrada, o vale `null`; tipos equivocados (un número donde va
-   texto, un objeto donde va una lista…); una fecha que no cumple lo de «Cuerpo de la petición»;
-   UTF-8 inválido o con BOM. Los problemas de valor de una entrada concreta (reglas 4 y 7) van a
+   falta `enrollments` o una clave de una entrada, o vale `null` sin poder (ver «Cuerpo de la
+   petición»); tipos equivocados (un número donde va texto, un objeto donde va una lista…); una fecha
+   que no cumple lo de «Cuerpo de la petición»; UTF-8 inválido o con BOM; o un recordatorio que incumple
+   la regla 10, aunque su curso fuera a ir a `skipped`. Los problemas de valor de las reglas 4 y 7 van a
    `skipped`.
 7. **`moduleId` vacío o solo espacios** → ese módulo va a `skipped` con `REQUIRED` (y su `moduleId`);
    el resto de la inscripción se guarda.
-8. **Fechas en el futuro** (reloj del móvil adelantado) se recortan a la hora del servidor **antes** de
-   fusionar. No hay regla para un `masteredAt` anterior a `enrolledAt`: se guardan tal cual.
-9. **Repetidos en la misma petición** (inscripción o módulo) se fusionan con la regla 3, sin error.
+8. **Fechas pasadas por naturaleza** (`enrolledAt`, `masteredAt`, `pause.updatedAt`,
+   `reminder.lastReviewedAt` y `reminder.updatedAt`): si llegan en el futuro (reloj del móvil
+   adelantado) se recortan a la hora del servidor y **después** se truncan a microsegundos, todo ello
+   **antes** de fusionar. **`reminder.nextDueAt` no se
+   recorta**: es futura por diseño. No hay regla para un `masteredAt` anterior a `enrolledAt`: se
+   guardan tal cual.
+9. **Repetidos en la misma petición** (inscripción o módulo) se fusionan con las reglas 3, 11 y 12, sin
+   error.
+10. **Rangos del recordatorio** (los mismos en el servidor, en los `CHECK` de la base de datos y en la
+    app): `repetitions >= 0`; `lapses >= 0`; `intervalDays` de 1 a 36 500; `easeFactor >= 1.3` y finito;
+    `leitnerBox` de 0 a 4; `fsrsStability` y `fsrsDifficulty` los dos `null` o los dos presentes, con
+    `fsrsStability >= 0.01` y finito, y `fsrsDifficulty` de 1.0 a 10.0.
+11. **Pausa: gana el cambio más reciente.** Cualquier pausa gana a ninguna. Entre dos, la de `updatedAt`
+    mayor; en empate exacto queda `paused = true` si alguna de las dos lo es.
+12. **Recordatorio: gana el cambio más reciente.** Cualquier recordatorio gana a ninguno. Entre dos, el
+    de `updatedAt` mayor; en empate, el de mayor `repetitions + lapses`; si sigue el empate, el que tenga
+    `enabled = true`. El recordatorio gana entero: no se mezclan campos de los dos.
+    - **Limitación conocida:** si empatan en las tres cosas pero difieren en otros campos, gana el que ya
+      estaba (el guardado o, entre repetidos, el primero). En ese caso la fusión **no es conmutativa**.
+
+**En la app (ediciones en vuelo):** un cambio local hecho mientras viaja la petición queda pendiente para
+el siguiente `sync`. La app solo quita la marca de pendiente si el `updatedAt` local sigue siendo el que
+envió. Si lo que devuelve el servidor gana según las reglas 11 o 12, sobrescribe el valor local y quita
+la marca; si gana el local, no toca ni el valor ni la marca.
 
 ## Baja de un curso (`DELETE /api/progress/enrollments/{courseId}`)
 
@@ -113,8 +162,8 @@ intacta su semántica de unión sin borrados.
   (`8-4-4-4-12` dígitos hexadecimales, mayúsculas o minúsculas; formas abreviadas como `1-2-3-4-5`
   se rechazan).
 - **`204 No Content`** (cuerpo vacío): la inscripción del usuario autenticado en `{courseId}` y
-  todos sus módulos dominados (`mastered_modules`, borrados en cascada por PostgreSQL) han quedado
-  eliminados.
+  todos sus módulos dominados (`mastered_modules`), su pausa y su recordatorio (`course_reminders`)
+  han quedado eliminados. PostgreSQL borra en cascada lo que cuelga de la inscripción.
 - **`401 Unauthorized`:** mismo formato de errores que `sync` (`field: "authorization"`,
   `code: "UNAUTHENTICATED"` y cabecera `WWW-Authenticate: Bearer`).
 - **`404 Not Found`:** `{ "errors": [ { "field": "courseId", "code": "COURSE_NOT_FOUND", "message": … } ] }`
@@ -129,12 +178,17 @@ intacta su semántica de unión sin borrados.
    fila `(user_id, course_id)` de ese usuario y ese curso; nunca afecta a otros cursos del mismo
    usuario ni a las inscripciones de otros usuarios en ese curso.
 3. **Alcance del borrado:** borra únicamente `enrollments` y, por `ON DELETE CASCADE`, sus
-   `mastered_modules`. No borra entregas con foto (`submissions`), cursos ni usuarios.
+   `mastered_modules` y `course_reminders` (la pausa son columnas de `enrollments`). No borra entregas
+   con foto (`submissions`), cursos ni usuarios.
 4. **Reinscripción limpia:** tras la baja, volver a sincronizar ese curso con
-   `POST /api/progress/sync` empieza desde cero, sin módulos dominados ni fechas anteriores.
+   `POST /api/progress/sync` empieza desde cero, sin módulos dominados, pausa, recordatorio ni fechas
+   anteriores.
 
 ## Decisiones (antes «abierto»)
 
+- **Pausa y recordatorios (2026-12-20):** viajan dentro de cada inscripción, en la misma ruta y la misma
+  transacción (D1); rangos y fechas, reglas 8 y 10 (D2); fusión, reglas 11 y 12 (D3). Las fechas pasan de
+  redondearse a truncarse a microsegundos.
 - **Tarea 1 (2026-11-24):** UUID inválido y `moduleId` vacío (reglas 4, 6 y 7, y la forma de
   `skipped`), fechas futuras (regla 8) y repetidos en la misma petición (regla 9).
 - **Tarea 3 (2026-11-24):**

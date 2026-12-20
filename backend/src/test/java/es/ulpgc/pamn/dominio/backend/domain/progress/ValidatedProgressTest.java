@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.backend.domain.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -16,7 +17,7 @@ class ValidatedProgressTest {
     private static final Instant AT = Instant.parse("2026-11-24T10:00:00Z");
 
     private static Enrollment enrollment(String id) {
-        return new Enrollment(UUID.fromString(id), AT, List.of());
+        return new Enrollment(UUID.fromString(id), AT, List.of(), Optional.empty(), Optional.empty());
     }
 
     private static final String COURSE_A = "0b8f6d2e-0000-4000-8000-00000000000a";

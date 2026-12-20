@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.web.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentDraft;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModuleDraft;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -35,9 +36,11 @@ class ProgressRequestReaderValidTest {
                 new EnrollmentDraft("0b8f6d2e-0000-0000-0000-000000000002",
                         Instant.parse("2026-11-24T10:00:00Z"),
                         List.of(new MasteredModuleDraft("colas", Instant.parse("2026-11-24T10:30:00Z")),
-                                new MasteredModuleDraft("bfs", Instant.parse("2026-11-24T10:20:00Z")))),
+                                new MasteredModuleDraft("bfs", Instant.parse("2026-11-24T10:20:00Z"))),
+                                        Optional.empty(), Optional.empty()),
                 new EnrollmentDraft("0b8f6d2e-0000-0000-0000-000000000001",
-                        Instant.parse("2026-11-23T09:00:00Z"), List.of()))), parsed);
+                        Instant.parse("2026-11-23T09:00:00Z"), List.of(),
+                                Optional.empty(), Optional.empty()))), parsed);
     }
 
     @Test
@@ -48,7 +51,8 @@ class ProgressRequestReaderValidTest {
     @Test
     void anEnrollmentWithoutModulesIsValid() {
         assertEquals(new ParsedRequest.Parsed(List.of(
-                        new EnrollmentDraft("c", Instant.parse("2026-11-24T10:00:00Z"), List.of()))),
+                        new EnrollmentDraft("c", Instant.parse("2026-11-24T10:00:00Z"), List.of(),
+                                Optional.empty(), Optional.empty()))),
                 read("{\"enrollments\":[{\"courseId\":\"c\",\"enrolledAt\":\"2026-11-24T10:00:00Z\",\"mastered\":[]}]}"));
     }
 

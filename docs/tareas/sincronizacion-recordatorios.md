@@ -1,0 +1,168 @@
+# Sincronización de recordatorios y pausa de cursos (alcance 3a)
+
+Rama: `dev/reminders-sync` (desde `develop` en `c47f00c`, tras integrar `dev/reminders-ux`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v5 + WorkManager).
+
+Estado: **en curso — Paso 1 cerrado, pendiente de Paso 2** (2026-12-20).
+
+Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda de sincronización), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.3 y II.3.7).
+
+---
+
+## Relevo
+
+*Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
+
+- **Dónde estamos (2026-12-20):** **Paso 1 cerrado y aprobado** en `dev/reminders-sync` (SQL `010` + check sin ejecutar, contrato `api-progreso.md`, modelos/validación/LWW en `domain/progress/` y `SyncProgress`; 224 tests filtrados en verde).
+- **Decisión de errores:** validación D2 modelada con `Result<T>` sellado (`CourseReminderSnapshot.from`, `ProgressValidation`, `SyncProgress`) sin excepciones ni `InvalidProgressException`; `ProgressController` ya hace `fold` → `400`/`200`.
+- **Pendientes para el Paso 2:** hoy el servidor ignora `pause` y `reminder` (`SyncRequestJson` y `EnrollmentRows` pasan `Optional.empty()`); falta implementarlos en JDBC/InMemory/web, añadir ambas claves al mensaje de `400`, probar por HTTP la rama `400` de `ProgressController` y quitar de `backend/docs/api-progreso.md` el aviso de «el servidor todavía no lo implementa entero».
+- **Siguiente paso:** Paso 2 — propuesta del Implementador para JDBC/InMemory/web + verificación de `010` en PostgreSQL 18 desechable (con OK previo para Docker).
+
+---
+
+## Acuerdos de flujo y selección de modelos
+
+- **Ciclo estricto por paso (`AGENTS.md` §2):** el Orquestador genera el prompt del **Implementador** → el Implementador entrega una **propuesta breve** sin editar código → el usuario y el Orquestador la revisan y aprueban → el Implementador aplica el cambio y pasa tests filtrados → el Orquestador genera el prompt del **Revisor** → el Revisor audita el diff real.
+- **TDD obligatorio en lógica pura (`backend/` y `sharedLogic/`):** rojo → verde → refactor. En `sharedLogic` (`kotlin.test`), nombres de tests **sin comas `,` ni paréntesis `()`** (compatibilidad iOS).
+- **Casillas y Relevo:** el Implementador anota su entrega en «Progreso» como **«pendiente de revisión»** (sin marcar `[x]`); el Revisor marca `[x]` al aprobar y reescribe «Relevo» y «Siguiente paso».
+- **Permisos especiales (`AGENTS.md` §9):** nunca hacer commits, push ni cambios de rama; pedir OK explícito antes de borrar/mover/renombrar ficheros o tocar Gradle, `AndroidManifest.xml`, `Color.kt` o `Theme.kt`.
+- **Tests filtrados por paso, cierre agrupado:**
+  - Bloque A (`backend/`): `mvn test -Dtest=<Clases>` en Paso 1; `mvn test` completo + verificación en PostgreSQL desechable en Paso 2.
+  - Bloque B (`sharedLogic/`): `./gradlew :sharedLogic:testAndroidHostTest --tests "es.ulpgc.pamn.dominio.course.*"` en Paso 3; `:sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en Paso 4.
+  - Bloque C (`app/`): `:app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.data.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` + `adb shell am instrument` dirigido (no `connectedDebugAndroidTest`, nunca `--rerun` en pasos intermedios). Batería total en Paso 6.
+- **Asignación de modelos (elegir siempre el mínimo que garantice calidad máxima):**
+  - **`Gemini Helium`** (`Low` / `Medium`): cambios mecánicos, documentación de cierre (Paso 6) y revisiones estructurales simples.
+  - **`Gemini 4 Neon`** (`Low` / `Medium` / `High`): implementación estándar de SQL/DTOs/mappers/repositorios/DAOs/tests y revisiones directas.
+  - **`Sonnet 5.5`** (`Medium` / `High`): diseño/revisión de reglas LWW, migraciones (`010` y `MIGRATION_4_5`), transacciones atómicas de `settle` (ediciones en vuelo) y revisiones exigentes en los 3 módulos.
+  - **`Opus 5.5`** (`Medium` / `High`): solo bajo excepción (bugs sutiles de concurrencia/LWW o rebotes complejos).
+
+---
+
+## Objetivo
+
+Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvil) el **estado de pausa** y los **recordatorios de cada curso** (activado/desactivado, próxima fecha y memoria SM-2/Leitner/FSRS), integrándolos de forma limpia en `POST /api/progress/sync` y `WorkManager`, dejando abierta una ampliación sencilla a `3b` (algoritmo y hora preferida por cuenta).
+
+## Alcance
+
+- **Bloque A (`backend/`):** migración SQL `010_add_enrollment_pause_and_reminders.sql` (necesaria para `migrate.sh` en Render/Neon), contrato único en `backend/docs/api-progreso.md`, modelos y reglas de validación/fusión LWW en `domain/progress/`, persistencia atómica en `JdbcEnrollmentRepository` / `InMemoryEnrollmentRepository` y serialización/deserialización en `web/progress/`.
+- **Bloque B (`sharedLogic/`):** `EnrollmentPause`, `updatedAt` en `CourseReminder`, `EnrollmentSnapshot` ampliado, fusión LWW pura + protección de ediciones en vuelo en `UserProgressSync` y dobles en memoria, DTOs/mappers/Ktor en `course/progress/http/` y casos de uso actualizando `updatedAt` y disparando sync.
+- **Bloque C (`app/`):** `ProgressDatabase` v4 → v5 con `MIGRATION_4_5` minimalista (4 `ALTER TABLE` + `5.json`, sin *backfill* v4), DAOs compatibles con SQLite 3.22 / Android 10, `settle` atómico en una sola transacción, `ProgressSyncWorker` reprogramando la alarma (`SyncReminderSchedule.sync()`) tras `Synced` y disparos de `progressSync.requestSync()` desde `ReminderModule`.
+- **Cierre:** baterías completas en los 3 módulos + iOS + emulador, guía de prueba manual E2E (`pm clear`) y actualización de documentación.
+
+## Fuera de alcance
+
+- **Retrocompatibilidad con APKs o datos locales viejos (decisión del usuario, 2026-12-20):** app académica no comercial; nada de ramas de código, payloads opcionales legacy ni *backfill* de v4 por compatibilidad hacia atrás.
+- **Alcance `3b`:** sincronizar algoritmo de repaso y hora preferida por cuenta (extensible luego añadiendo migración `011` en `users`, `reminderSettings` en `POST /api/progress/sync` y preferencias por cuenta).
+- **Deudas técnicas ajenas:** unificar `GradusDatabase` con `ProgressDatabase` (`II.3.1`), mover `account/http/` a `dominio/http/` (`II.2.1`), `II.1.4`, `II.2.3`, `II.3.8`, Testcontainers/JDBC IT (`II.1.3` nivel 2) o refactorizar módulos ajenos en `AppContainer`.
+- **Dependencias nuevas** en `gradle/libs.versions.toml` o `backend/pom.xml`.
+
+---
+
+## Decisiones acordadas (2026-12-20)
+
+- **D1. Contrato único en `POST /api/progress/sync` (una sola ruta, una sola transacción):**
+  - Pausa y recordatorio cuelgan de `enrollments` por clave ajena `(user_id, course_id) ON DELETE CASCADE` en PostgreSQL y Room. Viajar dentro de cada entrada de `enrollments[]` garantiza el orden `enrollments → mastered_modules → course_reminders` en **una única transacción atómica** en backend y en Room (`settle`). `DELETE /api/progress/enrollments/{courseId}` ya borra el recordatorio automáticamente por cascada.
+  - **Todas las claves son obligatorias** en cada elemento de `enrollments[]` (petición y respuesta), igual que `mastered`:
+    - `pause`: `null` (sin pausa o sin cambio de pausa que subir) o `{ "paused": true|false, "updatedAt": "<ISO-8601 UTC>" }`.
+    - `reminder`: `null` (sin recordatorio o sin cambio de recordatorio que subir) o `{ "enabled": true|false, "nextDueAt": "...", "lastReviewedAt": "..."|null, "repetitions": Int, "lapses": Int, "intervalDays": Int, "easeFactor": Double, "leitnerBox": Int, "fsrsStability": Double|null, "fsrsDifficulty": Double|null, "updatedAt": "..." }`.
+  - Si falta `pause` o `reminder` en la petición o su tipo/invariante es inválido → `400 MALFORMED_BODY` (sin ramas legacy para clientes v1.0).
+- **D2. Validación de invariantes y regla crítica de fechas futuras:**
+  - Invariantes del recordatorio (espejo entre backend, `CHECK` SQL y `sharedLogic`): `repetitions >= 0`, `lapses >= 0`, `intervalDays in 1..36_500`, `easeFactor >= 1.3` (finito), `leitnerBox in 0..4`, `fsrsStability` y `fsrsDifficulty` ambos presentes o ambos `null` (`stability >= 0.01`, `difficulty in 1.0..10.0`, finitos).
+  - **Regla de fechas futuras:** `enrolledAt`, `masteredAt`, `pause.updatedAt`, `reminder.lastReviewedAt` y `reminder.updatedAt` son hechos pasados y **se recortan a `clock.instant()` del servidor** si llegan en el futuro (y se truncan a microsegundos). **`reminder.nextDueAt` NO se recorta al presente**: es una fecha futura por diseño (solo se trunca a microsegundos y valida año 0001–9999).
+- **D3. Fusión determinista LWW (*last-write-wins*) y ediciones en vuelo:**
+  - **Pausa:** `null` pierde contra cualquier `EnrollmentPause`. Entre dos `EnrollmentPause`, gana el `updatedAt` mayor (`>`). En empate exacto, gana `paused = existing.paused || incoming.paused` (conmutativo, asociativo e idempotente).
+  - **Recordatorio:** `null` pierde contra cualquier `CourseReminder`. Entre dos `CourseReminder`, gana el `updatedAt` mayor (`>`). En empate exacto, gana el de mayor `repetitions + lapses`; si persiste el empate, gana `enabled = true` (o el existente si también coincide).
+  - **Ediciones en vuelo (`settle` en Room e `InMemory`):** al sacar `sent` de la cola, solo se pone `pause_pending = 0` / `reminder.pending = 0` si el `updatedAt` local actual coincide con el enviado en `sent` (un cambio local hecho mientras viajaba la petición HTTP queda pendiente para el siguiente sync). Al aplicar `remote`, si `remote` gana la regla LWW sobrescribe el valor local y pone `pending = 0`; si gana el local, no se toca ni el valor ni `pending`.
+- **D4. `ProgressDatabase` v4 → v5 minimalista (compatible con Android 10 / SQLite 3.22):**
+  - `MIGRATION_4_5` + esquema congelado `5.json`: solo **4 `ALTER TABLE ADD COLUMN`** con `DEFAULT` (sin *backfill* de filas v4 viejas):
+    - `enrollments`: `paused_updated_at INTEGER` (nullable) y `pause_pending INTEGER NOT NULL DEFAULT 0`.
+    - `course_reminders`: `updated_at INTEGER NOT NULL DEFAULT 0` y `pending INTEGER NOT NULL DEFAULT 0`.
+  - **SQLite 3.22 (Android 10, `minSdk 29`):** prohibido escribir SQL manual `INSERT ... ON CONFLICT DO UPDATE` en `ProgressDao` / `CourseReminderDao` (usar `INSERT OR IGNORE` + `UPDATE` condicional dentro de `@Transaction` o `database.withTransaction`).
+- **D5. Disparadores de sync, reprogramación de alarmas e higiene `II.3.3`:**
+  - Las mutaciones locales (`ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice`, `ChangeReminderTime`) fijan `updatedAt = clock.now()`, marcan `pending = true` y llaman a un disparador ligero de sincronización inyectado desde `ReminderModule` (la UI no llama a `progressSync.requestSync()`).
+  - `ProgressSyncWorker` ejecuta `syncReminderSchedule.sync()` tras `SessionSyncResult.Synced` (inyectable en `ProgressSyncWorker.factory(...)` para tests).
+  - Todo el cableado nuevo vive en `ProgressModule` y `ReminderModule` sin añadir propiedades sueltas a `AppContainer.kt` (`II.3.3`).
+
+---
+
+## Mapa de ficheros (verificado)
+
+- **`backend/`:**
+  - `db/init/006_create_enrollments.sql` · nuevo `db/init/010_add_enrollment_pause_and_reminders.sql` · nuevo `db/checks/010_reminders_sync_check.sql`.
+  - `docs/api-progreso.md`.
+  - `domain/progress/`: `Enrollment.java`, `EnrollmentDraft.java`, `MasteredModule.java`, `MasteredModuleDraft.java`, `ProgressValidation.java`, `ProgressMerge.java`, `SkippedEntry.java`, `ValidatedProgress.java`.
+  - `application/progress/`: `EnrollmentRepository.java`, `SyncProgress.java`, `SyncResult.java`, `UnenrollCourse.java`.
+  - `infrastructure/persistence/`: `JdbcEnrollmentRepository.java`, `EnrollmentRows.java`, `EnrollmentWriteOrder.java`, `Timestamps.java`.
+  - `web/progress/`: `ProgressController.java`, `ProgressRequestReader.java`, `SyncRequestJson.java`, `SyncResponse.java`, `IsoInstants.java`.
+- **`sharedLogic/src/commonMain/kotlin/es/ulpgc/pamn/dominio/`:**
+  - `course/progress/`: `Enrollment.kt`, `ProgressSnapshot.kt`, `ProgressSyncStore.kt`, `UserProgress.kt`, `UserProgressSync.kt`, `InMemoryProgressStore.kt`, `ProgressSync.kt`, `SessionProgressSync.kt`, `ProgressGateway.kt`, `FakeProgressGateway.kt`, `CoursePauseStore.kt`.
+  - `course/progress/http/`: `ProgressDtos.kt`, `ProgressDtoMappers.kt`, `HttpProgressGateway.kt`.
+  - `course/reminder/`: `CourseReminder.kt`, `ReminderState.kt`, `MemoryState.kt`, `FsrsMemory.kt`, `ReminderStore.kt`, `InMemoryReminderStore.kt`, `ToggleCoursePause.kt`, `ToggleCourseReminder.kt`, `RecordCoursePractice.kt`, `ChangeReminderTime.kt`, `SyncReminderSchedule.kt`.
+- **`app/src/main/java/es/ulpgc/pamn/dominio/data/`:**
+  - `progress/`: `ProgressDatabase.kt` (v4 → v5), `EnrollmentEntity.kt`, `ProgressDao.kt`, `ProgressRows.kt`, `RoomProgressStore.kt`, `ProgressModule.kt`, `ProgressSyncWorker.kt`.
+  - `reminder/`: `CourseReminderEntity.kt`, `CourseReminderDao.kt`, `CourseReminderMapper.kt`, `RoomReminderStore.kt`, `ReminderModule.kt`.
+  - `AppContainer.kt` (no engordar) · `app/schemas/.../ProgressDatabase/5.json`.
+  - Tests de datos relevantes: `ProgressDatabaseMigrationTest.kt`, `RoomSettlePausedTest.kt`, `RoomProgressSyncTest.kt`, `ProgressSyncWorkerTest.kt`, `ReminderModuleTest.kt`, `AppContainerTest.kt`.
+
+---
+
+## Plan de tareas (6 pasos)
+
+### Bloque A — Backend (`backend/`, Java 25 + PostgreSQL)
+
+- [x] **Paso 1 — SQL `010`, contrato `api-progreso.md` y dominio LWW (TDD).**
+  - Crear `010_add_enrollment_pause_and_reminders.sql` (columnas `paused` + `paused_updated_at` en `enrollments`, tabla `course_reminders` con FK `ON DELETE CASCADE` y `CHECK` de D2) + `010_reminders_sync_check.sql`, y actualizar `backend/docs/api-progreso.md` (contrato único con `pause` y `reminder` obligatorios como `null` u objeto, D1–D3).
+  - Añadir `EnrollmentPause`, `EnrollmentPauseDraft`, `CourseReminderSnapshot`, `CourseReminderDraft` y ampliar `Enrollment` / `EnrollmentDraft`.
+  - Ampliar `ProgressValidation` (invariantes D2; fechas pasadas recortadas a `now`; **`nextDueAt` sin recortar**) y `ProgressMerge` (LWW determinista e idempotente para `pause` y `reminder`, D3); verificar `SyncProgress`.
+  - **Tests mínimos (JUnit):** rangos e invariantes de `CourseReminder` (FSRS parcial, `intervalDays`, `easeFactor`, `leitnerBox`, `NaN`/`Infinity`); `nextDueAt` futuro intacto frente a fechas pasadas recortadas; LWW de pausa y recordatorio (nuevo gana, viejo pierde, `null` pierde, empates conmutativos/idempotentes, repetidos en la misma petición) y curso inexistente en `skipped`.
+  - **Aceptación:** `mvn test -Dtest="*Progress*Test,*Enrollment*Test,*Reminder*Test"` en verde (compilando también el resto del módulo si se adaptan constructores).
+
+- [ ] **Paso 2 — JDBC, repositorio en memoria, capa web y PostgreSQL real.**
+  - Ampliar `InMemoryEnrollmentRepository` y `JdbcEnrollmentRepository` + `EnrollmentRows` (`ON CONFLICT` en PostgreSQL aplicando LWW exacto de D3; `findAll` lee inscripciones + módulos + pausa + recordatorio en una instantánea).
+  - Ampliar `SyncRequestJson` (exige `pause` y `reminder` presentes como `null` u objeto, `400 MALFORMED_BODY` si faltan o son inválidos) y `SyncResponse`.
+  - Probar `010_add_enrollment_pause_and_reminders.sql` y `010_reminders_sync_check.sql` (incluido `ON DELETE CASCADE` al darse de baja) en un PostgreSQL 18 desechable en Docker (con permiso si se levanta contenedor).
+  - **Tests mínimos (JUnit):** `SyncRequestJsonTest` / `ProgressControllerTest` / `ProgressEndpointsTest` cubriendo `pause` y `reminder` válidos, `null`, clave ausente → 400, invariante inválido → 400, FSRS presente/ausente, `nextDueAt` futuro, round-trip completo y `DELETE` borrando recordatorio.
+  - **Aceptación:** `mvn test` completo en verde + verificación SQL en PostgreSQL 18.
+
+### Bloque B — Lógica compartida (`sharedLogic/`, KMP + TDD)
+
+- [ ] **Paso 3 — Modelos, `updatedAt`, fusión LWW y almacenes en memoria (TDD).**
+  - Añadir `EnrollmentPause(val paused: Boolean, val updatedAt: Instant)` y `updatedAt: Instant` en `CourseReminder`.
+  - Ampliar `EnrollmentSnapshot` con `pause` y `reminder`, implementar fusión LWW + protección de ediciones en vuelo (D3) en `UserProgressSync` y actualizar `InMemoryProgressStore` / `InMemoryReminderStore` (coordinando `pending`/`settle` en memoria).
+  - **Tests mínimos (`kotlin.test`, sin comas ni paréntesis):** LWW de pausa y recordatorio (local gana, remoto gana, empates), edición local en vuelo sigue pendiente tras `settle`, baja borra pausa y recordatorio, `pending()` incluye inscripción cuando solo pausa o recordatorio está pendiente.
+  - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest --tests "es.ulpgc.pamn.dominio.course.*"` en verde.
+
+- [ ] **Paso 4 — DTOs, Ktor (`HttpProgressGateway`) y casos de uso de recordatorios (TDD + iOS).**
+  - Ampliar `ProgressDtos` (`pause` y `reminder` siempre escritos como `null` u objeto, sin `encodeDefaults` ambiguos), `ProgressDtoMappers`, `HttpProgressGateway` (`MockEngine`) y `FakeProgressGateway`.
+  - Actualizar `ToggleCoursePause`, `ToggleCourseReminder`, `RecordCoursePractice` y `ChangeReminderTime` para fijar `updatedAt = clock.now()` y llamar al disparador de sync (D5) solo cuando realmente cambia algo.
+  - **Tests mínimos (`kotlin.test`, sin comas ni paréntesis):** serialización/deserialización completa (con/sin pausa, con/sin recordatorio, FSRS presente/ausente, `lastReviewedAt` nulo/presente, `nextDueAt` futuro intacto, cuerpo ilegible → `ServerFailure`) y cada caso de uso actualizando `updatedAt` y disparando sync solo al haber cambio.
+  - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde sin avisos nuevos.
+
+### Bloque C — App Android (`app/data/`) y cierre
+
+- [ ] **Paso 5 — Room v5 (`MIGRATION_4_5`), `settle` atómico, cableado y `ProgressSyncWorker`.** *(Divisible en `5a` Room y `5b` WorkManager/módulos si el cambio supera ~150 líneas.)*
+  - Subir `ProgressDatabase` v4 → **v5** con `MIGRATION_4_5` minimalista (4 `ALTER TABLE`, sin *backfill*, D4) y exportar `5.json`.
+  - Actualizar `EnrollmentEntity`, `CourseReminderEntity`, `CourseReminderMapper`, `ProgressDao`, `CourseReminderDao` (sin `ON CONFLICT DO UPDATE` manual por SQLite 3.22 / Android 10), `RoomProgressStore` y `RoomReminderStore` (`pending` y `settle` atómicos en una sola transacción, actualizando `RoomSettlePausedTest` a la nueva semántica LWW).
+  - Conectar en `ProgressModule` y `ReminderModule` (sin engordar `AppContainer.kt`, `II.3.3`) los disparadores hacia `progressSync.requestSync()` y la llamada a `syncReminderSchedule.sync()` tras `SessionSyncResult.Synced` en `ProgressSyncWorker` (con su `factory` de test).
+  - **Tests mínimos:** JVM de mappers + instrumentados (`adb shell am instrument`) de `ProgressDatabaseMigrationTest` (`v4 → v5`), `RoomSettlePausedTest` / `RoomProgressSyncTest` (LWW, ediciones en vuelo, cascada en baja, aislamiento por usuario), `ProgressSyncWorkerTest` (reprograma alarma solo en `Synced`) y `ReminderModuleTest` / `AppContainerTest`.
+  - **Aceptación:** `:app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.data.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` + pase instrumentado de `data.progress`, `data.reminder`, `data.course` y `AppContainerTest` en verde.
+
+- [ ] **Paso 6 — Cierre: batería completa, guía E2E y documentación.**
+  - Batería completa:
+    - `cd backend && mvn test`
+    - `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`
+    - `./gradlew :app:testDebugUnitTest :app:lintDebug`
+    - Pase instrumentado en emulador con `adb shell am instrument` de `data.progress`, `data.reminder`, `data.course`, `AppContainerTest`, `home`, `course` y `detail`.
+  - Redactar guía breve de prueba manual E2E (`pm clear` / segundo móvil contra backend local: comprobar recuperación de pausa, recordatorio, fecha, historial SM-2/Leitner/FSRS y trabajo `course-reminders`).
+  - Actualizar [`../arquitectura-progreso.md`](../arquitectura-progreso.md) (`ProgressDatabase` v5, `MIGRATION_4_5`, `pause` y `reminder` en `settle`), [`../especificacion.md`](../especificacion.md) (§4.7 y §8) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (actualizar II.3.7 indicando `3a` resuelto).
+
+---
+
+## Progreso
+
+- **2026-12-20:** Documento creado y simplificado a **6 pasos** en `dev/reminders-sync` (`c47f00c`): contrato único sin retrocompatibilidad v1.0 y `MIGRATION_4_5` minimalista. Sin código modificado todavía.
+- **2026-12-20 — Paso 1 (1a + 1b): revisado y aprobado.** Migración `010` y su comprobación (sin ejecutar: Paso 2), contrato `api-progreso.md` y dominio: `EnrollmentPause`, `CourseReminderSnapshot` y sus `Draft`, rangos en `ReminderRules`, `ProgressValidation` y `SyncProgress` devuelven `Result<…>`, y fusión LWW en `ProgressMerge`. `mvn test` completo: 1580 en verde (224 con el filtro del paso).
+  - **Pendiente para el Paso 2:** quitar de `api-progreso.md` el aviso de «el servidor todavía no lo implementa entero»; leer `pause` y `reminder` en `SyncRequestJson` y `EnrollmentRows` (hoy pasan `Optional.empty()`); añadir ambas claves al mensaje del `400` de cuerpo mal formado; probar por HTTP la rama de fallo del `ProgressController` (ya conectada a `400`, todavía inalcanzable).
+
+## Siguiente paso
+
+Empezar el **Paso 2**: el Orquestador genera el prompt del Implementador para proponer JDBC (`JdbcEnrollmentRepository` y `EnrollmentRows`), `InMemoryEnrollmentRepository`, capa web (`SyncRequestJson`, `SyncResponse`, `ProgressController`, quitar aviso de `api-progreso.md`) y la verificación de la `010` en un PostgreSQL 18 desechable (pidiendo OK previo para Docker).

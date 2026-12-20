@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.infrastructure.persistence;
 
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -24,7 +25,7 @@ class EnrollmentWriteOrderTest {
 
     private static Enrollment enrollment(UUID courseId, String... moduleIds) {
         return new Enrollment(courseId, T1, java.util.Arrays.stream(moduleIds)
-                .map(id -> new MasteredModule(id, T2)).toList());
+                .map(id -> new MasteredModule(id, T2)).toList(), Optional.empty(), Optional.empty());
     }
 
     private static List<UUID> courseIds(List<Enrollment> enrollments) {

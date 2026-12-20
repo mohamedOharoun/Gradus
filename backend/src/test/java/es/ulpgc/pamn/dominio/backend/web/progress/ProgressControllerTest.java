@@ -275,7 +275,7 @@ class ProgressControllerTest {
         List<MasteredModule> modules = java.util.Arrays.stream(moduleIds)
                 .map(id -> new MasteredModule(id, NOW))
                 .toList();
-        return new Enrollment(courseId, NOW, modules);
+        return new Enrollment(courseId, NOW, modules, Optional.empty(), Optional.empty());
     }
 
     private static final class FakeEnrollmentRepository implements EnrollmentRepository {

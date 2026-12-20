@@ -8,6 +8,7 @@ import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModuleDraft;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Datos de ejemplo compartidos por los tests de {@link SyncProgress} (Object Mother). */
@@ -29,7 +30,7 @@ final class ProgressTestData {
     }
 
     static EnrollmentDraft draft(String courseId, Instant enrolledAt, MasteredModuleDraft... modules) {
-        return new EnrollmentDraft(courseId, enrolledAt, Arrays.asList(modules));
+        return new EnrollmentDraft(courseId, enrolledAt, Arrays.asList(modules), Optional.empty(), Optional.empty());
     }
 
     static EnrollmentDraft draft(UUID courseId, Instant enrolledAt, MasteredModuleDraft... modules) {
@@ -41,7 +42,7 @@ final class ProgressTestData {
     }
 
     static Enrollment enrollment(UUID courseId, Instant enrolledAt, MasteredModule... modules) {
-        return new Enrollment(courseId, enrolledAt, List.of(modules));
+        return new Enrollment(courseId, enrolledAt, List.of(modules), Optional.empty(), Optional.empty());
     }
 
     static MasteredModule mastered(String moduleId, Instant masteredAt) {

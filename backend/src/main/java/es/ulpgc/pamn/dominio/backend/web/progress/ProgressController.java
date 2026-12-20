@@ -37,8 +37,10 @@ public final class ProgressController {
      */
     public void sync(Context ctx, AuthenticationResult.Authenticated authenticated) {
         switch (reader.read(ctx.bodyAsBytes())) {
-            case ParsedRequest.Parsed parsed -> ctx.status(HttpStatus.OK).json(SyncResponse.from(
-                    syncProgress.sync(authenticated.user().id(), parsed.enrollments())));
+            case ParsedRequest.Parsed parsed -> syncProgress
+                    .sync(authenticated.user().id(), parsed.enrollments())
+                    .fold(errors -> ctx.status(HttpStatus.BAD_REQUEST).json(new ErrorResponse(errors)),
+                            result -> ctx.status(HttpStatus.OK).json(SyncResponse.from(result)));
             case ParsedRequest.Malformed malformed -> ctx.status(HttpStatus.BAD_REQUEST).json(ErrorResponse.of(
                     "body", ErrorCode.MALFORMED_BODY,
                     "El cuerpo no tiene la forma esperada: { \"enrollments\": [ { \"courseId\", \"enrolledAt\", "

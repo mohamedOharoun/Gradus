@@ -36,7 +36,8 @@ final class SyncRequestJson {
                 instant(node, "enrolledAt").flatMap(enrolledAt ->
                         array(node, "mastered")
                                 .flatMap(nodes -> allOrNothing(nodes, SyncRequestJson::module))
-                                .map(mastered -> new EnrollmentDraft(courseId, enrolledAt, mastered))));
+                                .map(mastered -> new EnrollmentDraft(courseId, enrolledAt, mastered,
+                                        Optional.empty(), Optional.empty()))));
     }
 
     private static Optional<MasteredModuleDraft> module(JsonNode node) {

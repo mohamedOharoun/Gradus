@@ -8,6 +8,7 @@ import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
 import es.ulpgc.pamn.dominio.backend.domain.progress.SkippedEntry;
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -37,7 +38,8 @@ class SyncResponseTest {
     @Test
     void theFieldsHaveTheExactNamesOfTheContract() throws JsonProcessingException {
         SyncResult result = new SyncResult(
-                List.of(new Enrollment(COURSE_1, T, List.of(new MasteredModule("bfs", T.plusSeconds(1200))))),
+                List.of(new Enrollment(COURSE_1, T, List.of(new MasteredModule("bfs", T.plusSeconds(1200))),
+                        Optional.empty(), Optional.empty())),
                 List.of(SkippedEntry.enrollment("9a1c", ErrorCode.COURSE_NOT_FOUND),
                         SkippedEntry.module("0b8f6d2e-0000-0000-0000-000000000001", " ", ErrorCode.REQUIRED)));
 
@@ -54,7 +56,8 @@ class SyncResponseTest {
     void datesAreIsoWithZAndKeepTheFraction() throws JsonProcessingException {
         Instant withFraction = Instant.parse("2026-11-24T10:00:00.123Z");
         SyncResult result = new SyncResult(
-                List.of(new Enrollment(COURSE_1, withFraction, List.of(new MasteredModule("m", withFraction)))),
+                List.of(new Enrollment(COURSE_1, withFraction, List.of(new MasteredModule("m", withFraction)),
+                        Optional.empty(), Optional.empty())),
                 List.of());
 
         JsonNode enrollment = tree(result).get("enrollments").get(0);
@@ -65,7 +68,8 @@ class SyncResponseTest {
 
     @Test
     void datesWithoutFractionDoNotInventOne() throws JsonProcessingException {
-        SyncResult result = new SyncResult(List.of(new Enrollment(COURSE_1, T, List.of())), List.of());
+        SyncResult result = new SyncResult(List.of(new Enrollment(COURSE_1, T, List.of(),
+                Optional.empty(), Optional.empty())), List.of());
 
         assertEquals("2026-11-24T10:00:00Z", tree(result).get("enrollments").get(0).get("enrolledAt").asText());
     }
@@ -116,7 +120,8 @@ class SyncResponseTest {
 
     @Test
     void anEnrollmentWithoutModulesHasAnEmptyMasteredArray() throws JsonProcessingException {
-        SyncResult result = new SyncResult(List.of(new Enrollment(COURSE_1, T, List.of())), List.of());
+        SyncResult result = new SyncResult(List.of(new Enrollment(COURSE_1, T, List.of(),
+                Optional.empty(), Optional.empty())), List.of());
 
         assertEquals("[]", tree(result).get("enrollments").get(0).get("mastered").toString());
     }
@@ -126,8 +131,9 @@ class SyncResponseTest {
         // A propósito en un orden que ninguna ordenación natural produciría.
         SyncResult result = new SyncResult(
                 List.of(new Enrollment(COURSE_2, T.plusSeconds(60), List.of(
-                                new MasteredModule("z", T), new MasteredModule("a", T))),
-                        new Enrollment(COURSE_1, T, List.of())),
+                                new MasteredModule("z", T), new MasteredModule("a", T)),
+                                        Optional.empty(), Optional.empty()),
+                        new Enrollment(COURSE_1, T, List.of(), Optional.empty(), Optional.empty())),
                 List.of(SkippedEntry.enrollment("zzz", ErrorCode.COURSE_NOT_FOUND),
                         SkippedEntry.enrollment("aaa", ErrorCode.COURSE_NOT_FOUND),
                         SkippedEntry.module("m", "k", ErrorCode.REQUIRED)));
@@ -146,7 +152,8 @@ class SyncResponseTest {
     @Test
     void theCourseIdIsInCanonicalLowercaseForm() throws JsonProcessingException {
         UUID upper = UUID.fromString("0B8F6D2E-AAAA-BBBB-CCCC-DDDDEEEEFFFF");
-        SyncResult result = new SyncResult(List.of(new Enrollment(upper, T, List.of())), List.of());
+        SyncResult result = new SyncResult(List.of(new Enrollment(upper, T, List.of(),
+                Optional.empty(), Optional.empty())), List.of());
 
         assertEquals("0b8f6d2e-aaaa-bbbb-cccc-ddddeeeeffff",
                 tree(result).get("enrollments").get(0).get("courseId").asText());

@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.web.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentDraft;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModuleDraft;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -33,7 +34,7 @@ class ProgressRequestReaderRulesTest {
 
     private static ParsedRequest parsedOf(String courseId, String moduleId) {
         return new ParsedRequest.Parsed(List.of(new EnrollmentDraft(courseId, T,
-                List.of(new MasteredModuleDraft(moduleId, T)))));
+                List.of(new MasteredModuleDraft(moduleId, T)), Optional.empty(), Optional.empty())));
     }
 
     @Test
