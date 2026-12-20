@@ -87,7 +87,7 @@ class SyncRequestEncodingTest {
     // ── Ayudas ──
 
     private fun enrollment(courseId: String, at: Instant, vararg modules: MasteredModule) =
-        EnrollmentSnapshot(Enrollment(courseId, at), modules.toList())
+        EnrollmentSnapshot(Enrollment(courseId, at), modules.toList(), null, null)
 
     private fun snapshot(vararg enrollments: EnrollmentSnapshot) = ProgressSnapshot(enrollments.toList())
 

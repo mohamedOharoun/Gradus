@@ -105,6 +105,6 @@ class ProgressSyncConcurrencyTest {
 
     // Todo el progreso de «ana» como snapshot (con lo ya subido), para compararlo sin orden.
     private fun allOf(fixture: ProgressFixture) = ProgressSnapshot(
-        fixture.store.progressOf("ana").courses.values.map { EnrollmentSnapshot(it.enrollment, it.mastered.values.toList()) },
+        fixture.store.progressOf("ana").courses.values.map { EnrollmentSnapshot(it.enrollment, it.mastered.values.toList(), it.pause, it.reminder) },
     )
 }

@@ -51,6 +51,9 @@ private fun SyncResponseDto.toSyncResponse() = SyncResponse(
 private fun EnrollmentDto.toSnapshot() = EnrollmentSnapshot(
     enrollment = Enrollment(courseId = courseId, enrolledAt = Instant.parse(enrolledAt)),
     mastered = mastered.map { MasteredModule(moduleId = it.moduleId, masteredAt = Instant.parse(it.masteredAt)) },
+    // Provisional hasta los DTO del Paso 4: todavía no se leen pause ni reminder.
+    pause = null,
+    reminder = null,
 )
 
 // Sin moduleId (ausente o null) = inscripción entera; con moduleId, tal cual (también « »).

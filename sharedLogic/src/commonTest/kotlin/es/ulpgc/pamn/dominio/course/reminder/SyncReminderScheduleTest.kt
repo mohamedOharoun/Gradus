@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.course.reminder
 
 import es.ulpgc.pamn.dominio.course.progress.START
+import es.ulpgc.pamn.dominio.course.progress.pauseOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -28,7 +29,7 @@ class SyncReminderScheduleTest {
         fixture.put(reminderOf("grafos", START + 1.days, enabled = false))
         fixture.put(reminderOf("arboles", START + 2.days))
         fixture.put(reminderOf("listas", START + 3.days))
-        fixture.progress.store.setPaused("arboles", paused = true)
+        fixture.progress.store.setPause("arboles", pauseOf(true))
 
         fixture.sync.sync()
 

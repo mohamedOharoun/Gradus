@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.course.progress
 
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import kotlin.time.Instant
 
 // El progreso de un curso: la inscripción y, dentro de ella, lo dominado (como en el contrato con
@@ -8,16 +9,28 @@ import kotlin.time.Instant
 // Lo pendiente de subir (estado interno, no va en Enrollment ni en MasteredModule):
 // - enrollmentPending: la inscripción falta por subir.
 // - pendingModules: ids de los módulos que faltan por subir. Invariante: pendingModules ⊆ mastered.keys.
+// - pausePending / reminderPending: la pausa / el recordatorio falta por subir.
+//   Invariante: pausePending ⇒ pause != null y reminderPending ⇒ reminder != null.
 // Por defecto nada está pendiente (así entra lo que llega del servidor); lo que se hace en el
-// móvil (enrolledIn, masteredIn) lo marca.
-// `paused`: si el estudiante pausó el curso en este móvil; es un dato local que nunca se sube al servidor.
+// móvil (enrolledIn, masteredIn, withPause, withReminder) lo marca.
+// La pausa y el recordatorio viven dentro del curso (agregado con CourseProgress como raíz), como en
+// el contrato y en la clave ajena con ON DELETE CASCADE: quitar el curso los quita a ellos.
 internal data class CourseProgress(
     val enrollment: Enrollment,
     val mastered: Map<String, MasteredModule> = emptyMap(),
     val enrollmentPending: Boolean = false,
     val pendingModules: Set<String> = emptySet(),
-    val paused: Boolean = false,
-)
+    val pause: EnrollmentPause? = null,
+    val pausePending: Boolean = false,
+    val reminder: CourseReminder? = null,
+    val reminderPending: Boolean = false,
+) {
+    // Consulta derivada: sin pausa guardada, el curso no está pausado.
+    val paused: Boolean get() = pause?.paused == true
+
+    // Si hay algo de este curso que falte por subir.
+    val hasPending: Boolean get() = enrollmentPending || pendingModules.isNotEmpty() || pausePending || reminderPending
+}
 
 // Todo el progreso de un usuario: courseId → su progreso en ese curso.
 // Valor inmutable: cada función devuelve una copia nueva (o this si no hay nada que cambiar),
@@ -49,12 +62,22 @@ internal data class UserProgress(val courses: Map<String, CourseProgress> = empt
     fun withoutCourse(courseId: String): UserProgress =
         if (courseId !in courses) this else UserProgress(courses - courseId)
 
-    // Pausa o reanuda el curso sin tocar inscripción, módulos dominados ni marcas pendientes.
-    // Si no está inscrito o ya tenía ese estado, devuelve this para no copiar innecesariamente.
-    fun withPaused(courseId: String, paused: Boolean): UserProgress {
+    // Guarda la pausa y la deja pendiente de subir, sin tocar inscripción ni módulos dominados.
+    // Si no está inscrito o ya tenía ese estado (la fecha no cuenta), devuelve this: no se copia ni
+    // queda nada pendiente. Sin pausa guardada, reanudar no escribe nada.
+    fun withPause(courseId: String, pause: EnrollmentPause): UserProgress {
         val course = courses[courseId] ?: return this
-        if (course.paused == paused) return this
-        return UserProgress(courses + (courseId to course.copy(paused = paused)))
+        if (course.paused == pause.paused) return this
+        return UserProgress(courses + (courseId to course.copy(pause = pause, pausePending = true)))
+    }
+
+    // Guarda el recordatorio y lo deja pendiente de subir. Si no está inscrito o es igual al que
+    // tenía, devuelve this. Si el recordatorio es de otro curso, lanza IllegalArgumentException.
+    fun withReminder(courseId: String, reminder: CourseReminder): UserProgress {
+        require(reminder.courseId == courseId) { "The reminder of ${reminder.courseId} cannot be stored in $courseId" }
+        val course = courses[courseId] ?: return this
+        if (course.reminder == reminder) return this
+        return UserProgress(courses + (courseId to course.copy(reminder = reminder, reminderPending = true)))
     }
 
     fun isEnrolledIn(courseId: String): Boolean = courseId in courses
@@ -67,4 +90,9 @@ internal data class UserProgress(val courses: Map<String, CourseProgress> = empt
     fun isPaused(courseId: String): Boolean = courses[courseId]?.paused == true
 
     fun pausedCourseIds(): Set<String> = courses.filterValues { it.paused }.keys
+
+    fun reminderOf(courseId: String): CourseReminder? = courses[courseId]?.reminder
+
+    // Todos los recordatorios (también los desactivados), ordenados por curso.
+    fun reminders(): List<CourseReminder> = courses.values.mapNotNull { it.reminder }.sortedBy { it.courseId }
 }

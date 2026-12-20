@@ -22,8 +22,9 @@ class ToggleCourseReminder(
     suspend fun setEnabled(courseId: String, enabled: Boolean) {
         if (enabled && courseId !in enrolled.enrolledCourseIds().first()) return
         // Todo lo impuro se lee antes: la lambda de update puede repetirse.
-        val tomorrow = localClock.dueAt(clock.now(), days = 1, settings.settings.value.reminderTime)
-        reminders.update(courseId) { current -> toggled(current, courseId, enabled, tomorrow) }
+        val now = clock.now()
+        val tomorrow = localClock.dueAt(now, days = 1, settings.settings.value.reminderTime)
+        reminders.update(courseId) { current -> toggled(current, courseId, enabled, tomorrow, now) }
         sync.sync()
     }
 }
@@ -34,8 +35,10 @@ private fun toggled(
     courseId: String,
     enabled: Boolean,
     tomorrow: Instant,
+    now: Instant,
 ): CourseReminder? = when {
-    current == null -> if (enabled) CourseReminder(courseId, enabled = true, ReminderState(nextDueAt = tomorrow)) else null
+    // Provisional (Paso 3a): solo el recordatorio nuevo lleva updatedAt = now; las copias, en el Paso 4.
+    current == null -> if (enabled) CourseReminder(courseId, enabled = true, ReminderState(nextDueAt = tomorrow), updatedAt = now) else null
     current.enabled == enabled -> null
     enabled -> current.copy(enabled = true, state = current.state.copy(nextDueAt = maxOf(current.state.nextDueAt, tomorrow)))
     else -> current.copy(enabled = false)

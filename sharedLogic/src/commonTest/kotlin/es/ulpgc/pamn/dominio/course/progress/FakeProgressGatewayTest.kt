@@ -16,7 +16,7 @@ class FakeProgressGatewayTest {
 
     private val session = sessionOf("u1")
     private val pending = ProgressSnapshot(
-        listOf(EnrollmentSnapshot(Enrollment("c1", Instant.parse("2026-11-24T10:00:00Z")), emptyList())),
+        listOf(EnrollmentSnapshot(Enrollment("c1", Instant.parse("2026-11-24T10:00:00Z")), emptyList(), null, null)),
     )
 
     private fun sessionOf(userId: String, token: String = "tok-secreto-123") = Session(

@@ -42,6 +42,8 @@ internal fun snapshotOf(courseId: String, vararg moduleIds: String) = ProgressSn
         EnrollmentSnapshot(
             Enrollment(courseId, Instant.parse("2026-11-24T10:00:00Z")),
             moduleIds.map { MasteredModule(it, Instant.parse("2026-11-24T10:20:00Z")) },
+            null,
+            null,
         ),
     ),
 )

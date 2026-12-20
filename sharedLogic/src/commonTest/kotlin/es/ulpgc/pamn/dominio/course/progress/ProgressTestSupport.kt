@@ -16,6 +16,9 @@ internal class FakeClock(var time: Instant = START) : Clock {
     override fun now(): Instant = time
 }
 
+// Una pausa decidida en la fecha dada (por defecto, START).
+internal fun pauseOf(paused: Boolean, at: Instant = START) = EnrollmentPause(paused, at)
+
 // Una sesión de prueba para el usuario dado. Su token es «t-<usuario>».
 internal fun sessionOf(userId: String) = Session(
     token = "t-$userId",

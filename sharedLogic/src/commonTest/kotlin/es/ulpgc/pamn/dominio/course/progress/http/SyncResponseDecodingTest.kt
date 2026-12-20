@@ -29,6 +29,8 @@ class SyncResponseDecodingTest {
                 EnrollmentSnapshot(
                     Enrollment("c1", Instant.parse("2026-11-24T10:00:00Z")),
                     listOf(MasteredModule("bfs", Instant.parse("2026-11-24T10:20:00Z"))),
+                    null,
+                    null,
                 ),
             ),
             response.remote.enrollments,

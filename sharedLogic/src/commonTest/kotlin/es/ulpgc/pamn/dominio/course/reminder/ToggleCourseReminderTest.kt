@@ -22,7 +22,7 @@ class ToggleCourseReminderTest {
         fixture.toggle.setEnabled("grafos", enabled = true)
 
         val tomorrow = at("2026-11-26T19:00:00Z")
-        assertEquals(reminderOf("grafos", tomorrow), fixture.reminder("grafos"))
+        assertEquals(reminderOf("grafos", tomorrow, updatedAt = START), fixture.reminder("grafos"))
         assertEquals(AlarmCall.Scheduled(tomorrow), fixture.alarm.last)
     }
 

@@ -5,34 +5,35 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
-// Reglas puras de pausa sobre UserProgress (recordatorios.md, subpaso 2a).
+// Reglas puras de pausa sobre UserProgress (recordatorios.md, subpaso 2a; sincronizacion-recordatorios.md, Paso 3).
 class UserProgressPauseTest {
 
     @Test
-    fun `withPaused returns the same instance when the course is not enrolled`() {
+    fun `withPause returns the same instance when the course is not enrolled`() {
         val user = UserProgress()
 
-        assertSame(user, user.withPaused("grafos", paused = true))
-        assertSame(user, user.withPaused("grafos", paused = false))
+        assertSame(user, user.withPause("grafos", pauseOf(true)))
+        assertSame(user, user.withPause("grafos", pauseOf(false)))
     }
 
     @Test
-    fun `withPaused returns the same instance when the course already has that pause state`() {
+    fun `withPause returns the same instance when the course already has that pause state`() {
         val enrolled = UserProgress().enrolledIn("grafos", START)
-        assertSame(enrolled, enrolled.withPaused("grafos", paused = false))
+        assertSame(enrolled, enrolled.withPause("grafos", pauseOf(false)))
 
-        val paused = enrolled.withPaused("grafos", paused = true)
-        assertSame(paused, paused.withPaused("grafos", paused = true))
+        val paused = enrolled.withPause("grafos", pauseOf(true))
+        assertSame(paused, paused.withPause("grafos", pauseOf(true)))
     }
 
     @Test
-    fun `withPaused changes only the pause flag and keeps enrollment mastered and pending intact`() {
+    fun `withPause changes only the pause and keeps enrollment mastered and their pending marks intact`() {
         val enrolled = UserProgress()
             .enrolledIn("grafos", START)
             .masteredIn("grafos", "bfs", START)
 
-        val paused = enrolled.withPaused("grafos", paused = true)
+        val paused = enrolled.withPause("grafos", pauseOf(true))
 
         assertTrue(paused.isPaused("grafos"))
         assertEquals(setOf("grafos"), paused.pausedCourseIds())
@@ -43,9 +44,23 @@ class UserProgressPauseTest {
         assertEquals(originalCourse.enrollmentPending, pausedCourse.enrollmentPending)
         assertEquals(originalCourse.pendingModules, pausedCourse.pendingModules)
 
-        val resumed = paused.withPaused("grafos", paused = false)
+        val resumed = paused.withPause("grafos", pauseOf(false))
         assertFalse(resumed.isPaused("grafos"))
         assertEquals(emptySet(), resumed.pausedCourseIds())
+    }
+
+    @Test
+    fun `withPause ignores the date when the pause state does not change`() {
+        val paused = UserProgress().enrolledIn("grafos", START).withPause("grafos", pauseOf(true))
+        assertSame(paused, paused.withPause("grafos", pauseOf(true, START + 1.minutes)))
+    }
+
+    @Test
+    fun `withPause stores the pause and marks it pending`() {
+        val course = UserProgress().enrolledIn("grafos", START).withPause("grafos", pauseOf(true)).courses.getValue("grafos")
+        assertEquals(pauseOf(true), course.pause)
+        assertTrue(course.pausePending)
+        assertTrue(course.paused)
     }
 
     @Test

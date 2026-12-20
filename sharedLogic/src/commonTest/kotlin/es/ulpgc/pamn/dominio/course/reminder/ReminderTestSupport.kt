@@ -24,7 +24,11 @@ internal fun reminderOf(
     enabled: Boolean = true,
     lastReviewedAt: Instant? = null,
     memory: MemoryState = MemoryState(),
-) = CourseReminder(courseId, enabled, ReminderState(dueAt, lastReviewedAt, memory))
+    updatedAt: Instant = REMINDER_EDITED_AT,
+) = CourseReminder(courseId, enabled, ReminderState(dueAt, lastReviewedAt, memory), updatedAt)
+
+// Fecha de edición por defecto de reminderOf: fija para que dos recordatorios iguales sean iguales.
+internal val REMINDER_EDITED_AT: Instant = Instant.parse("2026-11-01T00:00:00Z")
 
 // Reloj local falso (patrón Fake): una zona horaria con desfase fijo, calculada sobre segundos.
 // floorDiv (y no /) para que los instantes anteriores a 1970 caigan en su día.
@@ -103,7 +107,7 @@ internal class ReminderFixture(offsetSeconds: Long = 0) {
     val toggle = ToggleCourseReminder(store, progress.store, settings, localClock, sync, clock)
     val practice = RecordCoursePractice(store, settings, localClock, sync, clock)
     val changeTime = ChangeReminderTime(store, settings, localClock, sync, clock)
-    val pause = ToggleCoursePause(progress.store, sync)
+    val pause = ToggleCoursePause(progress.store, sync, clock)
 
     suspend fun enrolledIn(vararg courseIds: String): ReminderFixture {
         progress.enrolledIn(*courseIds)

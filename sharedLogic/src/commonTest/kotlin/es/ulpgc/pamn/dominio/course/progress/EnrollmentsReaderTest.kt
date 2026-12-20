@@ -32,8 +32,8 @@ class EnrollmentsReaderTest {
 
         assertEquals(
             listOf(
-                EnrollmentSnapshot(Enrollment("arboles", START), emptyList()),
-                EnrollmentSnapshot(Enrollment("grafos", START), listOf(MasteredModule("bfs", START + 2.hours))),
+                EnrollmentSnapshot(Enrollment("arboles", START), emptyList(), null, null),
+                EnrollmentSnapshot(Enrollment("grafos", START), listOf(MasteredModule("bfs", START + 2.hours)), null, null),
             ),
             fixture.store.enrollments().first().byCourse(),
         )
@@ -57,6 +57,8 @@ class EnrollmentsReaderTest {
         val fromServer = EnrollmentSnapshot(
             Enrollment("kotlin", Instant.parse("2026-11-01T09:00:00Z")),
             listOf(MasteredModule("variables", Instant.parse("2026-11-02T09:00:00Z"))),
+            null,
+            null,
         )
         fixture.store.settle("ana", sent = ProgressSnapshot(emptyList()), remote = ProgressSnapshot(listOf(fromServer)))
 

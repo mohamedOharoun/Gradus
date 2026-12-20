@@ -1,5 +1,7 @@
 package es.ulpgc.pamn.dominio.course.progress
 
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+
 // Lo que se envía al servidor o se recibe de él en una sincronización, con la forma del contrato
 // (backend/docs/api-progreso.md): inscripciones con lo dominado dentro. Las listas no tienen un
 // orden garantizado: nadie debe depender de él.
@@ -10,5 +12,18 @@ data class ProgressSnapshot(val enrollments: List<EnrollmentSnapshot>) {
     val isEmpty: Boolean get() = enrollments.isEmpty()
 }
 
-// Una inscripción y sus módulos dominados (en lo pendiente, solo los que faltan por subir).
-data class EnrollmentSnapshot(val enrollment: Enrollment, val mastered: List<MasteredModule>)
+// Una inscripción con sus módulos dominados, su pausa y su recordatorio (en lo pendiente, solo lo que
+// falta por subir; null es «sin cambio que subir» o «no tiene»). Sin valores por defecto: quien la
+// construye decide siempre la pausa y el recordatorio. El recordatorio, si viene, es el de este curso.
+data class EnrollmentSnapshot(
+    val enrollment: Enrollment,
+    val mastered: List<MasteredModule>,
+    val pause: EnrollmentPause?,
+    val reminder: CourseReminder?,
+) {
+    init {
+        require(reminder == null || reminder.courseId == enrollment.courseId) {
+            "The reminder of ${reminder?.courseId} cannot travel in the enrollment of ${enrollment.courseId}"
+        }
+    }
+}
