@@ -1,21 +1,36 @@
 package es.ulpgc.pamn.dominio.ui.screens.detail.reminder
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.ui.components.SettingsSwitchRow
@@ -34,6 +49,7 @@ fun CourseReminderCard(
     modifier: Modifier = Modifier,
     format: ReminderDateFormat = deviceReminderDateFormat(),
 ) {
+    val status = state.status(paused)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -41,7 +57,7 @@ fun CourseReminderCard(
     ) {
         Column {
             SettingsSwitchRow(
-                icon = R.drawable.ic_schedule,
+                icon = R.drawable.ic_notifications,
                 label = stringResource(R.string.reminder_course_label),
                 checked = state.enabled,
                 onCheckedChange = actions.onToggle,
@@ -49,15 +65,74 @@ fun CourseReminderCard(
             // Sangría de 56 dp (16 + icono de 24 + 16): el texto queda alineado con la etiqueta.
             Column(
                 modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = state.status(paused).text(state.now, format).asString(),
+                    text = status.text(state.now, format).asString(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (status.showsSettingsLink) {
+                    ReviewMethodSettingsLink(onClick = actions.onOpenSettingsTab)
+                }
                 state.notice(paused)?.let { PermissionNotice(it, actions) }
             }
+        }
+    }
+}
+
+// Línea secundaria clicable bajo la fecha: explica de dónde sale el cálculo y lleva a Ajustes.
+// Patrón de CourseHeaderStatusPill: Box ≥ 48 dp con rol de botón y frase limpia para TalkBack,
+// sin clearAndSetSemantics; el ripple se recorta al texto compartiendo interactionSource.
+@Composable
+private fun ReviewMethodSettingsLink(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val linkShape = RoundedCornerShape(8.dp)
+    val actionText = reminderMethodActionText().asString()
+    val fullText = reminderMethodLinkText().asString()
+    val accessibleText = reminderMethodDescription().asString()
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val styledText = buildAnnotatedString {
+        append(fullText)
+        val actionStart = fullText.indexOf(actionText)
+        if (actionStart >= 0) {
+            addStyle(
+                style = SpanStyle(color = primaryColor, fontWeight = FontWeight.Medium),
+                start = actionStart,
+                end = actionStart + actionText.length,
+            )
+        }
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics {
+                contentDescription = accessibleText
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(linkShape)
+                .indication(interactionSource, ripple())
+                .padding(vertical = 4.dp),
+        ) {
+            Text(
+                text = styledText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -71,7 +146,7 @@ private fun PermissionNotice(notice: ReminderNotice, actions: CourseReminderActi
         ReminderNotice.SETTINGS ->
             Triple(R.string.reminder_permission_settings, R.string.reminder_open_settings, actions.onOpenSettings)
     }
-    Column {
+    Column(modifier = Modifier.padding(top = 4.dp)) {
         Text(
             text = stringResource(message),
             style = MaterialTheme.typography.bodyMedium,

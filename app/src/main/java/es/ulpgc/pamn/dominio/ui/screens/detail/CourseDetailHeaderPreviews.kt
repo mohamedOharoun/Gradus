@@ -76,6 +76,27 @@ private fun CourseDetailHeaderEnrolledPreview() {
     }
 }
 
+// Todos los módulos dominados: la barra se sustituye por el distintivo «Completado».
+@LightDarkPreviews
+@Composable
+private fun CourseDetailHeaderCompletedPreview() {
+    val rating = HeaderRating(VisibleAverage.of(4.5)!!, count = 18)
+    GradusTheme {
+        CourseDetailHeader(
+            state = CourseDetailState.Ready(
+                course = previewPublishedCourse,
+                mastered = previewPublishedCourse.modules.map { it.id }.toSet(),
+                enrolled = true,
+            ),
+            rating = rating,
+            onBack = {},
+            onTogglePause = {},
+            onOpenUnenrollDialog = {},
+            onOpenOpinions = {},
+        )
+    }
+}
+
 // Inscrito y pausado: el badge «Pausado» sale debajo del autor y la nota.
 @LightDarkPreviews
 @Composable

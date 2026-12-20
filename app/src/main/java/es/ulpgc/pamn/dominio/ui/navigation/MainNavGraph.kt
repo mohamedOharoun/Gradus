@@ -197,7 +197,10 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
                 photo = PhotoStepUi(exerciseViewModel.photoNotice, exerciseViewModel.canSubmitPhotos),
             )
         }
-        courseDetailDestination(navController)
+        courseDetailDestination(
+            navController = navController,
+            onOpenSettingsTab = { navController.navigateToTab(TopLevelDestination.SETTINGS) },
+        )
         editProfileDestination(navController)
         changePasswordDestination(navController)
         preferredTagsDestination(navController)

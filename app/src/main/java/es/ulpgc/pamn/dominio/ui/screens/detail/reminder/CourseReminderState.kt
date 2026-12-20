@@ -27,6 +27,13 @@ sealed interface CourseReminderStatus {
     data object Muted : CourseReminderStatus
     data object Due : CourseReminderStatus
     data class Next(val at: Instant) : CourseReminderStatus
+
+    // El enlace a Ajustes solo se muestra cuando la tarjeta enseña una fecha (activo y no pausado).
+    val showsSettingsLink: Boolean
+        get() = when (this) {
+            Due, is Next -> true
+            Off, Muted -> false
+        }
 }
 
 // Por este orden: desactivado, silenciado (curso pausado), ya toca y, si no, la próxima fecha.

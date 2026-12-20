@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import es.ulpgc.pamn.dominio.ui.components.LightDarkPreviews
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
@@ -23,16 +24,27 @@ private val format = ReminderDateFormat(
     sameYearPattern = "EEEE, d 'de' MMMM",
     otherYearPattern = "d 'de' MMMM 'de' yyyy",
 )
+private val englishFormat = ReminderDateFormat(
+    zone = ZoneId.of("Europe/Madrid"),
+    is24Hour = false,
+    locale = Locale.forLanguageTag("en-US"),
+    sameYearPattern = "EEEE, MMMM d",
+    otherYearPattern = "MMMM d, yyyy",
+)
 
 @Composable
-private fun Preview(state: CourseReminderState, paused: Boolean = false) {
+private fun CardPreview(
+    state: CourseReminderState,
+    paused: Boolean = false,
+    cardFormat: ReminderDateFormat = format,
+) {
     GradusTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             CourseReminderCard(
                 state = state,
                 paused = paused,
                 actions = CourseReminderActions.Empty,
-                format = format,
+                format = cardFormat,
                 modifier = Modifier.padding(16.dp),
             )
         }
@@ -41,29 +53,37 @@ private fun Preview(state: CourseReminderState, paused: Boolean = false) {
 
 @LightDarkPreviews
 @Composable
-private fun OffPreview() = Preview(CourseReminderState(enabled = false, nextDueAt = null, now = now))
+private fun OffPreview() = CardPreview(CourseReminderState(enabled = false, nextDueAt = null, now = now))
 
 @LightDarkPreviews
 @Composable
-private fun NextPreview() = Preview(CourseReminderState(enabled = true, nextDueAt = tomorrow, now = now))
+private fun NextPreview() = CardPreview(CourseReminderState(enabled = true, nextDueAt = tomorrow, now = now))
 
 @LightDarkPreviews
 @Composable
 private fun DuePreview() =
-    Preview(CourseReminderState(enabled = true, nextDueAt = Instant.parse("2026-12-14T18:00:00Z"), now = now))
+    CardPreview(CourseReminderState(enabled = true, nextDueAt = Instant.parse("2026-12-14T18:00:00Z"), now = now))
 
 @LightDarkPreviews
 @Composable
-private fun MutedPreview() = Preview(CourseReminderState(enabled = true, nextDueAt = tomorrow, now = now), paused = true)
+private fun MutedPreview() =
+    CardPreview(CourseReminderState(enabled = true, nextDueAt = tomorrow, now = now), paused = true)
 
 @LightDarkPreviews
 @Composable
-private fun AskPermissionPreview() = Preview(
+private fun AskPermissionPreview() = CardPreview(
     CourseReminderState(enabled = true, nextDueAt = tomorrow, now = now, notifications = NotificationAccess.REQUESTABLE),
 )
 
 @LightDarkPreviews
 @Composable
-private fun OpenSettingsPreview() = Preview(
+private fun OpenSettingsPreview() = CardPreview(
     CourseReminderState(enabled = true, nextDueAt = tomorrow, now = now, notifications = NotificationAccess.SETTINGS_ONLY),
+)
+
+@Preview(name = "Next EN 2x", locale = "en", fontScale = 2f)
+@Composable
+private fun NextEnglishLargeFontPreview() = CardPreview(
+    state = CourseReminderState(enabled = true, nextDueAt = tomorrow, now = now),
+    cardFormat = englishFormat,
 )

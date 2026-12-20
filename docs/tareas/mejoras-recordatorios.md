@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-ux` (desde `develop` en `497e3a4`, tras integrar `dev/my-courses-polish`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **Pasos 1-3 hechos y revisados; pendiente de empezar el Paso 4** (2026-12-20).
+Estado: **Pasos 1-4 hechos y revisados; pendiente del Paso 5** (2026-12-20).
 
 Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejoras futuras»), [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (deudas II.3.5 y II.3.6), [`../especificacion.md`](../especificacion.md) (§4.7 y §5).
 
@@ -12,12 +12,13 @@ Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejo
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** Pasos 1-3 revisados y aprobados (Paso 1 `e9c94ae`, Paso 2 `1111f96`, Paso 3 sin commit: lo hacen los estudiantes). JVM `course.*` 62/62, Lint 0 errores.
-- **Decisión vigente (Paso 4), D4 ficha:** campana `ic_notifications` + «Lo calcula tu método de repaso · Cambiar en Ajustes ›» y cabecera «✓ Completado» al 100 % (sin cambiar «Ir al curso →»).
-- **Reutilizable:** `CircleIconButton` (`FormTopBar.kt`, 44/48 dp); `ic_notifications.xml`; patrón de semántica de `CourseHeaderStatusPill`: `Box` ≥ 48 dp con `clickable(interactionSource, indication = null, role = Button)` + `semantics { contentDescription = frase }` (sin `clearAndSetSemantics`, los hijos siguen en el árbol sin fusionar para los tests) y `interactionSource` (con `remember`) compartido con la `Surface` visible vía `clip(shape).indication(interactionSource, ripple())`.
-- **Riesgos Paso 4:** `navigateToTab(TopLevelDestination.SETTINGS)` desde la ficha; enlace «Cambiar en Ajustes» ≥ 48 dp con frase TalkBack sin símbolos; `isCompleted` con 0/0 módulos (no debe dar «Completado»).
-- **Pendiente para el Paso 5:** contraste 4.29 preexistente en `course_progress` de `CourseHeader.kt` (decidir si se arregla); comprobar con TalkBack que la píldora lee solo la frase; ejecutar `CourseHeaderTest` en emulador.
-- **Siguiente paso:** Paso 4 — propuesta del Implementador.
+- **Dónde estamos (2026-12-20):** Pasos 1-4 revisados (Paso 1 `e9c94ae`, Paso 2 `1111f96`, Paso 3 `120875f`; Paso 4 sin commit: lo hacen los estudiantes). JVM `detail.*` + `CourseHeaderTextsTest` 408/408, Lint 0 errores.
+- **Paso 5:** batería completa JVM + Lint, pase instrumentado en emulador con `adb shell am instrument`, checklist manual y actualizar `especificacion.md` (§5) y `analisis-valoraciones-y-deuda.md` (II.3.5 y II.3.6).
+- **Instrumentados a ejecutar:** `ContinueCardTest`, `ScreenHomeRemindersTest`, `CourseHeaderTest`, `CourseDetailCompletedTest`, `CourseReminderSettingsLinkTest`, `CourseReminderCardTest`, `ScreenCourseDetailTest`, `ScreenCourseDetailPauseTest`, `CourseInEnglishTest`, `ModuleSheetTest` y la suite `navigation`.
+- **Comprobaciones manuales:** TalkBack en la píldora, en el enlace «Cambiar en Ajustes» y en «Completado» (que lean solo la frase); letra 2×; volver atrás desde Ajustes (lleva a Inicio; la ficha se recupera al volver a su pestaña por `restoreState`).
+- **Decisión pendiente:** contraste 4.29 preexistente en `course_progress` de `CourseHeader.kt` (decidir si se arregla).
+- **Limpieza futura (fuera de esta rama):** migrar `CourseGuidePromptResourcesTest` al helper `ui/testing/StringResourceTestHelper.kt`.
+- **Siguiente paso:** Paso 5 — cierre de rama.
 
 ---
 
@@ -79,7 +80,7 @@ Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejo
   - `CourseViewModel` recibe `ReminderStore`, `CoursePauseStore` y `Clock` (con valores por defecto en constructor si ayuda a tests existentes, pero **sin valores por defecto en `factory`** para que producción no olvide ninguno), y expone `onResume()` conectado con `LifecycleResumeEffect` en `MainNavGraph.kt` para recalcular `now` al volver de la ficha o de otro día.
 - **D4. Ficha del curso (`CourseReminderCard` y `EnrolledProgress`):**
   - `CourseReminderCard`: icono `ic_notifications` (en lugar de `ic_schedule`) + línea secundaria *«Lo calcula tu método de repaso · Cambiar en Ajustes ›»* con acción `onOpenSettings` (zona táctil ≥ 48 dp) conectada desde `CourseDetailDestination` → `MainNavGraph` mediante `navigateToTab(TopLevelDestination.SETTINGS)` (para cambiar limpiamente a la pestaña Ajustes sin duplicar barras).
-  - `EnrolledProgress`: nueva propiedad `CourseDetailState.Ready.isCompleted` (`totalModules > 0 && masteredCount == totalModules`). Cuando es `true`, sustituye el bloque «Tu progreso / 100 %» + `LinearProgressIndicator` por un icono circular verde `✓` (`EstadoDominado` + `ic_check`) junto a **«Completado»** y «X de X módulos dominados».
+  - `EnrolledProgress`: nueva propiedad `CourseDetailState.Ready.isCompleted` (`totalModules > 0 && masteredCount == totalModules`). Cuando es `true`, sustituye el bloque «Tu progreso / 100 %» + `LinearProgressIndicator` por un icono circular `EstadoDominado` con `ic_check`; el texto «Completado» en `onSurface` por contraste; junto a **«Completado»** y «X de X módulos dominados».
   - `ctaButtonText(...)` y el botón inferior **no cambian** («Ir al curso →»).
 - **D5. Reutilización de formateadores de fecha:** `ReminderDateFormat`, `deviceReminderDateFormat()`, `reminderDayText` y `reminderTimeText` ya viven en `ui/screens/detail/reminder/CourseReminderTexts.kt` y `CourseReminderCard.kt`. Se pueden reutilizar directamente haciéndolos públicos/internos accesibles (sin mover ficheros salvo permiso explícito del usuario).
 
@@ -125,7 +126,7 @@ Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejo
   - **Tests mínimos:** JVM (`CourseViewModelTest` con recordatorio activo, desactivado, pausado y `onResume`; textos puros del camino) + instrumentados (cabecera del camino: botón `ⓘ` ≥ 48 dp, píldora visible/oculta según estado ≥ 48 dp, clics, ES/EN).
   - **Aceptación:** `./gradlew :app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.ui.screens.course.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` en verde (0 errores).
 
-- [ ] **Paso 4 — Ficha del curso: campana + «Cambiar en Ajustes ›» y cabecera «✓ Completado».**
+- [x] **Paso 4 — Ficha del curso: campana + «Cambiar en Ajustes ›» y cabecera «✓ Completado».**
   - En `CourseReminderCard`: usar `ic_notifications` y añadir la línea *«Lo calcula tu método de repaso · Cambiar en Ajustes ›»* con `onOpenSettings` (≥ 48 dp) conectado en `CourseDetailDestination` / `MainNavGraph` a `navigateToTab(TopLevelDestination.SETTINGS)` (D4).
   - En `CourseDetailState.Ready` + `EnrolledProgress`: añadir `isCompleted` y mostrar el bloque `✓ Completado` + «X de X módulos dominados» cuando esté al 100 % (sin cambiar «Ir al curso →»).
   - Textos ES/EN, TalkBack, `@LightDarkPreviews` (curso completado claro/oscuro y tarjeta con enlace a Ajustes).
@@ -146,7 +147,8 @@ Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejo
 - **2026-12-20:** Paso 1 implementado (revisado): limpiezas locales aisladas con `attempt` en `DeleteAccountViewModel` (captura `Exception`, relanza `CancellationException`) y 5 tests nuevos en `DeleteAccountViewModelCleanupTest.kt`.
 - **2026-12-20:** Paso 2 implementado (**revisado**) (corrección tras la 1.ª revisión: `FlowRow` con `SpaceBetween` para letra grande, preview EN 2× con fecha larga en claro/oscuro y test instrumentado con `fontScale = 2f`): recordatorio activo del curso de «Continúa donde lo dejaste» (`ContinueReminder` + `continueReminderOf` reutilizando `CourseReminderState.status`, `reminderDayText(..., capitalized = true)` con recursos ES/EN en mayúscula, `continueReminderText` / `continueReminderDescription` sin símbolos para TalkBack, fila con `FlowRow`, `ic_notifications` y `onSurfaceVariant` en `ContinueCard` + `ScreenHome`, previews claro/oscuro y tests JVM e instrumentados).
 - **2026-12-20:** Paso 3 implementado (**revisado**) (corrección tras la 1.ª revisión: se quitó `clearAndSetSemantics` de la píldora para que texto y chevron existan en el árbol sin fusionar, píldora movida a `CourseHeaderStatusPill.kt`, onda recortada a la `Surface` con `interactionSource` compartido, aserción de `ContentDescription` exacta y `loadStrings` con alternativa `File("app", …)`): botón circular `ⓘ` (extrayendo `CircleIconButton` reutilizado por `BackButton`) y píldora clicable de pausa/recordatorio en `CourseHeader` / `CourseHeaderStatusPill` (`CourseHeaderPill` + `courseHeaderPillOf` + `CourseHeaderTexts` con textos ES/EN y TalkBack sin símbolos, `weight(1f, fill = false)` con `maxLines = 2` para letra 2× y zona táctil ≥ 48 dp), `CourseViewModel` con `CoursePauseStore`, `ReminderStore`, `Clock` y `onResume()` (sin defaults en `factory`), cableado en `ScreenCourse` y `MainNavGraph` (`dropUnlessResumed` + `LifecycleResumeEffect`), previews claro/oscuro/EN 2× y tests JVM e instrumentados.
+- **2026-12-20:** Paso 4 implementado (**revisado**) (corrección tras la 1.ª revisión: `modifier` en `CompletedProgress`, `InProgressBlock` y `ReviewMethodSettingsLink`; `onOpenSettingsTab` en toda la cadena de navegación; test JVM de que el enlace formateado contiene la acción en ES/EN; helper común `StringResourceTestHelper.kt` en los tres tests de textos): sub-paso 4a (`CourseDetailState.Ready.isCompleted`, `completedProgressDescription`, bloque `CompletedProgress` en `EnrolledProgress` con círculo `EstadoDominado` + `ic_check` en `TextoSobreOscuro`, título «Completado» en `onSurface`, TalkBack fusionado en una frase y previews claro/oscuro) y sub-paso 4b (`ic_notifications` + `ReviewMethodSettingsLink` en `CourseReminderCard` controlado por `CourseReminderStatus.showsSettingsLink`, `onOpenSettingsTab` en `CourseReminderActions` sin tocar `onOpenSettings`, cableado con `dropUnlessResumed` hasta `MainNavGraph.navigateToTab(TopLevelDestination.SETTINGS)` pasando por `CourseDetailDestination` y `CourseReminderPermission`, textos ES/EN, previews claro/oscuro/EN 2× y tests JVM e instrumentados compilados).
 
 ## Siguiente paso
 
-Empezar el **Paso 4**: el Implementador propone la campana + «Cambiar en Ajustes ›» en `CourseReminderCard` y la cabecera «✓ Completado» de la ficha (D4) antes de tocar código.
+Empezar el **Paso 5**: cierre de rama (batería completa JVM + Lint, instrumentados en emulador, checklist manual y actualización de la especificación y del análisis de deuda).

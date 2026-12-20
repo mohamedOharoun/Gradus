@@ -63,4 +63,14 @@ fun reminderTimeText(at: Instant, format: ReminderDateFormat): String {
     return formatReminderTime(ReminderTime(local.hour, local.minute), format.is24Hour, format.locale)
 }
 
+// Textos del enlace secundario a Ajustes bajo la fecha del recordatorio (mejoras-recordatorios.md, paso 4b).
+fun reminderMethodHintText(): UiText = UiText.of(R.string.reminder_method_hint)
+
+fun reminderMethodActionText(): UiText = UiText.of(R.string.reminder_method_action)
+
+fun reminderMethodLinkText(): UiText =
+    UiText.of(R.string.reminder_method_link, reminderMethodHintText(), reminderMethodActionText())
+
+fun reminderMethodDescription(): UiText = UiText.of(R.string.reminder_method_description)
+
 private fun Instant.localDate(zone: ZoneId): LocalDate = toJavaInstant().atZone(zone).toLocalDate()

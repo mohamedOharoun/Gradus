@@ -7,13 +7,17 @@ data class CourseReminderActions(
     // El valor pedido: true al activar el interruptor, false al desactivarlo.
     val onToggle: (enabled: Boolean) -> Unit,
     val onAllowNotifications: () -> Unit,
+    /** Abre los ajustes de notificaciones del móvil para Gradus. */
     val onOpenSettings: () -> Unit,
+    /** Abre la pestaña Ajustes de la app para cambiar el método o la hora de repaso. */
+    val onOpenSettingsTab: () -> Unit,
 ) {
     companion object {
         val Empty = CourseReminderActions(
             onToggle = {},
             onAllowNotifications = {},
             onOpenSettings = {},
+            onOpenSettingsTab = {},
         )
     }
 }

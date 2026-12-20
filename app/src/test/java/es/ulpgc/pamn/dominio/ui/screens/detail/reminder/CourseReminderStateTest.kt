@@ -1,7 +1,9 @@
 package es.ulpgc.pamn.dominio.ui.screens.detail.reminder
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -113,5 +115,24 @@ class CourseReminderStateTest {
     @Test
     fun `waiting for the answer shows no notice`() {
         assertNull(state(notifications = NotificationAccess.REQUESTABLE, awaiting = true).notice(paused = false))
+    }
+
+    // ── Visibilidad del enlace a Ajustes ──
+
+    @Test
+    fun `settings link is shown for Due and Next statuses and hidden for Off and Muted`() {
+        assertTrue(CourseReminderStatus.Due.showsSettingsLink)
+        assertTrue(CourseReminderStatus.Next(later).showsSettingsLink)
+        assertFalse(CourseReminderStatus.Off.showsSettingsLink)
+        assertFalse(CourseReminderStatus.Muted.showsSettingsLink)
+    }
+
+    @Test
+    fun `settings link visibility follows state and paused flag`() {
+        assertTrue(state().status(paused = false).showsSettingsLink)
+        assertTrue(state(dueAt = earlier).status(paused = false).showsSettingsLink)
+        assertFalse(state(enabled = false).status(paused = false).showsSettingsLink)
+        assertFalse(state().status(paused = true).showsSettingsLink)
+        assertFalse(state(dueAt = earlier).status(paused = true).showsSettingsLink)
     }
 }

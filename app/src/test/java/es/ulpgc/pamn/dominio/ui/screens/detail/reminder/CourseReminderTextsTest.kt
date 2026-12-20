@@ -1,8 +1,14 @@
 package es.ulpgc.pamn.dominio.ui.screens.detail.reminder
 
 import es.ulpgc.pamn.dominio.R
+import es.ulpgc.pamn.dominio.ui.testing.ENGLISH_STRINGS_PATH
+import es.ulpgc.pamn.dominio.ui.testing.SPANISH_STRINGS_PATH
+import es.ulpgc.pamn.dominio.ui.testing.loadStrings
+import es.ulpgc.pamn.dominio.ui.testing.readStringResource
 import es.ulpgc.pamn.dominio.ui.text.UiText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.util.Locale
@@ -219,5 +225,52 @@ class CourseReminderTextsTest {
             day("January 5, 2027"),
             reminderDayText(at("2027-01-05T18:00:00Z"), now, english, capitalized = true),
         )
+    }
+
+    // ── Enlace secundario a Ajustes ──
+
+    @Test
+    fun `settings link texts use the expected string resources`() {
+        assertEquals(UiText.of(R.string.reminder_method_hint), reminderMethodHintText())
+        assertEquals(UiText.of(R.string.reminder_method_action), reminderMethodActionText())
+        assertEquals(
+            UiText.of(R.string.reminder_method_link, reminderMethodHintText(), reminderMethodActionText()),
+            reminderMethodLinkText(),
+        )
+        assertEquals(UiText.of(R.string.reminder_method_description), reminderMethodDescription())
+    }
+
+    @Test
+    fun `settings link strings exist in Spanish and English and TalkBack has no spoken symbols`() {
+        assertEquals("Lo calcula tu método de repaso", readStringResource(SPANISH_STRINGS_PATH, "reminder_method_hint"))
+        assertEquals("Cambiar en Ajustes ›", readStringResource(SPANISH_STRINGS_PATH, "reminder_method_action"))
+        assertEquals("%1\$s · %2\$s", readStringResource(SPANISH_STRINGS_PATH, "reminder_method_link"))
+        val esDesc = readStringResource(SPANISH_STRINGS_PATH, "reminder_method_description")
+        assertEquals("Lo calcula tu método de repaso. Cambiar en Ajustes", esDesc)
+
+        assertEquals("Set by your review method", readStringResource(ENGLISH_STRINGS_PATH, "reminder_method_hint"))
+        assertEquals("Change in Settings ›", readStringResource(ENGLISH_STRINGS_PATH, "reminder_method_action"))
+        assertEquals("%1\$s · %2\$s", readStringResource(ENGLISH_STRINGS_PATH, "reminder_method_link"))
+        val enDesc = readStringResource(ENGLISH_STRINGS_PATH, "reminder_method_description")
+        assertEquals("Set by your review method. Change in Settings", enDesc)
+
+        listOf(esDesc, enDesc).forEach { phrase ->
+            assertFalse("No debe incluir '·': $phrase", '·' in phrase)
+            assertFalse("No debe incluir '›': $phrase", '›' in phrase)
+            assertFalse("No debe incluir ':': $phrase", ':' in phrase)
+        }
+    }
+
+    @Test
+    fun `formatted settings link contains the exact action text in Spanish and English so highlighting works`() {
+        listOf(SPANISH_STRINGS_PATH, ENGLISH_STRINGS_PATH).forEach { path ->
+            val strings = loadStrings(path)
+            val hint = strings.getValue("reminder_method_hint")
+            val action = strings.getValue("reminder_method_action")
+            val template = strings.getValue("reminder_method_link")
+            val formatted = String.format(Locale.ROOT, template, hint, action)
+
+            assertTrue("El enlace formateado debe contener la acción en $path: $formatted", action in formatted)
+        }
     }
 }

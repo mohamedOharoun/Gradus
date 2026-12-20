@@ -2,23 +2,24 @@ package es.ulpgc.pamn.dominio.ui.screens.course
 
 import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.ReminderDateFormat
+import es.ulpgc.pamn.dominio.ui.testing.ENGLISH_STRINGS_PATH
+import es.ulpgc.pamn.dominio.ui.testing.SPANISH_STRINGS_PATH
+import es.ulpgc.pamn.dominio.ui.testing.loadStrings
 import es.ulpgc.pamn.dominio.ui.text.StringResolver
 import es.ulpgc.pamn.dominio.ui.text.resolve
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
-import java.io.File
 import java.time.ZoneId
 import java.util.Locale
-import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.time.Instant
 
 // Textos visibles y frases de TalkBack de la píldora de cabecera (mejoras-recordatorios.md, paso 3),
 // resueltos con los ficheros reales strings.xml (ES y EN) para atrapar erratas o símbolos sobrantes.
 class CourseHeaderTextsTest {
 
-    private val spanishStrings = loadStrings("src/main/res/values/strings.xml")
-    private val englishStrings = loadStrings("src/main/res/values-en/strings.xml")
+    private val spanishStrings = loadStrings(SPANISH_STRINGS_PATH)
+    private val englishStrings = loadStrings(ENGLISH_STRINGS_PATH)
 
     private val spanish = xmlResolver(spanishStrings)
     private val english = xmlResolver(englishStrings)
@@ -159,19 +160,6 @@ class CourseHeaderTextsTest {
 
             override fun plural(id: Int, count: Int, args: List<Any>): String =
                 error("No plurals expected in CourseHeaderTextsTest")
-        }
-    }
-
-    private fun loadStrings(relativePath: String): Map<String, String> {
-        val file = File(relativePath).takeIf(File::isFile) ?: File("app", relativePath)
-        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
-        val nodes = doc.getElementsByTagName("string")
-        return buildMap {
-            for (i in 0 until nodes.length) {
-                val element = nodes.item(i)
-                val name = element.attributes.getNamedItem("name").nodeValue
-                put(name, element.textContent.replace("\\'", "'"))
-            }
         }
     }
 }

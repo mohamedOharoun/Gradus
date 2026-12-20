@@ -35,6 +35,10 @@ fun progressPercentText(percent: Int): UiText = UiText.of(R.string.detail_progre
 fun masteredModulesText(masteredCount: Int, total: Int): UiText =
     UiText.plural(R.plurals.detail_progress_modules, total, masteredCount, total)
 
+// Frase única para TalkBack cuando el curso está completado: «Completado. 6 de 6 módulos dominados».
+fun completedProgressDescription(masteredCount: Int, total: Int): UiText =
+    UiText.of(R.string.detail_progress_completed_description, masteredModulesText(masteredCount, total))
+
 // Texto del botón inferior según el estado de inscripción.
 fun ctaButtonText(enrolled: Boolean, enrolling: Boolean): UiText = when {
     enrolled -> UiText.of(R.string.detail_go_to_course)
