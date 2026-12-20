@@ -3,6 +3,10 @@ package es.ulpgc.pamn.dominio.ui.screens.home
 import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.account.initialsOf
 import es.ulpgc.pamn.dominio.ui.components.joinedWithCommas
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderStatus
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.ReminderDateFormat
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.reminderDayText
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.reminderTimeText
 import es.ulpgc.pamn.dominio.ui.text.UiText
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -49,10 +53,42 @@ fun masteredOfText(masteredCount: Int, total: Int): UiText =
 // «Siguiente: Grafos». El título del módulo lo escribe el autor: va tal cual.
 fun nextModuleText(moduleTitle: String): UiText = UiText.of(R.string.home_next_module, moduleTitle)
 
+// Etiqueta corta del recordatorio en «Continúa donde lo dejaste»: «Toca hoy» o «Hoy · 19:00» / «Mañana · 19:00».
+// Devuelve null si no hay recordatorio o su estado es Off o Muted.
+fun continueReminderText(reminder: ContinueReminder?, format: ReminderDateFormat): UiText? =
+    when (val status = reminder?.status) {
+        CourseReminderStatus.Due -> UiText.of(R.string.home_continue_reminder_due)
+        is CourseReminderStatus.Next -> UiText.of(
+            R.string.home_continue_reminder_next,
+            reminderDayText(status.at, reminder.now, format, capitalized = true),
+            reminderTimeText(status.at, format),
+        )
+        CourseReminderStatus.Off, CourseReminderStatus.Muted, null -> null
+    }
+
+// Frase del recordatorio para TalkBack, sin símbolos («·», «›»).
+fun continueReminderDescription(reminder: ContinueReminder?, format: ReminderDateFormat): UiText? =
+    when (val status = reminder?.status) {
+        CourseReminderStatus.Due -> UiText.of(R.string.home_continue_reminder_due_description)
+        is CourseReminderStatus.Next -> UiText.of(
+            R.string.home_continue_reminder_next_description,
+            reminderDayText(status.at, reminder.now, format),
+            reminderTimeText(status.at, format),
+        )
+        CourseReminderStatus.Off, CourseReminderStatus.Muted, null -> null
+    }
+
 // Lo que lee TalkBack en la tarjeta: «Estructuras de datos, Ana Ruiz, 12 de 20 conceptos dominados,
-// Siguiente: Grafos». La acción («Continuar») la añade la tarjeta.
-fun continueDescription(title: String, author: String?, masteredCount: Int, total: Int, next: String): UiText =
-    joinedWithCommas(listOfNotNull(title, author, masteredOfText(masteredCount, total), nextModuleText(next)))
+// Siguiente: Grafos» (y el recordatorio si está activo). La acción («Continuar») la añade la tarjeta.
+fun continueDescription(
+    title: String,
+    author: String?,
+    masteredCount: Int,
+    total: Int,
+    next: String,
+    reminder: UiText? = null,
+): UiText =
+    joinedWithCommas(listOfNotNull(title, author, masteredOfText(masteredCount, total), nextModuleText(next), reminder))
 
 // ── La pantalla entera (paso 4d) ──
 

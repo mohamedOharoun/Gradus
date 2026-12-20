@@ -198,6 +198,8 @@
         <item quantity="one">%1$d de %2$d módulo dominado</item>
         <item quantity="other">%1$d de %2$d módulos dominados</item>
     </plurals>
+    <string name="detail_progress_completed">Completado</string>
+    <string name="detail_progress_completed_description">Completado. %1$s</string>
     <string name="detail_enroll">Inscribirse al curso</string>
     <string name="detail_go_to_course">Ir al curso</string>
     <string name="detail_more_options">Más opciones</string>
@@ -643,6 +645,12 @@
     </plurals>
     <string name="home_continue_title">Continúa donde lo dejaste</string>
     <string name="home_next_module">Siguiente: %1$s</string>
+    <string name="home_continue_reminder_due">Toca hoy</string>
+    <!-- %1$s: «Hoy», «Mañana» o la fecha con inicial mayúscula; %2$s: la hora. -->
+    <string name="home_continue_reminder_next">%1$s · %2$s</string>
+    <string name="home_continue_reminder_due_description">toca repasar hoy</string>
+    <!-- %1$s: «hoy», «mañana» o la fecha; %2$s: la hora. Para TalkBack, sin símbolos. -->
+    <string name="home_continue_reminder_next_description">próximo recordatorio %1$s a las %2$s</string>
     <string name="home_loading">Cargando tus cursos</string>
     <string name="home_empty_title">Todavía no estás en ningún curso</string>
     <string name="home_empty_body">Busca uno que te interese y empieza a aprender.</string>
@@ -676,13 +684,30 @@
     <!-- %1$s: «hoy», «mañana» o la fecha; %2$s: la hora. -->
     <string name="reminder_course_next">Próximo recordatorio: %1$s · %2$s</string>
     <string name="reminder_today">hoy</string>
+    <string name="reminder_today_capitalized">Hoy</string>
     <string name="reminder_tomorrow">mañana</string>
+    <string name="reminder_tomorrow_capitalized">Mañana</string>
     <string name="reminder_course_due">Ya toca practicar este curso.</string>
     <string name="reminder_course_muted">Silenciado mientras el curso esté pausado.</string>
     <string name="reminder_permission_ask">Sin permiso no podemos enviarte el aviso. El recordatorio sigue activo: cuando toque, lo verás en Inicio.</string>
     <string name="reminder_permission_settings">Las notificaciones de Gradus están desactivadas. Actívalas en los ajustes del móvil para recibir el aviso. Mientras tanto, lo verás en Inicio.</string>
     <string name="reminder_allow_notifications">Permitir notificaciones</string>
     <string name="reminder_open_settings">Abrir ajustes</string>
+    <!-- Enlace a la pestaña Ajustes bajo la fecha del recordatorio (mejoras-recordatorios.md, paso 4b). -->
+    <string name="reminder_method_hint">Lo calcula tu método de repaso</string>
+    <string name="reminder_method_action">Cambiar en Ajustes ›</string>
+    <string name="reminder_method_link">%1$s · %2$s</string>
+    <string name="reminder_method_description">Lo calcula tu método de repaso. Cambiar en Ajustes</string>
     <!-- Fecha de un recordatorio de otro año: «5 de enero de 2028». Sin translatable="false": cada idioma tiene su orden. -->
     <string name="reminder_date_year_pattern">d \'de\' MMMM \'de\' yyyy</string>
+
+    <!-- Cabecera del camino de un curso: botón de información y píldora de estado (mejoras-recordatorios.md, paso 3). -->
+    <string name="course_info_description">Información del curso</string>
+    <!-- %1$s: «hoy», «mañana» o la fecha en minúscula; %2$s: la hora. -->
+    <string name="course_header_reminder_next">Recordatorio: %1$s · %2$s</string>
+    <string name="course_header_reminder_due">Recordatorio: toca hoy</string>
+    <string name="course_header_pill_paused_description">Curso pausado. Abrir información del curso</string>
+    <string name="course_header_pill_due_description">Recordatorio pendiente para hoy. Abrir información del curso</string>
+    <!-- %1$s: «hoy», «mañana» o la fecha; %2$s: la hora. Para TalkBack, sin símbolos. -->
+    <string name="course_header_pill_next_description">Recordatorio %1$s a las %2$s. Abrir información del curso</string>
 </resources>

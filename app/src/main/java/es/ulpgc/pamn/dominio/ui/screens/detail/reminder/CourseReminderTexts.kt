@@ -35,17 +35,23 @@ fun CourseReminderStatus.text(now: Instant, format: ReminderDateFormat): UiText 
 }
 
 // «hoy» y «mañana» son días del calendario local, no 24 horas: a las 23:30, las 08:00 siguientes ya son
-// «mañana». Otro día va con el patrón del año en curso o, si cambia el año, con el que lo incluye. No se
-// pone mayúscula inicial: va en mitad de la frase.
-fun reminderDayText(at: Instant, now: Instant, format: ReminderDateFormat): UiText {
+// «mañana». Otro día va con el patrón del año en curso o, si cambia el año, con el que lo incluye. Con
+// `capitalized = true` (etiquetas sueltas) usa los recursos con mayúscula y `titlecase(format.locale)` en fechas.
+fun reminderDayText(
+    at: Instant,
+    now: Instant,
+    format: ReminderDateFormat,
+    capitalized: Boolean = false,
+): UiText {
     val day = at.localDate(format.zone)
     val today = now.localDate(format.zone)
     return when (day) {
-        today -> UiText.of(R.string.reminder_today)
-        today.plusDays(1) -> UiText.of(R.string.reminder_tomorrow)
+        today -> UiText.of(if (capitalized) R.string.reminder_today_capitalized else R.string.reminder_today)
+        today.plusDays(1) -> UiText.of(if (capitalized) R.string.reminder_tomorrow_capitalized else R.string.reminder_tomorrow)
         else -> {
             val pattern = if (day.year == today.year) format.sameYearPattern else format.otherYearPattern
-            UiText.raw(DateTimeFormatter.ofPattern(pattern, format.locale).format(day))
+            val formatted = DateTimeFormatter.ofPattern(pattern, format.locale).format(day)
+            UiText.raw(if (capitalized) formatted.replaceFirstChar { it.titlecase(format.locale) } else formatted)
         }
     }
 }
@@ -56,5 +62,15 @@ fun reminderTimeText(at: Instant, format: ReminderDateFormat): String {
     val local = at.toJavaInstant().atZone(format.zone).toLocalTime()
     return formatReminderTime(ReminderTime(local.hour, local.minute), format.is24Hour, format.locale)
 }
+
+// Textos del enlace secundario a Ajustes bajo la fecha del recordatorio (mejoras-recordatorios.md, paso 4b).
+fun reminderMethodHintText(): UiText = UiText.of(R.string.reminder_method_hint)
+
+fun reminderMethodActionText(): UiText = UiText.of(R.string.reminder_method_action)
+
+fun reminderMethodLinkText(): UiText =
+    UiText.of(R.string.reminder_method_link, reminderMethodHintText(), reminderMethodActionText())
+
+fun reminderMethodDescription(): UiText = UiText.of(R.string.reminder_method_description)
 
 private fun Instant.localDate(zone: ZoneId): LocalDate = toJavaInstant().atZone(zone).toLocalDate()

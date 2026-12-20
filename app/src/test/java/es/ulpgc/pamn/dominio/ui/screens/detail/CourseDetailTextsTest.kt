@@ -6,11 +6,16 @@ import es.ulpgc.pamn.dominio.course.Course
 import es.ulpgc.pamn.dominio.course.Module
 import es.ulpgc.pamn.dominio.course.Publication
 import es.ulpgc.pamn.dominio.model.FailureReason
+import es.ulpgc.pamn.dominio.ui.testing.ENGLISH_STRINGS_PATH
+import es.ulpgc.pamn.dominio.ui.testing.SPANISH_STRINGS_PATH
+import es.ulpgc.pamn.dominio.ui.testing.readStringResource
 import es.ulpgc.pamn.dominio.ui.text.UiText
 import es.ulpgc.pamn.dominio.ui.text.longMonth
 import es.ulpgc.pamn.dominio.ui.text.shortMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Los textos de la ficha de un curso (funciones puras, sin Compose).
@@ -89,6 +94,53 @@ class CourseDetailTextsTest {
         assertEquals(UiText.plural(R.plurals.detail_progress_modules, 14, 0, 14), masteredModulesText(0, 14))
         assertEquals(UiText.plural(R.plurals.detail_progress_modules, 14, 6, 14), masteredModulesText(6, 14))
         assertEquals(UiText.plural(R.plurals.detail_progress_modules, 14, 14, 14), masteredModulesText(14, 14))
+    }
+
+    @Test
+    fun `isCompleted is false for an empty course and for partial progress, true when all modules are mastered`() {
+        assertFalse(CourseDetailState.Ready(course(modules = 0), mastered = emptySet(), enrolled = true).isCompleted)
+        assertFalse(CourseDetailState.Ready(course(modules = 2), mastered = emptySet(), enrolled = true).isCompleted)
+        assertFalse(CourseDetailState.Ready(course(modules = 2), mastered = setOf("m1"), enrolled = true).isCompleted)
+        assertFalse(
+            CourseDetailState.Ready(course(modules = 2), mastered = setOf("m1", "unknown"), enrolled = true).isCompleted,
+        )
+        assertTrue(
+            CourseDetailState.Ready(course(modules = 2), mastered = setOf("m1", "m2"), enrolled = true).isCompleted,
+        )
+        assertTrue(
+            CourseDetailState.Ready(course(modules = 2), mastered = setOf("m1", "m2", "extra"), enrolled = true)
+                .isCompleted,
+        )
+    }
+
+    @Test
+    fun `completed progress description wraps the mastered modules text for TalkBack`() {
+        assertEquals(
+            UiText.of(R.string.detail_progress_completed_description, masteredModulesText(1, 1)),
+            completedProgressDescription(1, 1),
+        )
+        assertEquals(
+            UiText.of(R.string.detail_progress_completed_description, masteredModulesText(6, 6)),
+            completedProgressDescription(6, 6),
+        )
+    }
+
+    @Test
+    fun `completed progress strings exist in Spanish and English without spoken symbols`() {
+        val es = readStringResource(SPANISH_STRINGS_PATH, "detail_progress_completed")
+        val en = readStringResource(ENGLISH_STRINGS_PATH, "detail_progress_completed")
+        val esDesc = readStringResource(SPANISH_STRINGS_PATH, "detail_progress_completed_description")
+        val enDesc = readStringResource(ENGLISH_STRINGS_PATH, "detail_progress_completed_description")
+
+        assertEquals("Completado", es)
+        assertEquals("Completed", en)
+        assertEquals("Completado. %1\$s", esDesc)
+        assertEquals("Completed. %1\$s", enDesc)
+        listOf(esDesc, enDesc).forEach { phrase ->
+            assertFalse("No debe incluir '·': $phrase", '·' in phrase)
+            assertFalse("No debe incluir '›': $phrase", '›' in phrase)
+            assertFalse("No debe incluir ':': $phrase", ':' in phrase)
+        }
     }
 
     // --- Botón inferior CTA y confirmación de baja ---

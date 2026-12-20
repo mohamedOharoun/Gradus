@@ -325,21 +325,20 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 #### 4. ~~Opción provisional «Pausar curso» sin implementar~~ *(Resuelto el 2026-12-16)*
 - Implementada junto con los recordatorios de cursos (`docs/tareas/recordatorios.md`).
 
-#### 5. El próximo recordatorio solo se ve en la ficha del curso *(Severidad: Media — UX)*
-- **Ubicación:** `ui/screens/detail/reminder/CourseReminderCard.kt`, `ui/navigation/HomeRoute.kt` y `ui/screens/course/ScreenCourse.kt`.
-- **Qué ocurre hoy:** la fecha del próximo repaso, el interruptor del recordatorio y la pausa solo están en la ficha. A la ficha de un curso activo solo se llega desde Buscar, porque Inicio abre el camino.
-- **Por qué importa:** casi nadie encontrará los recordatorios ni la pausa, aunque funcionen. Lo detectaron los estudiantes en las pruebas a mano.
-- **Solución concreta:** enseñar la fecha en el camino (con acceso a la ficha) y en Inicio. Necesita antes su diseño en Figma y su propio documento de tarea; las ideas están en «Mejoras futuras» de `docs/tareas/recordatorios.md`.
+#### 5. ~~El próximo recordatorio solo se ve en la ficha del curso~~ *(Resuelto el 2026-12-20 en `dev/reminders-ux`)*
+- Implementado en `docs/tareas/mejoras-recordatorios.md`: próximo recordatorio en «Continúa donde lo dejaste» en Inicio (`1111f96`) y botón `ⓘ` junto con la píldora de pausa/recordatorio en el camino del curso (`120875f`). Aparte, en `d053c65` se pulió la ficha del curso (icono de campana, «Cambiar en Ajustes ›» y «✓ Completado»).
 
-#### 6. Si falla la limpieza local al eliminar la cuenta, no se cierra la sesión *(Severidad: Media — bug)*
-- **Ubicación:** `ui/screens/settings/DeleteAccountViewModel.kt` (`delete`, caso `Deleted`).
-- **Qué ocurre hoy:** con la cuenta ya borrada en el servidor, si `clearUserDrafts` o `clearUserReminders` lanzan una excepción, `signOut()` no llega a ejecutarse. La excepción no se captura, así que además puede cerrar la app.
-- **Por qué importa:** el móvil se queda con la sesión de una cuenta que ya no existe, hasta que el servidor responda 401. Es poco probable (haría falta un fallo de Room o de ficheros).
-- **Solución concreta:** que un fallo de cada limpieza no impida la otra ni el cierre de sesión (relanzando siempre `CancellationException`), con un test para cada caso.
+#### 6. ~~Si falla la limpieza local al eliminar la cuenta, no se cierra la sesión~~ *(Resuelto el 2026-12-20 en `dev/reminders-ux`)*
+- Aisladas `clearUserDrafts` y `clearUserReminders` en `DeleteAccountViewModel` (`e9c94ae`), relanzando siempre `CancellationException`, para que un fallo de limpieza local no impida cerrar la sesión.
 
 #### 7. Recordatorios y pausa no se sincronizan entre dispositivos *(Severidad: Baja — deuda deliberada)*
 - **Qué ocurre hoy:** recordatorios, pausa, algoritmo y hora preferida son locales del móvil. Al cambiar de móvil se pierden, aunque el progreso sí se recupera.
 - **Solución concreta:** ampliar `POST /api/progress/sync` o crear un servicio nuevo en `backend/`.
+
+#### 8. Contraste insuficiente (4.29:1) en `course_progress` de `CourseHeader.kt` *(Severidad: Baja — accesibilidad, preexistente)*
+- **Ubicación:** `app/src/main/java/es/ulpgc/pamn/dominio/ui/screens/course/CourseHeader.kt`.
+- **Qué ocurre hoy:** el texto `course_progress` sobre el fondo tintado de la cabecera del camino tiene una relación de contraste de 4.29:1, por debajo del mínimo de 4.5:1 para texto normal (detectado durante `dev/reminders-ux`, preexistente).
+- **Solución concreta:** ajustar el color del texto o del fondo de la cabecera en el tema para superar 4.5:1 en claro y en oscuro.
 
 ---
 
@@ -361,7 +360,7 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 | **2** | **Justo antes de empezar valoraciones en app** | Actualizar `AGENTS.md` §6 (textos en `strings.xml`) + mover infraestructura HTTP compartida fuera de `account/http/` a `dominio/http/` | Bajo (refactor mecánico) |
 | **3** | **Antes de tocar `CourseDetailHeader` / `AuthorCourseCard`** | Partir `CourseDetailHeader.kt` (y `AuthorCourseCard.kt` — *resuelto en `dev/my-courses-polish`, 2026-12-20*) en piezas más pequeñas | Bajo-Medio |
 | **4** | **Durante valoraciones en app** | Diseñar actualización/invalidación limpia de `CachingCourseGateway` + compatibilidad offline `rating = null` en `CourseVersionDto` | Incluido en la feature |
-| **5** | **Antes de añadir más pantallas o entregar PAMN** | Enseñar el próximo recordatorio en Inicio y en el camino (II.3.5); cerrar la sesión aunque falle la limpieza al eliminar la cuenta (II.3.6); agrupar `AppContainer` en módulos; revisar `GradusDatabase` (`exportSchema`) | Medio |
+| **5** | **Antes de añadir más pantallas o entregar PAMN** | ~~Enseñar el próximo recordatorio en Inicio y en el camino (II.3.5)~~ y ~~cerrar la sesión aunque falle la limpieza al eliminar la cuenta (II.3.6)~~ *(resueltos en `dev/reminders-ux`, 2026-12-20)*; **pendiente:** agrupar `AppContainer` en módulos; revisar `GradusDatabase` (`exportSchema`) | Medio |
 | **6** | **Al introducir CI/CD o antes de «Mejor valorados»** | Extraer montaje de rutas de `App.main` + tests de integración JDBC; decidir estrategia SQL/desnormalización para «Mejor valorados»; manejador uniforme 413 | Medio-Alto |
 | **7** | **Limpieza puntual / cierre del proyecto** | Unificar `courseNotFound` en backend; limpiar plantilla KMP (`gradus/`); verificar sincronización visual en Yaak | Bajo |
 | **8** | **Solo si hace falta usar varios móviles** | Sincronizar recordatorios, pausa y preferencias con el backend (II.3.7) | Medio-Alto |

@@ -12,7 +12,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -27,9 +29,13 @@ import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderViewModel
 // - El recordatorio se guarda siempre y antes de pedirlo: no espera a la respuesta.
 // - Al entrar y al volver a la pantalla (por ejemplo, de los ajustes del móvil) se comprueba otra vez.
 @Composable
-internal fun rememberCourseReminderActions(viewModel: CourseReminderViewModel): CourseReminderActions {
+internal fun rememberCourseReminderActions(
+    viewModel: CourseReminderViewModel,
+    onOpenSettingsTab: () -> Unit,
+): CourseReminderActions {
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val currentOnOpenSettingsTab by rememberUpdatedState(onOpenSettingsTab)
 
     // Tras un «no», si Android ya no va a volver a preguntar (shouldShowRequestPermissionRationale devuelve
     // false), solo quedan los ajustes del móvil.
@@ -59,6 +65,7 @@ internal fun rememberCourseReminderActions(viewModel: CourseReminderViewModel): 
             },
             onAllowNotifications = request,
             onOpenSettings = { context.startActivity(notificationSettingsIntent(context.packageName)) },
+            onOpenSettingsTab = { currentOnOpenSettingsTab() },
         )
     }
 }

@@ -191,6 +191,8 @@
         <item quantity="one">%1$d of %2$d module mastered</item>
         <item quantity="other">%1$d of %2$d modules mastered</item>
     </plurals>
+    <string name="detail_progress_completed">Completed</string>
+    <string name="detail_progress_completed_description">Completed. %1$s</string>
     <string name="detail_enroll">Enroll in course</string>
     <string name="detail_go_to_course">Go to course</string>
     <string name="detail_more_options">More options</string>
@@ -632,6 +634,12 @@
     </plurals>
     <string name="home_continue_title">Pick up where you left off</string>
     <string name="home_next_module">Next: %1$s</string>
+    <string name="home_continue_reminder_due">Due today</string>
+    <!-- %1$s: "Today", "Tomorrow" or the capitalized date; %2$s: the time. -->
+    <string name="home_continue_reminder_next">%1$s · %2$s</string>
+    <string name="home_continue_reminder_due_description">due for review today</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. For TalkBack, without symbols. -->
+    <string name="home_continue_reminder_next_description">next reminder %1$s at %2$s</string>
     <string name="home_loading">Loading your courses</string>
     <string name="home_empty_title">You\'re not in any course yet</string>
     <string name="home_empty_body">Find one you like and start learning.</string>
@@ -665,13 +673,30 @@
     <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. -->
     <string name="reminder_course_next">Next reminder: %1$s · %2$s</string>
     <string name="reminder_today">today</string>
+    <string name="reminder_today_capitalized">Today</string>
     <string name="reminder_tomorrow">tomorrow</string>
+    <string name="reminder_tomorrow_capitalized">Tomorrow</string>
     <string name="reminder_course_due">It\'s time to practice this course.</string>
     <string name="reminder_course_muted">Muted while the course is paused.</string>
     <string name="reminder_permission_ask">Without permission we can\'t notify you. The reminder stays on: you\'ll see it on Home when it\'s time.</string>
     <string name="reminder_permission_settings">Gradus notifications are off. Turn them on in your phone\'s settings to get the reminder. Until then, you\'ll see it on Home.</string>
     <string name="reminder_allow_notifications">Allow notifications</string>
     <string name="reminder_open_settings">Open settings</string>
+    <!-- Link to the app Settings tab below the reminder date (mejoras-recordatorios.md, step 4b). -->
+    <string name="reminder_method_hint">Set by your review method</string>
+    <string name="reminder_method_action">Change in Settings ›</string>
+    <string name="reminder_method_link">%1$s · %2$s</string>
+    <string name="reminder_method_description">Set by your review method. Change in Settings</string>
     <!-- Date of a reminder in another year: "January 5, 2028". No translatable="false": each language has its own order. -->
     <string name="reminder_date_year_pattern">MMMM d, yyyy</string>
+
+    <!-- Course path header: info button and status pill (mejoras-recordatorios.md, step 3). -->
+    <string name="course_info_description">Course info</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. -->
+    <string name="course_header_reminder_next">Reminder: %1$s · %2$s</string>
+    <string name="course_header_reminder_due">Reminder: due today</string>
+    <string name="course_header_pill_paused_description">Course paused. Open course info</string>
+    <string name="course_header_pill_due_description">Reminder due today. Open course info</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. For TalkBack, without symbols. -->
+    <string name="course_header_pill_next_description">Reminder %1$s at %2$s. Open course info</string>
 </resources>

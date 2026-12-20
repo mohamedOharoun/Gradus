@@ -40,6 +40,7 @@ sealed interface CourseDetailState {
         val progressFraction: Float
             get() = if (totalModules == 0) 0f else masteredCount.toFloat() / totalModules
         val progressPercent: Int get() = (progressFraction * 100f).roundToInt()
+        val isCompleted: Boolean get() = totalModules > 0 && masteredCount == totalModules
 
         fun isMastered(module: Module): Boolean = module.id in mastered
     }

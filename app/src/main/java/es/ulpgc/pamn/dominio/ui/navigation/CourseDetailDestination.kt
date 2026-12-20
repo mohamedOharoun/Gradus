@@ -31,7 +31,10 @@ import es.ulpgc.pamn.dominio.ui.screens.detail.review.CourseReviewSheetViewModel
 // (`courseDetailDestination(navController)`) y no haya conflictos al fusionar.
 // Se llega desde Buscar (Route.CourseDetail(id)): permite inscribirse, abrir el camino («Ir al
 // curso»), darse de baja en línea y volver a donde se estaba.
-internal fun NavGraphBuilder.courseDetailDestination(navController: NavController) {
+internal fun NavGraphBuilder.courseDetailDestination(
+    navController: NavController,
+    onOpenSettingsTab: () -> Unit,
+) {
     composable<Route.CourseDetail> { entry ->
         val route = entry.toRoute<Route.CourseDetail>()
         val detailViewModel: CourseDetailViewModel = viewModel(
@@ -87,7 +90,10 @@ internal fun NavGraphBuilder.courseDetailDestination(navController: NavControlle
                 toggle = AppContainer.toggleCourseReminder,
             ),
         )
-        val reminderActions = rememberCourseReminderActions(reminderViewModel)
+        val reminderActions = rememberCourseReminderActions(
+            viewModel = reminderViewModel,
+            onOpenSettingsTab = dropUnlessResumed { onOpenSettingsTab() },
+        )
         // remember: las lambdas no se crean de nuevo en cada recomposición.
         val opinionsActions = remember(opinionsViewModel, reviewViewModel) {
             opinionsViewModel?.let { viewModel ->

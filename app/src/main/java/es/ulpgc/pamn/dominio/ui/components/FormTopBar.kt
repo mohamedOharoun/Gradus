@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -36,11 +37,16 @@ fun FormTopBar(
     }
 }
 
-// Círculo de 44 dp como en Figma, dentro de una zona táctil de 48 dp (el mínimo de accesibilidad).
+// Botón circular común (44 dp visibles dentro de una zona táctil de 48 dp, el mínimo de accesibilidad).
 // El Surface pulsable solo medía 44: lo comprobó StudyAccessibilityTest. Por eso se pulsa el Box
-// de fuera y el círculo es solo dibujo. Público para reutilizarlo fuera de los formularios (CourseHeader).
+// de fuera y el círculo es solo dibujo. Lo reutilizan BackButton y el botón «ⓘ» de CourseHeader.
 @Composable
-fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CircleIconButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier
             .size(48.dp)
@@ -55,10 +61,21 @@ fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(painter = painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
+                Icon(painter = painterResource(iconRes), contentDescription = contentDescription)
             }
         }
     }
+}
+
+// Botón redondo de atrás. Mantiene su firma pública y reutiliza CircleIconButton.
+@Composable
+fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    CircleIconButton(
+        iconRes = R.drawable.ic_arrow_back,
+        contentDescription = stringResource(R.string.action_back),
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 @LightDarkPreviews

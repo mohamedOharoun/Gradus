@@ -18,6 +18,7 @@ import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
 import es.ulpgc.pamn.dominio.home.HomeCourse
 import es.ulpgc.pamn.dominio.home.HomeSummary
 import es.ulpgc.pamn.dominio.home.greetingName
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -27,6 +28,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import kotlin.time.Instant
+
+// Solo representa Due o Next: continueReminderOf devuelve null para Off y Muted.
+data class ContinueReminder(val status: CourseReminderStatus, val now: Instant)
 
 // Lo que pinta Inicio (docs/tareas/inicio.md y recordatorios.md, paso 7a). `name`: el primer nombre, o null
 // (solo «Hola»). `unavailable`: cursos inscritos que no se han podido cargar (sin red y sin copia); no salen
@@ -38,6 +43,7 @@ data class HomeUiState(
     val summary: HomeSummary,
     val unavailable: Int = 0,
     val dueCourses: List<HomeCourse> = emptyList(),
+    val continueReminder: ContinueReminder? = null,
 ) {
     // «Todavía no estás en ningún curso»: solo si no hay ninguno. Con cursos pausados o que no se han podido
     // cargar (sin red), no: `summary.courses` incluye los pausados y se avisa de los no cargados.
