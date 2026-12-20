@@ -19,5 +19,12 @@ data class FsrsMemory(val stability: Double, val difficulty: Double) {
         const val MAX_STABILITY = MemoryState.MAX_INTERVAL_DAYS.toDouble()
         const val MIN_DIFFICULTY = 1.0
         const val MAX_DIFFICULTY = 10.0
+
+        // Factory method: estabilidad y dificultad van siempre juntas (ambas nulas o ambas presentes).
+        fun ofNullable(stability: Double?, difficulty: Double?): FsrsMemory? = when {
+            stability == null && difficulty == null -> null
+            stability != null && difficulty != null -> FsrsMemory(stability, difficulty)
+            else -> throw IllegalArgumentException("La estabilidad y la dificultad de FSRS deben venir juntas.")
+        }
     }
 }

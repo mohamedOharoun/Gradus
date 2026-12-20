@@ -39,7 +39,7 @@ class ReminderSyncLauncherTest {
     private val clock = object : Clock {
         override fun now(): Instant = now
     }
-    private val reminder = CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = tomorrow))
+    private val reminder = CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = tomorrow), updatedAt = REMINDER_EDITED_AT)
 
     @Test
     fun `requestSync schedules the alarm for the next future reminder`() = runTest {

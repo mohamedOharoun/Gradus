@@ -26,7 +26,7 @@ import es.ulpgc.pamn.dominio.data.reminder.CourseReminderEntity
         CourseDraftEntity::class,
         CourseReminderEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(InstantConverter::class)
@@ -121,10 +121,26 @@ abstract class ProgressDatabase : RoomDatabase() {
             }
         }
 
+        // v5 (sincronización de pausa y recordatorios, D4): solo 4 ALTER TABLE ADD COLUMN, sin backfill
+        // ni borrado de columnas (SQLite 3.22 de Android 10 no tiene DROP COLUMN). El SQL coincide con
+        // los createSql de 5.json.
+        // - paused_updated_at nulo = «sin pausa guardada»: el `paused` viejo de v4 se ignora (la pausa
+        //   local de v4 no tenía fecha, así que se pierde; es lo aceptado).
+        // - Los recordatorios de v4 quedan con updated_at = 0 y pending = 0: pierden contra cualquier
+        //   copia del servidor y no se suben hasta que el estudiante los edite.
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `enrollments` ADD COLUMN `paused_updated_at` INTEGER")
+                db.execSQL("ALTER TABLE `enrollments` ADD COLUMN `pause_pending` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `course_reminders` ADD COLUMN `updated_at` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `course_reminders` ADD COLUMN `pending` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         // Método fábrica (factory method). Los tests pasan otro nombre para no tocar la base real.
         fun create(context: Context, name: String = DATABASE_NAME): ProgressDatabase =
             Room.databaseBuilder(context.applicationContext, ProgressDatabase::class.java, name)
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

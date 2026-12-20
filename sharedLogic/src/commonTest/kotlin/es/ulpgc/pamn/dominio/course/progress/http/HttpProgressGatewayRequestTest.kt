@@ -1,7 +1,12 @@
 package es.ulpgc.pamn.dominio.course.progress.http
 
 import es.ulpgc.pamn.dominio.account.http.json
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 import es.ulpgc.pamn.dominio.course.progress.ProgressSnapshot
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.FsrsMemory
+import es.ulpgc.pamn.dominio.course.reminder.MemoryState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderState
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -13,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 // La petición de POST /api/progress/sync: método, ruta, sesión y cuerpo (bytes UTF-8 sin BOM).
 class HttpProgressGatewayRequestTest {
@@ -82,5 +88,35 @@ class HttpProgressGatewayRequestTest {
     @Test
     fun `with nothing pending it sends an empty enrollments list`() = runTest {
         assertEquals("""{"enrollments":[]}""", sentWith(noPending).bodyBytes().decodeToString())
+    }
+
+    @Test
+    fun `an enrollment without pause or reminder sends explicit nulls in the body`() = runTest {
+        val text = sentWith(snapshotOf("0b8f6d2e")).bodyBytes().decodeToString()
+        assertTrue(""""pause":null""" in text, text)
+        assertTrue(""""reminder":null""" in text, text)
+    }
+
+    @Test
+    fun `an enrollment with pause and reminder sends them in the body`() = runTest {
+        val pause = EnrollmentPause(paused = true, updatedAt = Instant.parse("2026-11-24T11:00:00Z"))
+        val reminder = CourseReminder(
+            courseId = "0b8f6d2e",
+            enabled = true,
+            state = ReminderState(
+                nextDueAt = Instant.parse("2099-01-01T19:00:00Z"),
+                lastReviewedAt = Instant.parse("2026-11-24T10:30:00Z"),
+                memory = MemoryState(repetitions = 2, lapses = 1, intervalDays = 6, easeFactor = 2.6, leitnerBox = 2, fsrs = FsrsMemory(4.5, 5.2)),
+            ),
+            updatedAt = Instant.parse("2026-11-24T12:00:00Z"),
+        )
+        val snapshot = snapshotOf("0b8f6d2e", "bfs", pause = pause, reminder = reminder)
+
+        val text = sentWith(snapshot).bodyBytes().decodeToString()
+
+        assertEquals(encodeSyncRequest(snapshot), text)
+        assertTrue(""""paused":true""" in text, text)
+        assertTrue(""""nextDueAt":"2099-01-01T19:00:00Z"""" in text, text)
+        assertTrue(""""fsrsStability":4.5""" in text, text)
     }
 }

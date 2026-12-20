@@ -41,6 +41,13 @@ class MemoryStateTest {
     }
 
     @Test
+    fun `a non finite ease factor is rejected`() {
+        assertFailsWith<IllegalArgumentException> { MemoryState(easeFactor = Double.NaN) }
+        assertFailsWith<IllegalArgumentException> { MemoryState(easeFactor = Double.POSITIVE_INFINITY) }
+        assertFailsWith<IllegalArgumentException> { MemoryState(easeFactor = Double.NEGATIVE_INFINITY) }
+    }
+
+    @Test
     fun `a Leitner box out of range is rejected`() {
         assertFailsWith<IllegalArgumentException> { MemoryState(leitnerBox = -1) }
         assertFailsWith<IllegalArgumentException> { MemoryState(leitnerBox = 5) }

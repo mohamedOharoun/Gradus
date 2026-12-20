@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.infrastructure.persistence;
 
 import es.ulpgc.pamn.dominio.backend.application.progress.EnrollmentRepository;
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
+import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPause;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
 
 import javax.sql.DataSource;
@@ -9,6 +10,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -17,18 +19,28 @@ import java.util.UUID;
 import static es.ulpgc.pamn.dominio.backend.infrastructure.persistence.Timestamps.toColumn;
 
 /**
- * {@link EnrollmentRepository} sobre PostgreSQL con JDBC (tablas {@code enrollments} y {@code
- * mastered_modules}, ver {@code 006_create_enrollments.sql}).
+ * {@link EnrollmentRepository} sobre PostgreSQL con JDBC (tablas {@code enrollments}, {@code
+ * mastered_modules} y {@code course_reminders}, ver las migraciones 006 y 010).
  */
 public final class JdbcEnrollmentRepository implements EnrollmentRepository {
 
-    // Las mismas sentencias que prueba backend/db/checks/006_enrollments_check.sql (con $n en lugar de ?):
-    // unión, gana la fecha más antigua, nunca se borra nada.
+    // Nunca se borra nada. En las fechas de inscripción y de dominio gana la más antigua.
+    // La pausa es la regla 11 de api-progreso.md: gana el cambio más reciente y, en empate, «en pausa».
+    // Sin pausa entrante las comparaciones dan NULL (cae en ELSE) y GREATEST ignora los NULL.
     private static final String MERGE_ENROLLMENT = """
-            INSERT INTO enrollments (user_id, course_id, enrolled_at)
-            VALUES (?, ?, ?)
+            INSERT INTO enrollments (user_id, course_id, enrolled_at, paused, paused_updated_at)
+            VALUES (?, ?, ?, ?, ?)
             ON CONFLICT (user_id, course_id)
-            DO UPDATE SET enrolled_at = LEAST(enrollments.enrolled_at, EXCLUDED.enrolled_at)
+            DO UPDATE SET
+                enrolled_at = LEAST(enrollments.enrolled_at, EXCLUDED.enrolled_at),
+                paused = CASE
+                    WHEN enrollments.paused_updated_at IS NULL
+                        OR EXCLUDED.paused_updated_at > enrollments.paused_updated_at THEN EXCLUDED.paused
+                    WHEN EXCLUDED.paused_updated_at = enrollments.paused_updated_at
+                        THEN enrollments.paused OR EXCLUDED.paused
+                    ELSE enrollments.paused
+                END,
+                paused_updated_at = GREATEST(enrollments.paused_updated_at, EXCLUDED.paused_updated_at)
             """;
     private static final String MERGE_MODULE = """
             INSERT INTO mastered_modules (user_id, course_id, module_id, mastered_at)
@@ -37,7 +49,7 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
             DO UPDATE SET mastered_at = LEAST(mastered_modules.mastered_at, EXCLUDED.mastered_at)
             """;
     private static final String SELECT_ENROLLMENTS = """
-            SELECT course_id, enrolled_at FROM enrollments
+            SELECT course_id, enrolled_at, paused, paused_updated_at FROM enrollments
             WHERE user_id = ?
             ORDER BY enrolled_at, course_id
             """;
@@ -62,9 +74,9 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
     }
 
     /**
-     * Una transacción, en el orden fijo de {@link EnrollmentWriteOrder}: primero todas las inscripciones y
-     * después todos los módulos (cada inscripción, antes que los suyos: la clave ajena lo exige). La
-     * fusión la hace PostgreSQL con {@code ON CONFLICT}; aquí no se lee nada.
+     * Una transacción, en el orden fijo de {@link EnrollmentWriteOrder}: primero todas las inscripciones,
+     * después todos los módulos y al final los recordatorios (cada inscripción, antes que lo suyo: la clave
+     * ajena lo exige). La fusión la hace PostgreSQL con {@code ON CONFLICT}; aquí no se lee nada.
      */
     @Override
     public void mergeAll(UUID userId, List<Enrollment> enrollments) {
@@ -75,6 +87,7 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
         transactions.inTransaction(connection -> {
             mergeEnrollments(connection, userId, ordered);
             mergeModules(connection, userId, ordered);
+            mergeReminders(connection, userId, ordered);
             return null;
         });
     }
@@ -83,12 +96,13 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
     public List<Enrollment> findAll(UUID userId) {
         return transactions.inSnapshot(connection -> EnrollmentRows.assemble(
                 query(connection, SELECT_ENROLLMENTS, userId, EnrollmentRows::enrollment),
-                query(connection, SELECT_MODULES, userId, EnrollmentRows::module)));
+                query(connection, SELECT_MODULES, userId, EnrollmentRows::module),
+                query(connection, CourseReminderSql.SELECT, userId, CourseReminderSql::row)));
     }
 
     /**
-     * Borra la inscripción del usuario en el curso; PostgreSQL borra automáticamente sus filas en
-     * {@code mastered_modules} gracias a {@code ON DELETE CASCADE} (ver {@code 006_create_enrollments.sql}).
+     * Borra la inscripción del usuario en el curso, y con ella su pausa; PostgreSQL borra automáticamente sus
+     * filas en {@code mastered_modules} y {@code course_reminders} gracias a {@code ON DELETE CASCADE}.
      */
     @Override
     public void delete(UUID userId, UUID courseId) {
@@ -127,6 +141,9 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
                 merge.setObject(1, userId);
                 merge.setObject(2, enrollment.courseId());
                 merge.setObject(3, toColumn(enrollment.enrolledAt()));
+                merge.setObject(4, enrollment.pause().map(EnrollmentPause::paused).orElse(null), Types.BOOLEAN);
+                merge.setObject(5, enrollment.pause().map(pause -> toColumn(pause.updatedAt())).orElse(null),
+                        Types.TIMESTAMP_WITH_TIMEZONE);
                 merge.addBatch();
             }
             merge.executeBatch();
@@ -143,6 +160,19 @@ public final class JdbcEnrollmentRepository implements EnrollmentRepository {
                     merge.setString(3, module.moduleId());
                     merge.setObject(4, toColumn(module.masteredAt()));
                     merge.addBatch();
+                }
+            }
+            merge.executeBatch(); // Con el lote vacío no hace nada.
+        }
+    }
+
+    /** Una inscripción sin recordatorio no añade nada al lote: un {@code null} nunca borra el guardado. */
+    private static void mergeReminders(Connection connection, UUID userId, List<Enrollment> ordered)
+            throws SQLException {
+        try (PreparedStatement merge = connection.prepareStatement(CourseReminderSql.MERGE)) {
+            for (Enrollment enrollment : ordered) {
+                if (enrollment.reminder().isPresent()) {
+                    CourseReminderSql.addToBatch(merge, userId, enrollment.courseId(), enrollment.reminder().get());
                 }
             }
             merge.executeBatch(); // Con el lote vacío no hace nada.

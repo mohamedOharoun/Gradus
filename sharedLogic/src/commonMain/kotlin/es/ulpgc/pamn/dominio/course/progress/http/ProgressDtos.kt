@@ -12,12 +12,37 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class SyncRequestDto(val enrollments: List<EnrollmentDto>)
 
-// La misma forma en la petición y en la respuesta.
+// La misma forma en la petición y en la respuesta. `pause` y `reminder` no tienen valor por defecto:
+// deben escribirse siempre (también como `null`) y su ausencia al leer es error de contrato.
 @Serializable
-internal data class EnrollmentDto(val courseId: String, val enrolledAt: String, val mastered: List<MasteredDto>)
+internal data class EnrollmentDto(
+    val courseId: String,
+    val enrolledAt: String,
+    val mastered: List<MasteredDto>,
+    val pause: PauseDto?,
+    val reminder: ReminderDto?,
+)
 
 @Serializable
 internal data class MasteredDto(val moduleId: String, val masteredAt: String)
+
+@Serializable
+internal data class PauseDto(val paused: Boolean, val updatedAt: String)
+
+@Serializable
+internal data class ReminderDto(
+    val enabled: Boolean,
+    val nextDueAt: String,
+    val lastReviewedAt: String?,
+    val repetitions: Int,
+    val lapses: Int,
+    val intervalDays: Int,
+    val easeFactor: Double,
+    val leitnerBox: Int,
+    val fsrsStability: Double?,
+    val fsrsDifficulty: Double?,
+    val updatedAt: String,
+)
 
 @Serializable
 internal data class SyncResponseDto(val enrollments: List<EnrollmentDto>, val skipped: List<SkippedDto>)

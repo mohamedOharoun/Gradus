@@ -11,6 +11,8 @@ import kotlin.time.Instant
 // La clave foránea (user_id, course_id) → enrollments con ON DELETE CASCADE: sin inscripción no hay
 // recordatorio, y darse de baja lo borra solo. Empieza igual que la clave primaria, así que SQLite
 // ya tiene su índice.
+// v5: `updated_at` (fecha de la última edición, la usa la LWW) y `pending` (falta por subir). Los
+// recordatorios que vienen de v4 quedan con updated_at = 0 y pending = 0.
 // El init comprueba que las dos columnas de FSRS van juntas; Room usa este constructor al leer, así
 // que se comprueba al escribir y al leer. Los rangos los valida el dominio en toDomain().
 @Entity(
@@ -38,6 +40,8 @@ data class CourseReminderEntity(
     @ColumnInfo(name = "leitner_box") val leitnerBox: Int,
     @ColumnInfo(name = "fsrs_stability") val fsrsStability: Double?,
     @ColumnInfo(name = "fsrs_difficulty") val fsrsDifficulty: Double?,
+    @ColumnInfo(name = "updated_at", defaultValue = "0") val updatedAt: Instant,
+    @ColumnInfo(defaultValue = "0") val pending: Boolean = false,
 ) {
     init {
         require((fsrsStability == null) == (fsrsDifficulty == null)) {

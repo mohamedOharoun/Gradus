@@ -32,17 +32,20 @@ public final class ProgressController {
 
     /**
      * {@code POST /api/progress/sync}: 200 con todo el progreso del usuario o 400 si el cuerpo no tiene la forma
-     * del contrato. El 413 (cuerpo mayor que {@code maxRequestSize}) lo lanza {@code bodyAsBytes()} y lo contesta
+     * del contrato o un recordatorio incumple sus rangos (esto lo decide el caso de uso). El 413 (cuerpo mayor que {@code maxRequestSize}) lo lanza {@code bodyAsBytes()} y lo contesta
      * Javalin: aquí no se captura.
      */
     public void sync(Context ctx, AuthenticationResult.Authenticated authenticated) {
         switch (reader.read(ctx.bodyAsBytes())) {
-            case ParsedRequest.Parsed parsed -> ctx.status(HttpStatus.OK).json(SyncResponse.from(
-                    syncProgress.sync(authenticated.user().id(), parsed.enrollments())));
+            case ParsedRequest.Parsed parsed -> syncProgress
+                    .sync(authenticated.user().id(), parsed.enrollments())
+                    .fold(errors -> ctx.status(HttpStatus.BAD_REQUEST).json(new ErrorResponse(errors)),
+                            result -> ctx.status(HttpStatus.OK).json(SyncResponse.from(result)));
             case ParsedRequest.Malformed malformed -> ctx.status(HttpStatus.BAD_REQUEST).json(ErrorResponse.of(
                     "body", ErrorCode.MALFORMED_BODY,
                     "El cuerpo no tiene la forma esperada: { \"enrollments\": [ { \"courseId\", \"enrolledAt\", "
-                            + "\"mastered\": [ { \"moduleId\", \"masteredAt\" } ] } ] }, con fechas ISO-8601."));
+                            + "\"mastered\": [ { \"moduleId\", \"masteredAt\" } ], "
+                            + "\"pause\": null o { … }, \"reminder\": null o { … } } ] }, con fechas ISO-8601."));
         }
     }
 

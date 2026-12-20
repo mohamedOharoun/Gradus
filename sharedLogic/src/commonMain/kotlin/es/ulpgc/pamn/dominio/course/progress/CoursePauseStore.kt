@@ -3,9 +3,10 @@ package es.ulpgc.pamn.dominio.course.progress
 import kotlinx.coroutines.flow.Flow
 
 // Puerto (patrón Strategy, segregado de EnrollmentStore como EnrolledCourses): qué cursos ha
-// pausado el estudiante en este móvil (docs/tareas/recordatorios.md, decisión D6).
+// pausado el estudiante (docs/tareas/recordatorios.md, D6). Desde sincronizacion-recordatorios.md
+// (D1) la pausa se sube al servidor con su inscripción.
 // Va aparte para no tocar EnrollmentStore ni sus dobles de test. Lo implementan InMemoryProgressStore
-// y, en el Paso 3, RoomProgressStore; ambos deben cumplir el contrato de estos comentarios.
+// y RoomProgressStore; ambos deben cumplir el contrato de estos comentarios.
 interface CoursePauseStore {
 
     // Si el curso está pausado para el estudiante de la sesión actual.
@@ -23,11 +24,13 @@ interface CoursePauseStore {
     // - Avisa de cada cambio y no repite el valor si cambia otra cosa (p. ej. dominar un módulo).
     fun pausedCourseIds(): Flow<Set<String>>
 
-    // Pausa o reanuda el curso para el estudiante de la sesión actual.
+    // Guarda la pausa (estado y fecha de edición) del estudiante de la sesión actual.
     // - Sin sesión lanza IllegalStateException, igual que EnrollmentStore.enroll.
     // - Si no está inscrito en el curso, no hace nada ni crea la inscripción (una baja puede
     //   terminar justo al pulsar «Pausar»).
-    // - Repetir el mismo valor no cambia nada ni vuelve a avisar a los Flow.
-    // - No borra progreso ni deja nada pendiente de subir: la pausa es local del móvil.
-    suspend fun setPaused(courseId: String, paused: Boolean)
+    // - Repetir el mismo estado (aunque cambie la fecha) no cambia nada, no deja nada pendiente ni
+    //   vuelve a avisar a los Flow. Reanudar un curso que nunca se pausó tampoco escribe.
+    // - Si cambia, la pausa queda pendiente de subir; la inscripción y los módulos, no.
+    // - No borra progreso. La baja borra la pausa con el curso.
+    suspend fun setPause(courseId: String, pause: EnrollmentPause)
 }

@@ -1,6 +1,8 @@
 package es.ulpgc.pamn.dominio.course.progress
 
 import es.ulpgc.pamn.dominio.account.SessionStore
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -11,15 +13,19 @@ import kotlinx.coroutines.flow.update
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-// ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore, EnrollmentsReader y
-// CoursePauseStore en memoria: el progreso dura mientras la app está abierta (como
-// InMemorySessionStore). Un solo objeto cumple los seis puertos.
+// ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore, EnrollmentsReader,
+// CoursePauseStore y ReminderStore en memoria: el progreso dura mientras la app está abierta (como
+// InMemorySessionStore). Un solo objeto cumple los siete puertos (patrón Repository del agregado
+// CourseProgress, que guarda también la pausa y el recordatorio).
 // Un solo MutableStateFlow con el progreso de cada usuario: id de la cuenta de la sesión →
-// UserProgress. La sesión y el reloj se inyectan (el reloj, para fijar las fechas en los tests).
+// UserProgress. Así settle cambia inscripciones, módulos, pausas y recordatorios en una sola
+// update (atómico, sin Mutex). La sesión y el reloj se inyectan (el reloj, para fijar las fechas
+// en los tests).
 class InMemoryProgressStore(
     private val sessions: SessionStore,
     private val clock: Clock = Clock.System,
-) : ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore, EnrollmentsReader, CoursePauseStore {
+) : ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore, EnrollmentsReader, CoursePauseStore,
+    ReminderStore {
 
     private val progress = MutableStateFlow<Map<String, UserProgress>>(emptyMap())
 
@@ -42,8 +48,27 @@ class InMemoryProgressStore(
     override fun pausedCourseIds(): Flow<Set<String>> =
         watch(whenNoSession = emptySet()) { it.pausedCourseIds() }
 
-    override suspend fun setPaused(courseId: String, paused: Boolean) {
-        change { user, _ -> user.withPaused(courseId, paused) }
+    override suspend fun setPause(courseId: String, pause: EnrollmentPause) {
+        change { user, _ -> user.withPause(courseId, pause) }
+    }
+
+    override fun reminders(): Flow<List<CourseReminder>> =
+        watch(whenNoSession = emptyList()) { it.reminders() }
+
+    override fun reminder(courseId: String): Flow<CourseReminder?> =
+        watch(whenNoSession = null) { it.reminderOf(courseId) }
+
+    // Sin sesión o sin inscripción no se llama a change. withReminder lanza si change devuelve otro
+    // curso: update no cambia el valor y la excepción sale. Devolver el mismo mapa no avisa a nadie.
+    override suspend fun update(courseId: String, change: (CourseReminder?) -> CourseReminder?) {
+        val userId = sessions.current()?.account?.id ?: return
+        progress.update { all ->
+            val user = all[userId] ?: return@update all
+            val course = user.courses[courseId] ?: return@update all
+            val changed = change(course.reminder) ?: return@update all
+            val updated = user.withReminder(courseId, changed)
+            if (updated === user) all else all + (userId to updated)
+        }
     }
 
     override suspend fun enroll(courseId: String) {

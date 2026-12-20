@@ -1,28 +1,38 @@
 package es.ulpgc.pamn.dominio.course.progress.http
 
 import es.ulpgc.pamn.dominio.course.progress.Enrollment
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentSnapshot
 import es.ulpgc.pamn.dominio.course.progress.MasteredModule
 import es.ulpgc.pamn.dominio.course.progress.ProgressSnapshot
 import es.ulpgc.pamn.dominio.course.progress.SkippedProgress
 import es.ulpgc.pamn.dominio.course.progress.SyncResponse
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.FsrsMemory
+import es.ulpgc.pamn.dominio.course.reminder.MemoryState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderState
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
 // Mapper: entre el modelo de progreso de la app y el JSON de POST /api/progress/sync. Funciones
 // puras, sin HTTP (eso es el gateway).
 
-// encodeDefaults = true es un refuerzo: los DTO de la petición no tienen valores por defecto, pero
-// si alguien añade uno, `"mastered":[]` se sigue escribiendo (sin él, el servidor respondería 400).
-// ignoreUnknownKeys: el contrato dice que los campos desconocidos se ignoran.
+// Instancia privada solo para progreso: no afecta al resto de DTOs.
+// - encodeDefaults = true: refuerzo para escribir siempre todas las claves.
+// - explicitNulls = true: escribe `null` en campos anulables (`pause`, `reminder`, FSRS…) y exige
+//   que esas claves estén presentes al leer (si faltan → MissingFieldException → ServerFailure).
+// - ignoreUnknownKeys = true: los campos desconocidos del servidor se ignoran.
+@OptIn(ExperimentalSerializationApi::class)
 private val progressJson = Json {
     encodeDefaults = true
+    explicitNulls = true
     ignoreUnknownKeys = true
 }
 
 // ── Petición ──
 
-// Las fechas van con Instant.toString(): UTC con Z (el servidor redondea la fracción).
+// Las fechas van con Instant.toString(): UTC con Z (el servidor trunca a µs). `nextDueAt` viaja intacto.
 internal fun encodeSyncRequest(snapshot: ProgressSnapshot): String =
     progressJson.encodeToString(SyncRequestDto(snapshot.enrollments.map { it.toDto() }))
 
@@ -30,13 +40,29 @@ private fun EnrollmentSnapshot.toDto() = EnrollmentDto(
     courseId = enrollment.courseId,
     enrolledAt = enrollment.enrolledAt.toString(),
     mastered = mastered.map { MasteredDto(moduleId = it.moduleId, masteredAt = it.masteredAt.toString()) },
+    pause = pause?.let { PauseDto(paused = it.paused, updatedAt = it.updatedAt.toString()) },
+    reminder = reminder?.toDto(),
+)
+
+private fun CourseReminder.toDto() = ReminderDto(
+    enabled = enabled,
+    nextDueAt = state.nextDueAt.toString(),
+    lastReviewedAt = state.lastReviewedAt?.toString(),
+    repetitions = state.memory.repetitions,
+    lapses = state.memory.lapses,
+    intervalDays = state.memory.intervalDays,
+    easeFactor = state.memory.easeFactor,
+    leitnerBox = state.memory.leitnerBox,
+    fsrsStability = state.memory.fsrs?.stability,
+    fsrsDifficulty = state.memory.fsrs?.difficulty,
+    updatedAt = updatedAt.toString(),
 )
 
 // ── Respuesta ──
 
 // Lee el cuerpo de un 200; null si no se puede leer (JSON roto, falta un campo obligatorio, tipo
-// equivocado o fecha inválida). SerializationException y DateTimeFormatException heredan de
-// IllegalArgumentException; nunca sale una excepción hacia fuera.
+// equivocado, fecha inválida o invariante del dominio roto). SerializationException y
+// DateTimeFormatException heredan de IllegalArgumentException; nunca sale una excepción hacia fuera.
 internal fun decodeSyncResponse(body: String): SyncResponse? = try {
     progressJson.decodeFromString<SyncResponseDto>(body).toSyncResponse()
 } catch (_: IllegalArgumentException) {
@@ -51,6 +77,26 @@ private fun SyncResponseDto.toSyncResponse() = SyncResponse(
 private fun EnrollmentDto.toSnapshot() = EnrollmentSnapshot(
     enrollment = Enrollment(courseId = courseId, enrolledAt = Instant.parse(enrolledAt)),
     mastered = mastered.map { MasteredModule(moduleId = it.moduleId, masteredAt = Instant.parse(it.masteredAt)) },
+    pause = pause?.let { EnrollmentPause(paused = it.paused, updatedAt = Instant.parse(it.updatedAt)) },
+    reminder = reminder?.toDomain(courseId),
+)
+
+private fun ReminderDto.toDomain(courseId: String) = CourseReminder(
+    courseId = courseId,
+    enabled = enabled,
+    state = ReminderState(
+        nextDueAt = Instant.parse(nextDueAt),
+        lastReviewedAt = lastReviewedAt?.let(Instant::parse),
+        memory = MemoryState(
+            repetitions = repetitions,
+            lapses = lapses,
+            intervalDays = intervalDays,
+            easeFactor = easeFactor,
+            leitnerBox = leitnerBox,
+            fsrs = FsrsMemory.ofNullable(fsrsStability, fsrsDifficulty),
+        ),
+    ),
+    updatedAt = Instant.parse(updatedAt),
 )
 
 // Sin moduleId (ausente o null) = inscripción entera; con moduleId, tal cual (también « »).

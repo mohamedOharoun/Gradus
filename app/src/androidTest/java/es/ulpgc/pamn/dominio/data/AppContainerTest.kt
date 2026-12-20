@@ -1,6 +1,9 @@
 package es.ulpgc.pamn.dominio.data
 
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.WorkManager
+import es.ulpgc.pamn.dominio.course.progress.ProgressSyncTrigger
 import es.ulpgc.pamn.dominio.data.course.CourseCopyLauncher
 import es.ulpgc.pamn.dominio.data.progress.WorkSyncRequester
 import es.ulpgc.pamn.dominio.data.publication.CourseDraftFiles
@@ -173,4 +176,42 @@ class AppContainerTest {
         assertTrue(AppContainer.practiceRecorder is PracticeRecordLauncher)
         assertSame(AppContainer.practiceRecorder, AppContainer.practiceRecorder)
     }
+
+    // Reminders sync (paso 5b): el ReminderModule del contenedor recibe `progressSync.requestSync()` como
+    // disparador. No se ejecuta ningún caso de uso (la base y la sesión son las reales): se lee, por
+    // reflexión, el disparador que cada uno guardó, se llama, y se comprueba que WorkManager encola un
+    // trabajo NUEVO de sincronización (REPLACE le da un id nuevo). Después se cancela ese trabajo.
+    @Test
+    fun toggle_course_reminder_is_wired_to_the_progress_sync_requester() =
+        assertWiredToProgressSync(AppContainer.toggleCourseReminder)
+
+    @Test
+    fun record_course_practice_is_wired_to_the_progress_sync_requester() =
+        assertWiredToProgressSync(AppContainer.recordCoursePractice)
+
+    @Test
+    fun change_reminder_time_is_wired_to_the_progress_sync_requester() =
+        assertWiredToProgressSync(AppContainer.changeReminderTime)
+
+    @Test
+    fun toggle_course_pause_is_wired_to_the_progress_sync_requester() =
+        assertWiredToProgressSync(AppContainer.toggleCoursePause)
+
+    private fun assertWiredToProgressSync(useCase: Any) {
+        val workManager = WorkManager.getInstance(ApplicationProvider.getApplicationContext())
+        val before = syncWorkIds(workManager)
+        val trigger = useCase.javaClass.getDeclaredField("progressSync")
+            .apply { isAccessible = true }
+            .get(useCase) as ProgressSyncTrigger
+        try {
+            trigger.requestSync()
+
+            assertTrue("requestSync() no encoló ningún trabajo nuevo", (syncWorkIds(workManager) - before).isNotEmpty())
+        } finally {
+            workManager.cancelUniqueWork(WorkSyncRequester.WORK_NAME).result.get()
+        }
+    }
+
+    private fun syncWorkIds(workManager: WorkManager) =
+        workManager.getWorkInfosForUniqueWork(WorkSyncRequester.WORK_NAME).get().map { it.id }.toSet()
 }

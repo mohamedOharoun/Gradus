@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.web.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentDraft;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModuleDraft;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -27,13 +28,13 @@ class ProgressRequestReaderRulesTest {
     private static String enrollment(String courseId, String moduleId) {
         return """
                 {"enrollments":[{"courseId":"%s","enrolledAt":"2026-11-24T10:00:00Z",
-                  "mastered":[{"moduleId":"%s","masteredAt":"2026-11-24T10:00:00Z"}]}]}"""
+                  "mastered":[{"moduleId":"%s","masteredAt":"2026-11-24T10:00:00Z"}],"pause":null,"reminder":null}]}"""
                 .formatted(courseId, moduleId);
     }
 
     private static ParsedRequest parsedOf(String courseId, String moduleId) {
         return new ParsedRequest.Parsed(List.of(new EnrollmentDraft(courseId, T,
-                List.of(new MasteredModuleDraft(moduleId, T)))));
+                List.of(new MasteredModuleDraft(moduleId, T)), Optional.empty(), Optional.empty())));
     }
 
     @Test
@@ -66,7 +67,8 @@ class ProgressRequestReaderRulesTest {
         ParsedRequest parsed = read("""
                 {"extra":1,"userId":"otro-usuario","enrollments":[
                   {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","note":{"a":[1,2]},
-                   "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:00:00Z","score":0.9}]}]}""");
+                   "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:00:00Z","score":0.9}],
+                   "pause":null,"reminder":null}]}""");
 
         assertEquals(parsedOf("c", "bfs"), parsed);
     }
@@ -82,8 +84,8 @@ class ProgressRequestReaderRulesTest {
     void repeatedEntriesAreNotMergedByTheReader() {
         ParsedRequest parsed = read("""
                 {"enrollments":[
-                  {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","mastered":[]},
-                  {"courseId":"c","enrolledAt":"2026-11-25T10:00:00Z","mastered":[]}]}""");
+                  {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","mastered":[],"pause":null,"reminder":null},
+                  {"courseId":"c","enrolledAt":"2026-11-25T10:00:00Z","mastered":[],"pause":null,"reminder":null}]}""");
 
         assertEquals(2, ((ParsedRequest.Parsed) parsed).enrollments().size());
     }

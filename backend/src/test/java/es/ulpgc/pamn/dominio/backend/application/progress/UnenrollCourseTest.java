@@ -20,6 +20,7 @@ import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestDat
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.enrollment;
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.mastered;
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.module;
+import static es.ulpgc.pamn.dominio.backend.domain.validation.ResultAssertions.assertSuccess;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -119,8 +120,8 @@ class UnenrollCourseTest {
                 draft(GRAPHS, EARLY, module("bfs", EARLY), module("dfs", EARLY))));
 
         unenrollCourse.unenroll(ANA, GRAPHS);
-        SyncResult afterReEnroll = syncProgress.sync(ANA, List.of(
-                draft(GRAPHS, LATE, module("dijkstra", LATE))));
+        SyncResult afterReEnroll = assertSuccess(syncProgress.sync(ANA, List.of(
+                draft(GRAPHS, LATE, module("dijkstra", LATE)))));
 
         assertEquals(List.of(enrollment(GRAPHS, LATE, mastered("dijkstra", LATE))), afterReEnroll.enrollments());
         assertTrue(afterReEnroll.skipped().isEmpty());

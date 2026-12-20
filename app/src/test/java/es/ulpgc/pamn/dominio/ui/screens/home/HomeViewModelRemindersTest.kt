@@ -34,6 +34,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.data.reminder.REMINDER_EDITED_AT
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 
 // «Recordatorios de hoy» y «Cursos pausados» en Inicio (docs/tareas/recordatorios.md, paso 7a): HomeViewModel
 // combina inscripciones, pausas y recordatorios con el reloj. Tiempo simulado: nada corre hasta runCurrent().
@@ -68,7 +70,7 @@ class HomeViewModelRemindersTest {
 
     // Un recordatorio que vence `dueIn` después de ahora (negativo: ya venció).
     private suspend fun remind(courseId: String, dueIn: Duration, enabled: Boolean = true) =
-        reminders.update(courseId) { CourseReminder(courseId, enabled, ReminderState(nextDueAt = clock.time + dueIn)) }
+        reminders.update(courseId) { CourseReminder(courseId, enabled, ReminderState(nextDueAt = clock.time + dueIn), updatedAt = REMINDER_EDITED_AT) }
 
     private fun TestScope.opened(gateway: CourseGateway = FakeCourseGateway(listOf(graphs, kotlin))): HomeViewModel {
         val viewModel = HomeViewModel(sessions, store, store, reminders, gateway, clock)
@@ -139,7 +141,7 @@ class HomeViewModelRemindersTest {
         logIn()
         store.enroll("grafos")
         remind("grafos", -1.days)
-        store.setPaused("grafos", true)
+        store.setPause("grafos", EnrollmentPause(true, REMINDER_EDITED_AT))
 
         assertTrue(opened().ui.dueCourses.isEmpty())
     }
@@ -232,7 +234,7 @@ class HomeViewModelRemindersTest {
         remind("kotlin", -1.hours)
         val viewModel = opened()
 
-        store.setPaused("kotlin", true)
+        store.setPause("kotlin", EnrollmentPause(true, REMINDER_EDITED_AT))
         runCurrent()
 
         var ui = viewModel.ui
@@ -241,7 +243,7 @@ class HomeViewModelRemindersTest {
         assertEquals("grafos", ui.summary.continueWith?.course?.id)
         assertTrue(ui.otherIds.isEmpty())
 
-        store.setPaused("kotlin", false)
+        store.setPause("kotlin", EnrollmentPause(false, REMINDER_EDITED_AT))
         runCurrent()
 
         ui = viewModel.ui
@@ -256,8 +258,8 @@ class HomeViewModelRemindersTest {
         logIn()
         store.enroll("grafos")
         store.enroll("kotlin")
-        store.setPaused("grafos", true)
-        store.setPaused("kotlin", true)
+        store.setPause("grafos", EnrollmentPause(true, REMINDER_EDITED_AT))
+        store.setPause("kotlin", EnrollmentPause(true, REMINDER_EDITED_AT))
 
         val ui = opened().ui
 
@@ -276,7 +278,7 @@ class HomeViewModelRemindersTest {
         val gateway = FakeCourseGateway(listOf(graphs))
         val viewModel = opened(gateway)
 
-        store.setPaused("grafos", true)
+        store.setPause("grafos", EnrollmentPause(true, REMINDER_EDITED_AT))
         runCurrent()
 
         assertEquals(1, viewModel.ui.summary.pausedCourses.size)
@@ -303,7 +305,7 @@ class HomeViewModelRemindersTest {
         assertEquals(1, viewModel.ui.unavailable)
 
         online = true
-        store.setPaused("kotlin", true)
+        store.setPause("kotlin", EnrollmentPause(true, REMINDER_EDITED_AT))
         runCurrent()
 
         assertEquals(0, viewModel.ui.unavailable)
@@ -325,7 +327,7 @@ class HomeViewModelRemindersTest {
         runCurrent()
         assertEquals(HomeScreenState.Loading, viewModel.state)
 
-        store.setPaused("kotlin", true)
+        store.setPause("kotlin", EnrollmentPause(true, REMINDER_EDITED_AT))
         runCurrent()
         gateway.complete(graphs)
         gateway.complete(kotlin)
@@ -435,7 +437,7 @@ class HomeViewModelRemindersTest {
         logIn()
         store.enroll("grafos")
         store.enroll("kotlin")
-        store.setPaused("grafos", true)
+        store.setPause("grafos", EnrollmentPause(true, REMINDER_EDITED_AT))
         remind("kotlin", -1.hours)
         val gateway = SlowGateway()
         val viewModel = HomeViewModel(sessions, store, store, reminders, gateway, clock)

@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.domain.progress;
 
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -17,12 +18,13 @@ class EnrollmentDraftTest {
 
     @Test
     void acceptsACourseIdThatIsNotAUuidBecauseValidatingIsAnotherStep() {
-        assertDoesNotThrow(() -> new EnrollmentDraft("not-a-uuid", AT, List.of()));
+        assertDoesNotThrow(() -> new EnrollmentDraft("not-a-uuid", AT, List.of(), Optional.empty(), Optional.empty()));
     }
 
     @Test
     void theListCannotBeModifiedFromOutside() {
-        EnrollmentDraft draft = new EnrollmentDraft(COURSE, AT, List.of(new MasteredModuleDraft("bfs", AT)));
+        EnrollmentDraft draft = new EnrollmentDraft(COURSE, AT, List.of(new MasteredModuleDraft("bfs", AT)),
+                Optional.empty(), Optional.empty());
 
         assertThrows(UnsupportedOperationException.class,
                 () -> draft.mastered().add(new MasteredModuleDraft("dfs", AT)));
@@ -31,7 +33,7 @@ class EnrollmentDraftTest {
     @Test
     void changingTheOriginalListAfterwardsDoesNotAffectTheRecord() {
         List<MasteredModuleDraft> original = new ArrayList<>(List.of(new MasteredModuleDraft("bfs", AT)));
-        EnrollmentDraft draft = new EnrollmentDraft(COURSE, AT, original);
+        EnrollmentDraft draft = new EnrollmentDraft(COURSE, AT, original, Optional.empty(), Optional.empty());
 
         original.add(new MasteredModuleDraft("dfs", AT));
 
@@ -40,8 +42,11 @@ class EnrollmentDraftTest {
 
     @Test
     void rejectsMissingValues() {
-        assertThrows(NullPointerException.class, () -> new EnrollmentDraft(null, AT, List.of()));
-        assertThrows(NullPointerException.class, () -> new EnrollmentDraft(COURSE, null, List.of()));
-        assertThrows(NullPointerException.class, () -> new EnrollmentDraft(COURSE, AT, null));
+        assertThrows(NullPointerException.class, () -> new EnrollmentDraft(null, AT, List.of(),
+                Optional.empty(), Optional.empty()));
+        assertThrows(NullPointerException.class, () -> new EnrollmentDraft(COURSE, null, List.of(),
+                Optional.empty(), Optional.empty()));
+        assertThrows(NullPointerException.class, () -> new EnrollmentDraft(COURSE, AT, null,
+                Optional.empty(), Optional.empty()));
     }
 }

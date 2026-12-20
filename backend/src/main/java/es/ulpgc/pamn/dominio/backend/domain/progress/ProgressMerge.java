@@ -1,18 +1,28 @@
 package es.ulpgc.pamn.dominio.backend.domain.progress;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Fusiona el progreso guardado con el entrante (reglas 1, 2, 3 y 9 de {@code api-progreso.md}):
- * unión, gana la fecha más antigua y se quitan los repetidos. Función pura: no modifica sus entradas.
+ * Fusiona el progreso guardado con el entrante (reglas 1, 2, 3, 9, 11 y 12 de {@code api-progreso.md}):
+ * unión, gana la fecha más antigua y se quitan los repetidos; en pausa y recordatorio gana el más reciente.
+ * Función pura: no modifica sus entradas.
  * El orden del resultado es el de primera aparición (primero lo guardado, luego lo nuevo).
  */
 public final class ProgressMerge {
+
+    /** Más reciente; a igual fecha, más repasos y fallos; a igualdad, activado. */
+    private static final Comparator<CourseReminderSnapshot> REMINDER_PRECEDENCE =
+            Comparator.comparing(CourseReminderSnapshot::updatedAt)
+                    .thenComparingLong(reminder -> (long) reminder.repetitions() + reminder.lapses())
+                    .thenComparing(CourseReminderSnapshot::enabled);
 
     private ProgressMerge() {
     }
@@ -27,12 +37,32 @@ public final class ProgressMerge {
 
     private static Enrollment combine(Enrollment a, Enrollment b) {
         return new Enrollment(a.courseId(), oldest(a.enrolledAt(), b.enrolledAt()),
-                uniqueModules(Stream.concat(a.mastered().stream(), b.mastered().stream())));
+                uniqueModules(Stream.concat(a.mastered().stream(), b.mastered().stream())),
+                latest(a.pause(), b.pause(), ProgressMerge::latestPause),
+                latest(a.reminder(), b.reminder(), ProgressMerge::latestReminder));
+    }
+
+    /** Ninguno pierde contra cualquiera; con los dos, decide {@code winner}. */
+    private static <T> Optional<T> latest(Optional<T> a, Optional<T> b, BinaryOperator<T> winner) {
+        return Stream.concat(a.stream(), b.stream()).reduce(winner);
+    }
+
+    private static EnrollmentPause latestPause(EnrollmentPause a, EnrollmentPause b) {
+        int byDate = a.updatedAt().compareTo(b.updatedAt());
+        if (byDate != 0) {
+            return byDate > 0 ? a : b;
+        }
+        return new EnrollmentPause(a.paused() || b.paused(), a.updatedAt());
+    }
+
+    /** En un empate total gana {@code a}, el que ya estaba. */
+    private static CourseReminderSnapshot latestReminder(CourseReminderSnapshot a, CourseReminderSnapshot b) {
+        return REMINDER_PRECEDENCE.compare(b, a) > 0 ? b : a;
     }
 
     private static Enrollment withoutDuplicateModules(Enrollment enrollment) {
         return new Enrollment(enrollment.courseId(), enrollment.enrolledAt(),
-                uniqueModules(enrollment.mastered().stream()));
+                uniqueModules(enrollment.mastered().stream()), enrollment.pause(), enrollment.reminder());
     }
 
     private static List<MasteredModule> uniqueModules(Stream<MasteredModule> modules) {

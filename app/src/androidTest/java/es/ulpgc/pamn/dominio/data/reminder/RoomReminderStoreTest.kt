@@ -11,6 +11,7 @@ import es.ulpgc.pamn.dominio.data.progress.RoomProgressRule
 import es.ulpgc.pamn.dominio.data.progress.START
 import es.ulpgc.pamn.dominio.data.progress.TREES
 import es.ulpgc.pamn.dominio.data.progress.failureOf
+import es.ulpgc.pamn.dominio.data.progress.uploadAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +51,7 @@ class RoomReminderStoreTest {
                 fsrs = null,
             ),
         ),
+        updatedAt = REMINDER_EDITED_AT,
     )
 
     private val full = CourseReminder(
@@ -66,6 +69,7 @@ class RoomReminderStoreTest {
                 fsrs = FsrsMemory(stability = 7.25, difficulty = 5.5),
             ),
         ),
+        updatedAt = REMINDER_EDITED_AT,
     )
 
     @Test
@@ -110,6 +114,43 @@ class RoomReminderStoreTest {
         assertEquals(initial, store.reminder(GRAPHS).first())
         assertEquals(1, progress.rowCount("course_reminders"))
     }
+
+    // Devolver un recordatorio igual al actual (aunque sea otra instancia) no es un cambio: ni UPDATE
+    // (lo detecta un trigger) ni pending. Con un cambio real, sí se escribe una vez y queda pendiente.
+    @Test
+    fun update_does_not_write_or_mark_pending_when_change_returns_an_equal_reminder() = runTest {
+        progress.enrolledAsAna(GRAPHS)
+        store.update(GRAPHS) { initial }
+        assertTrue(isPending())
+        progress.uploadAll()
+        assertFalse(isPending())
+        val db = progress.database.openHelper.writableDatabase
+        db.execSQL("CREATE TABLE reminder_writes (what TEXT NOT NULL)")
+        db.execSQL(
+            "CREATE TRIGGER reminder_row_written AFTER UPDATE ON course_reminders " +
+                "BEGIN INSERT INTO reminder_writes VALUES ('reminder'); END",
+        )
+
+        store.update(GRAPHS) { it!!.copy() }
+
+        assertEquals(0, progress.rowCount("reminder_writes"))
+        assertFalse(isPending())
+        assertTrue(progress.store.pending(ANA).isEmpty)
+
+        store.update(GRAPHS) { full }
+
+        assertEquals(1, progress.rowCount("reminder_writes"))
+        assertTrue(isPending())
+        assertEquals(full, store.reminder(GRAPHS).first())
+    }
+
+    private fun isPending(): Boolean =
+        progress.database.openHelper.readableDatabase
+            .query("SELECT pending FROM course_reminders WHERE course_id = ?", arrayOf(GRAPHS))
+            .use {
+                assertTrue(it.moveToFirst())
+                it.getInt(0) == 1
+            }
 
     @Test
     fun update_with_another_course_id_throws_and_leaves_row_unchanged() = runTest {
@@ -163,7 +204,7 @@ class RoomReminderStoreTest {
     fun concurrent_updates_on_default_dispatcher_do_not_lose_any_lapse() = runTest {
         progress.enrolledAsAna(GRAPHS)
         store.update(GRAPHS) {
-            CourseReminder(GRAPHS, enabled = true, state = ReminderState(nextDueAt = START + 1.days))
+            CourseReminder(GRAPHS, enabled = true, state = ReminderState(nextDueAt = START + 1.days), updatedAt = REMINDER_EDITED_AT)
         }
 
         val updates = 30

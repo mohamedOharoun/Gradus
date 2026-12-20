@@ -3,7 +3,9 @@ package es.ulpgc.pamn.dominio.course.reminder
 import kotlinx.coroutines.flow.Flow
 
 // Puerto (patrón Strategy): dónde se guardan los recordatorios de cada usuario. Lo implementan
-// InMemoryReminderStore y, en el Paso 3, RoomReminderStore; ambos deben cumplir este contrato.
+// InMemoryReminderStore (Fake que no conoce inscripciones), InMemoryProgressStore y la versión Room;
+// todos deben cumplir este contrato. Los que sincronizan (InMemoryProgressStore y Room) dejan
+// pendiente de subir lo que escriben si cambia (sincronizacion-recordatorios.md, D1).
 interface ReminderStore {
 
     // Los recordatorios del estudiante de la sesión actual, también los desactivados.

@@ -2,6 +2,10 @@ package es.ulpgc.pamn.dominio.course.progress
 
 import es.ulpgc.pamn.dominio.account.Account
 import es.ulpgc.pamn.dominio.account.Session
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.FsrsMemory
+import es.ulpgc.pamn.dominio.course.reminder.MemoryState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -16,7 +20,7 @@ class FakeProgressGatewayTest {
 
     private val session = sessionOf("u1")
     private val pending = ProgressSnapshot(
-        listOf(EnrollmentSnapshot(Enrollment("c1", Instant.parse("2026-11-24T10:00:00Z")), emptyList())),
+        listOf(EnrollmentSnapshot(Enrollment("c1", Instant.parse("2026-11-24T10:00:00Z")), emptyList(), null, null)),
     )
 
     private fun sessionOf(userId: String, token: String = "tok-secreto-123") = Session(
@@ -89,5 +93,29 @@ class FakeProgressGatewayTest {
         gateway.sync(session, pending)
         assertFalse("tok-secreto-123" in gateway.calls.toString())
         assertFalse("tok-secreto-123" in gateway.toString())
+    }
+
+    @Test
+    fun `it preserves pause and reminder in calls and synced answers`() = runTest {
+        val pause = EnrollmentPause(paused = true, updatedAt = Instant.parse("2026-11-24T11:00:00Z"))
+        val reminder = CourseReminder(
+            courseId = "c1",
+            enabled = true,
+            state = ReminderState(
+                nextDueAt = Instant.parse("2099-01-01T19:00:00Z"),
+                lastReviewedAt = Instant.parse("2026-11-24T10:30:00Z"),
+                memory = MemoryState(repetitions = 2, lapses = 1, intervalDays = 6, easeFactor = 2.6, leitnerBox = 2, fsrs = FsrsMemory(4.5, 5.2)),
+            ),
+            updatedAt = Instant.parse("2026-11-24T11:05:00Z"),
+        )
+        val snapshot = ProgressSnapshot(
+            listOf(EnrollmentSnapshot(Enrollment("c1", Instant.parse("2026-11-24T10:00:00Z")), emptyList(), pause, reminder)),
+        )
+        val gateway = FakeProgressGateway(answer = { _, sent -> SyncOutcome.Synced(SyncResponse(sent, emptyList())) })
+
+        val outcome = gateway.sync(session, snapshot)
+
+        assertEquals(listOf(SyncCall("u1", snapshot)), gateway.calls)
+        assertEquals(SyncOutcome.Synced(SyncResponse(snapshot, emptyList())), outcome)
     }
 }

@@ -8,8 +8,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.time.Duration.Companion.minutes
 
-// `paused` (v4) es solo local: settle nunca lo sobrescribe (INSERT OR IGNORE + UPDATE de la fecha),
-// llegue el curso en remote o vaya en sent. Las filas del servidor llevan paused = false.
+// Solo cubre filas SIN fecha de pausa (paused_updated_at = null): ahí `paused` (v4) es solo local y
+// settle no lo sobrescribe (INSERT OR IGNORE + UPDATE de la fecha), llegue el curso en remote o vaya
+// en sent. La fusión LWW de las pausas con fecha está en RoomSettleInFlightTest.
 @RunWith(AndroidJUnit4::class)
 class RoomSettlePausedTest {
 
@@ -36,7 +37,7 @@ class RoomSettlePausedTest {
     fun settle_keeps_paused_when_the_course_goes_in_sent() = runTest {
         dao.insertEnrollment(pausedLocal)
 
-        // Lo enviado sale de toRows, que no conoce paused: llega como false.
+        // Sin fecha de pausa (paused_updated_at = null) no se envía pausa: lo enviado lleva paused = false.
         val sent = ProgressRows(listOf(pausedLocal.copy(paused = false)), emptyList())
 
         dao.settle(sent = sent, remote = nothing)

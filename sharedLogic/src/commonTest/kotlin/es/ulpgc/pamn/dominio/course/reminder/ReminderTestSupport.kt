@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.course.reminder
 
 import es.ulpgc.pamn.dominio.course.progress.ProgressFixture
+import es.ulpgc.pamn.dominio.course.progress.ProgressSyncTrigger
 import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +25,11 @@ internal fun reminderOf(
     enabled: Boolean = true,
     lastReviewedAt: Instant? = null,
     memory: MemoryState = MemoryState(),
-) = CourseReminder(courseId, enabled, ReminderState(dueAt, lastReviewedAt, memory))
+    updatedAt: Instant = REMINDER_EDITED_AT,
+) = CourseReminder(courseId, enabled, ReminderState(dueAt, lastReviewedAt, memory), updatedAt)
+
+// Fecha de edición por defecto de reminderOf: fija para que dos recordatorios iguales sean iguales.
+internal val REMINDER_EDITED_AT: Instant = Instant.parse("2026-11-01T00:00:00Z")
 
 // Reloj local falso (patrón Fake): una zona horaria con desfase fijo, calculada sobre segundos.
 // floorDiv (y no /) para que los instantes anteriores a 1970 caigan en su día.
@@ -89,6 +94,33 @@ internal class InterferingReminderStore(
     }
 }
 
+// Decorador para simular un reintento del bucle CAS: ejecuta `change(stale)` descartando el
+// resultado antes de delegar en el almacén real con el valor definitivo.
+internal class RetryingReminderStore(
+    private val delegate: ReminderStore,
+    private val stale: CourseReminder?,
+) : ReminderStore by delegate {
+
+    override suspend fun update(courseId: String, change: (CourseReminder?) -> CourseReminder?) {
+        change(stale)
+        delegate.update(courseId, change)
+    }
+}
+
+// Disparador falso de sincronización (patrón Spy): cuenta cuántas veces se pide subir progreso.
+internal class FakeProgressSyncTrigger : ProgressSyncTrigger {
+    var calls: Int = 0
+        private set
+
+    override fun requestSync() {
+        calls++
+    }
+
+    fun reset() {
+        calls = 0
+    }
+}
+
 // Todo montado con dobles: sesiones, reloj e inscripciones de ProgressFixture, más recordatorios,
 // ajustes, reloj local con el desfase dado y alarma falsa. Los casos de uso comparten un solo
 // SyncReminderSchedule, como en la app.
@@ -99,11 +131,12 @@ internal class ReminderFixture(offsetSeconds: Long = 0) {
     val settings = InMemorySettingsStore()
     val localClock = FakeLocalReminderClock(offsetSeconds)
     val alarm = FakeAlarm()
+    val progressSync = FakeProgressSyncTrigger()
     val sync = SyncReminderSchedule(store, progress.store, alarm, clock)
-    val toggle = ToggleCourseReminder(store, progress.store, settings, localClock, sync, clock)
-    val practice = RecordCoursePractice(store, settings, localClock, sync, clock)
-    val changeTime = ChangeReminderTime(store, settings, localClock, sync, clock)
-    val pause = ToggleCoursePause(progress.store, sync)
+    val toggle = ToggleCourseReminder(store, progress.store, settings, localClock, sync, progressSync, clock)
+    val practice = RecordCoursePractice(store, settings, localClock, sync, progressSync, clock)
+    val changeTime = ChangeReminderTime(store, settings, localClock, sync, progressSync, clock)
+    val pause = ToggleCoursePause(progress.store, sync, progressSync, clock)
 
     suspend fun enrolledIn(vararg courseIds: String): ReminderFixture {
         progress.enrolledIn(*courseIds)

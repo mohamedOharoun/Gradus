@@ -32,6 +32,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.data.reminder.REMINDER_EDITED_AT
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 
 // «Pausar curso» / «Reanudar curso» en CourseDetailViewModel (recordatorios.md, paso 6b). Usa el caso de uso
 // REAL ToggleCoursePause con almacenes en memoria y la alarma que guarda las llamadas.
@@ -155,7 +157,7 @@ class CourseDetailPauseViewModelTest {
     @Test
     fun `pausing a course with a reminder cancels the alarm and resuming schedules it again`() = runTest {
         val scene = openScene()
-        scene.kit.reminders.update("g") { CourseReminder("g", enabled = true, ReminderState(nextDueAt = dueTomorrow)) }
+        scene.kit.reminders.update("g") { CourseReminder("g", enabled = true, ReminderState(nextDueAt = dueTomorrow), updatedAt = REMINDER_EDITED_AT) }
         runCurrent()
         assertEquals(emptyList<RecordingReminderAlarm.Event>(), scene.kit.alarm.events)
 
@@ -311,7 +313,7 @@ class CourseDetailPauseViewModelTest {
         val sessions: InMemorySessionStore = detailSessionStore()
         val progress = InMemoryProgressStore(sessions)
         if (enrolled) progress.enroll("g")
-        if (paused) progress.setPaused("g", true)
+        if (paused) progress.setPause("g", EnrollmentPause(true, REMINDER_EDITED_AT))
         val enrollment: EnrollmentStore = if (enrollmentGate != null) {
             CountingEnrollmentStore(progress, enrollmentGate)
         } else {
@@ -350,5 +352,5 @@ private class ControlledPauseStore(initial: Boolean? = null) : CoursePauseStore 
 
     override fun paused(courseId: String): Flow<Boolean> = flow
     override fun pausedCourseIds(): Flow<Set<String>> = flowOf(emptySet())
-    override suspend fun setPaused(courseId: String, paused: Boolean) = Unit
+    override suspend fun setPause(courseId: String, pause: EnrollmentPause) = Unit
 }

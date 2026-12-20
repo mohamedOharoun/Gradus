@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Repositorio falso: un progreso por usuario, fusionado con {@link ProgressMerge}, y registro de llamadas. */
@@ -28,7 +29,7 @@ public final class InMemoryEnrollmentRepository implements EnrollmentRepository 
         return List.copyOf(mergeCalls);
     }
 
-    List<DeleteCall> deleteCalls() {
+    public List<DeleteCall> deleteCalls() {
         return List.copyOf(deleteCalls);
     }
 
@@ -67,6 +68,7 @@ public final class InMemoryEnrollmentRepository implements EnrollmentRepository 
 
     /** Ayuda de los tests: inscribe al usuario en el curso, sin módulos dominados y sin registrar la llamada. */
     public void enroll(UUID userId, UUID courseId) {
-        byUser.merge(userId, List.of(new Enrollment(courseId, Instant.EPOCH, List.of())), ProgressMerge::merge);
+        byUser.merge(userId, List.of(new Enrollment(courseId, Instant.EPOCH, List.of(),
+                Optional.empty(), Optional.empty())), ProgressMerge::merge);
     }
 }

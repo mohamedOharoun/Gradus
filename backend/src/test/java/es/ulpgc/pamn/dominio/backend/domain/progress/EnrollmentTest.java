@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.domain.progress;
 
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -17,7 +18,8 @@ class EnrollmentTest {
 
     @Test
     void theListCannotBeModifiedFromOutside() {
-        Enrollment enrollment = new Enrollment(COURSE, AT, List.of(new MasteredModule("bfs", AT)));
+        Enrollment enrollment = new Enrollment(COURSE, AT, List.of(new MasteredModule("bfs", AT)),
+                Optional.empty(), Optional.empty());
 
         assertThrows(UnsupportedOperationException.class,
                 () -> enrollment.mastered().add(new MasteredModule("dfs", AT)));
@@ -26,7 +28,7 @@ class EnrollmentTest {
     @Test
     void changingTheOriginalListAfterwardsDoesNotAffectTheRecord() {
         List<MasteredModule> original = new ArrayList<>(List.of(new MasteredModule("bfs", AT)));
-        Enrollment enrollment = new Enrollment(COURSE, AT, original);
+        Enrollment enrollment = new Enrollment(COURSE, AT, original, Optional.empty(), Optional.empty());
 
         original.add(new MasteredModule("dfs", AT));
 
@@ -35,8 +37,11 @@ class EnrollmentTest {
 
     @Test
     void rejectsMissingValues() {
-        assertThrows(NullPointerException.class, () -> new Enrollment(null, AT, List.of()));
-        assertThrows(NullPointerException.class, () -> new Enrollment(COURSE, null, List.of()));
-        assertThrows(NullPointerException.class, () -> new Enrollment(COURSE, AT, null));
+        assertThrows(NullPointerException.class, () -> new Enrollment(null, AT, List.of(),
+                Optional.empty(), Optional.empty()));
+        assertThrows(NullPointerException.class, () -> new Enrollment(COURSE, null, List.of(),
+                Optional.empty(), Optional.empty()));
+        assertThrows(NullPointerException.class, () -> new Enrollment(COURSE, AT, null,
+                Optional.empty(), Optional.empty()));
     }
 }

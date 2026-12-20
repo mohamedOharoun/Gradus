@@ -13,7 +13,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
-// Contrato del puerto CoursePauseStore (recordatorios.md, subpaso 2a).
+// Contrato del puerto CoursePauseStore (recordatorios.md, subpaso 2a; sincronizacion-recordatorios.md, Paso 3).
 class CoursePauseStoreTest {
 
     @Test
@@ -30,9 +30,9 @@ class CoursePauseStoreTest {
         val seenPaused = listenTo(store.paused("grafos"))
         val seenIds = listenTo(store.pausedCourseIds())
 
-        store.setPaused("grafos", paused = true)
+        store.setPause("grafos", pauseOf(true))
         advance()
-        store.setPaused("grafos", paused = false)
+        store.setPause("grafos", pauseOf(false))
         advance()
 
         assertEquals(listOf(false, true, false), seenPaused)
@@ -43,38 +43,39 @@ class CoursePauseStoreTest {
     fun `pausing one course does not affect another`() = runTest {
         val store = ProgressFixture().enrolledIn("grafos", "arboles").store
 
-        store.setPaused("grafos", paused = true)
+        store.setPause("grafos", pauseOf(true))
 
         assertTrue(store.paused("grafos").first())
         assertFalse(store.paused("arboles").first())
         assertEquals(setOf("grafos"), store.pausedCourseIds().first())
     }
 
-    // Se parte de la cola vacía (todo subido) para comprobar que pausar y reanudar no añaden nada
-    // pendiente de subir: la pausa es local del móvil.
+    // Se parte de la cola vacía (todo subido) para comprobar que pausar y reanudar solo dejan
+    // pendiente la pausa (sincronizacion-recordatorios.md, D1): ni la inscripción ni los módulos.
     @Test
-    fun `pausing keeps enrollment and mastered modules and leaves nothing pending`() = runTest {
+    fun `pausing keeps enrollment and mastered modules and queues only the pause`() = runTest {
         val fixture = ProgressFixture().enrolledIn("grafos")
         fixture.store.markMastered("grafos", "bfs")
         fixture.uploadAll()
         assertSameSnapshot(snapshot(), fixture.store.pending("ana"))
 
-        fixture.store.setPaused("grafos", paused = true)
+        fixture.store.setPause("grafos", pauseOf(true))
 
         assertTrue(fixture.store.enrolled("grafos").first())
         assertEquals(setOf("bfs"), fixture.store.mastered("grafos").first())
-        assertSameSnapshot(snapshot(), fixture.store.pending("ana"))
+        assertSameSnapshot(snapshot(enrollment("grafos", START, pause = pauseOf(true))), fixture.store.pending("ana"))
 
-        fixture.store.setPaused("grafos", paused = false)
-        assertSameSnapshot(snapshot(), fixture.store.pending("ana"))
+        val resumed = pauseOf(false, START + 1.minutes)
+        fixture.store.setPause("grafos", resumed)
+        assertSameSnapshot(snapshot(enrollment("grafos", START, pause = resumed)), fixture.store.pending("ana"))
     }
 
     @Test
     fun `pausing an unenrolled course does nothing and does not enroll`() = runTest {
         val store = ProgressFixture().loggedInAsAna().store
 
-        store.setPaused("grafos", paused = true)
-        store.setPaused("grafos", paused = false)
+        store.setPause("grafos", pauseOf(true))
+        store.setPause("grafos", pauseOf(false))
 
         assertFalse(store.paused("grafos").first())
         assertEquals(emptySet(), store.pausedCourseIds().first())
@@ -97,16 +98,16 @@ class CoursePauseStoreTest {
     }
 
     @Test
-    fun `without session setPaused throws IllegalStateException`() = runTest {
+    fun `without session setPause throws IllegalStateException`() = runTest {
         val store = ProgressFixture().store
 
-        assertFailsWith<IllegalStateException> { store.setPaused("grafos", paused = true) }
+        assertFailsWith<IllegalStateException> { store.setPause("grafos", pauseOf(true)) }
     }
 
     @Test
     fun `another user does not see paused courses`() = runTest {
         val fixture = ProgressFixture().enrolledIn("grafos")
-        fixture.store.setPaused("grafos", paused = true)
+        fixture.store.setPause("grafos", pauseOf(true))
 
         fixture.logInAs("beto")
         fixture.store.enroll("grafos")
@@ -120,14 +121,14 @@ class CoursePauseStoreTest {
     @Test
     fun `who listens keeps the user it started with`() = runTest {
         val fixture = ProgressFixture().enrolledIn("grafos")
-        fixture.store.setPaused("grafos", paused = true)
+        fixture.store.setPause("grafos", pauseOf(true))
         val seenPaused = listenTo(fixture.store.paused("grafos"))
         val seenIds = listenTo(fixture.store.pausedCourseIds())
 
         fixture.logInAs("beto")
         fixture.store.enroll("grafos")
         fixture.store.enroll("arboles")
-        fixture.store.setPaused("arboles", paused = true)
+        fixture.store.setPause("arboles", pauseOf(true))
         advance()
         assertEquals(listOf(true), seenPaused)
         assertEquals(listOf(setOf("grafos")), seenIds)
@@ -147,7 +148,7 @@ class CoursePauseStoreTest {
         val pausedIds = fixture.store.pausedCourseIds()
 
         fixture.enrolledIn("grafos")
-        fixture.store.setPaused("grafos", paused = true)
+        fixture.store.setPause("grafos", pauseOf(true))
 
         assertTrue(paused.first())
         assertEquals(setOf("grafos"), pausedIds.first())
@@ -159,17 +160,17 @@ class CoursePauseStoreTest {
         val seenPaused = listenTo(store.paused("grafos"))
         val seenIds = listenTo(store.pausedCourseIds())
 
-        store.setPaused("grafos", paused = false)
+        store.setPause("grafos", pauseOf(false))
         advance()
-        store.setPaused("grafos", paused = true)
+        store.setPause("grafos", pauseOf(true))
         advance()
         store.markMastered("grafos", "bfs")
         advance()
-        store.setPaused("grafos", paused = true)
+        store.setPause("grafos", pauseOf(true))
         advance()
-        store.setPaused("arboles", paused = true)
+        store.setPause("arboles", pauseOf(true))
         advance()
-        store.setPaused("grafos", paused = false)
+        store.setPause("grafos", pauseOf(false))
         advance()
 
         assertEquals(listOf(false, true, false), seenPaused)
@@ -182,7 +183,7 @@ class CoursePauseStoreTest {
     @Test
     fun `pausing is kept when enrolling again and when mastering a module`() = runTest {
         val store = ProgressFixture().enrolledIn("grafos").store
-        store.setPaused("grafos", paused = true)
+        store.setPause("grafos", pauseOf(true))
 
         store.enroll("grafos")
         store.markMastered("grafos", "bfs")
@@ -196,7 +197,7 @@ class CoursePauseStoreTest {
     fun `pausing is kept after settle when the course is in the server response`() = runTest {
         val fixture = ProgressFixture().enrolledIn("grafos")
         fixture.store.markMastered("grafos", "bfs")
-        fixture.store.setPaused("grafos", paused = true)
+        fixture.store.setPause("grafos", pauseOf(true))
 
         fixture.uploadAll()
         assertSameSnapshot(snapshot(), fixture.store.pending("ana"))
@@ -216,7 +217,7 @@ class CoursePauseStoreTest {
     fun `pausing is kept after settle when the course was sent but absent from the server response`() = runTest {
         val fixture = ProgressFixture().enrolledIn("grafos")
         fixture.store.markMastered("grafos", "bfs")
-        fixture.store.setPaused("grafos", paused = true)
+        fixture.store.setPause("grafos", pauseOf(true))
 
         val sent = fixture.store.pending("ana")
         fixture.store.settle("ana", sent, remote = snapshot())
@@ -229,7 +230,7 @@ class CoursePauseStoreTest {
     @Test
     fun `unenrolling removes the pause and enrolling again starts unpaused`() = runTest {
         val store = ProgressFixture().enrolledIn("grafos").store
-        store.setPaused("grafos", paused = true)
+        store.setPause("grafos", pauseOf(true))
 
         store.unenroll("ana", "grafos")
         assertFalse(store.paused("grafos").first())

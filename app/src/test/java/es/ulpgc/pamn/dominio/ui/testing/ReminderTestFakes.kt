@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.ui.testing
 
 import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
+import es.ulpgc.pamn.dominio.course.progress.ProgressSyncTrigger
 import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
@@ -54,19 +55,24 @@ fun madridReminderClock() = AndroidLocalReminderClock { ZoneId.of("Europe/Madrid
 // o lee la pausa por otro lado debe pasar ahí el mismo almacén que usa para la inscripción.
 // `enrolled`: las inscripciones que mira ToggleCourseReminder al activar. Un test que inscribe debe pasar ahí
 // el mismo almacén (normalmente también como `pauses`).
+// `progressSync`: el disparador de sincronización que llaman los casos de uso al cambiar algo; por defecto no
+// hace nada.
 class ReminderTestKit(
     sessions: SessionStore,
     settings: SettingsStore,
     now: Instant = reminderTestNow,
     pauses: CoursePauseStore = InMemoryProgressStore(sessions),
     enrolled: EnrolledCourses = InMemoryProgressStore(sessions),
+    progressSync: ProgressSyncTrigger = ProgressSyncTrigger {},
 ) {
     val reminders = InMemoryReminderStore(sessions)
     val alarm = RecordingReminderAlarm()
     private val clock = fixedClock(now)
     private val sync = SyncReminderSchedule(reminders, pauses, alarm, clock)
-    val changeReminderTime = ChangeReminderTime(reminders, settings, madridReminderClock(), sync, clock)
-    val toggleCoursePause = ToggleCoursePause(pauses, sync)
-    val toggleCourseReminder = ToggleCourseReminder(reminders, enrolled, settings, madridReminderClock(), sync, clock)
-    val recordCoursePractice = RecordCoursePractice(reminders, settings, madridReminderClock(), sync, clock)
+    val changeReminderTime = ChangeReminderTime(reminders, settings, madridReminderClock(), sync, progressSync, clock)
+    val toggleCoursePause = ToggleCoursePause(pauses, sync, progressSync, clock)
+    val toggleCourseReminder =
+        ToggleCourseReminder(reminders, enrolled, settings, madridReminderClock(), sync, progressSync, clock)
+    val recordCoursePractice =
+        RecordCoursePractice(reminders, settings, madridReminderClock(), sync, progressSync, clock)
 }

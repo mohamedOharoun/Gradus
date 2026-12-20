@@ -31,6 +31,7 @@ class CourseReminderMapperTest {
         leitnerBox = 1,
         fsrsStability = fsrsStability,
         fsrsDifficulty = fsrsDifficulty,
+        updatedAt = REMINDER_EDITED_AT,
     )
 
     @Test
@@ -50,6 +51,7 @@ class CourseReminderMapperTest {
                     fsrs = FsrsMemory(stability = 12.75, difficulty = 6.4),
                 ),
             ),
+            updatedAt = REMINDER_EDITED_AT,
         )
 
         // Construida a mano y con valores distintos: un cruce entre dos campos no pasaría.
@@ -66,6 +68,7 @@ class CourseReminderMapperTest {
             leitnerBox = 3,
             fsrsStability = 12.75,
             fsrsDifficulty = 6.4,
+            updatedAt = REMINDER_EDITED_AT,
         )
 
         assertEquals(expected, reminder.toEntity(USER))
@@ -74,7 +77,7 @@ class CourseReminderMapperTest {
 
     @Test
     fun `round trips a reminder without last review and without fsrs`() {
-        val reminder = CourseReminder(COURSE, enabled = true, state = ReminderState(nextDueAt))
+        val reminder = CourseReminder(COURSE, enabled = true, state = ReminderState(nextDueAt), updatedAt = REMINDER_EDITED_AT)
         // Los valores iniciales de MemoryState; los cruces los detecta el caso anterior.
         val expected = CourseReminderEntity(
             userId = USER,
@@ -89,6 +92,7 @@ class CourseReminderMapperTest {
             leitnerBox = 0,
             fsrsStability = null,
             fsrsDifficulty = null,
+            updatedAt = REMINDER_EDITED_AT,
         )
 
         assertEquals(expected, reminder.toEntity(USER))
@@ -111,6 +115,35 @@ class CourseReminderMapperTest {
         val entity = rawEntity(intervalDays = 0)
 
         assertThrows(IllegalArgumentException::class.java) { entity.toDomain() }
+    }
+
+    // updatedAt es la fecha de edición de la LWW: ida y vuelta exacta, con nanosegundos.
+    @Test
+    fun `round trips the edit date with nanoseconds`() {
+        val editedAt = Instant.parse("2026-12-16T07:05:09.987654321Z")
+        val reminder = CourseReminder(COURSE, enabled = true, state = ReminderState(nextDueAt), updatedAt = editedAt)
+
+        val entity = reminder.toEntity(USER)
+
+        assertEquals(editedAt, entity.updatedAt)
+        assertEquals(reminder, entity.toDomain())
+    }
+
+    // Lo que escribe el estudiante va pendiente; lo que llega del servidor (valor por defecto), no.
+    @Test
+    fun `to entity is not pending by default and pending when asked`() {
+        val reminder = CourseReminder(COURSE, enabled = true, state = ReminderState(nextDueAt), updatedAt = REMINDER_EDITED_AT)
+
+        assertEquals(false, reminder.toEntity(USER).pending)
+        assertEquals(true, reminder.toEntity(USER, pending = true).pending)
+    }
+
+    // `pending` no es del dominio: pasar de la fila al dominio y volver no lo arrastra.
+    @Test
+    fun `pending does not leak into the domain model`() {
+        val reminder = CourseReminder(COURSE, enabled = true, state = ReminderState(nextDueAt), updatedAt = REMINDER_EDITED_AT)
+
+        assertEquals(reminder, reminder.toEntity(USER, pending = true).toDomain())
     }
 
     private companion object {

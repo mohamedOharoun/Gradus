@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.backend.domain.progress;
 
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -18,7 +19,7 @@ class ProgressMergeTest {
     private static final Instant T2 = Instant.parse("2026-11-24T11:00:00Z");
 
     private static Enrollment enrollment(UUID course, Instant at, MasteredModule... modules) {
-        return new Enrollment(course, at, List.of(modules));
+        return new Enrollment(course, at, List.of(modules), Optional.empty(), Optional.empty());
     }
 
     private static MasteredModule module(String id, Instant at) {

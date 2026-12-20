@@ -36,6 +36,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 
 // Tests JVM de PracticeRecordLauncher (recordatorios.md, 6d): lanza RecordCoursePractice en appScope
 // sin bloquear a quien lo llama, mueve la fecha y reprograma la alarma, descarta Exception del
@@ -53,7 +54,7 @@ class PracticeRecordLauncherTest {
         val progress = InMemoryProgressStore(sessions).apply { enroll("graphs") }
         val kit = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = progress, enrolled = progress)
         kit.reminders.update("graphs") {
-            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier))
+            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier), updatedAt = REMINDER_EDITED_AT)
         }
         val launcher = PracticeRecordLauncher(kit.recordCoursePractice, this)
 
@@ -73,7 +74,7 @@ class PracticeRecordLauncherTest {
         val sessions = loggedInSession()
         val backing = InMemoryReminderStore(sessions)
         backing.update("graphs") {
-            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier))
+            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier), updatedAt = REMINDER_EDITED_AT)
         }
         val store = ControlledUpdateReminderStore(backing) { courseId, change ->
             gate.await()
@@ -102,7 +103,7 @@ class PracticeRecordLauncherTest {
         val sessions = loggedInSession()
         val backing = InMemoryReminderStore(sessions)
         backing.update("graphs") {
-            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier))
+            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier), updatedAt = REMINDER_EDITED_AT)
         }
         var attempts = 0
         val store = ControlledUpdateReminderStore(backing) { courseId, change ->
@@ -202,7 +203,7 @@ class PracticeRecordLauncherTest {
         val sessions = loggedInSession()
         val progress = InMemoryProgressStore(sessions).apply { enroll("graphs") }
         val kit = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = progress, enrolled = progress)
-        val disabled = CourseReminder("graphs", enabled = false, state = ReminderState(nextDueAt = dueEarlier))
+        val disabled = CourseReminder("graphs", enabled = false, state = ReminderState(nextDueAt = dueEarlier), updatedAt = REMINDER_EDITED_AT)
         kit.reminders.update("graphs") { disabled }
         val launcher = PracticeRecordLauncher(kit.recordCoursePractice, this)
 
@@ -220,11 +221,11 @@ class PracticeRecordLauncherTest {
         val sessions = loggedInSession()
         val progress = InMemoryProgressStore(sessions).apply {
             enroll("graphs")
-            setPaused("graphs", true)
+            setPause("graphs", EnrollmentPause(true, REMINDER_EDITED_AT))
         }
         val kit = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = progress, enrolled = progress)
         kit.reminders.update("graphs") {
-            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier))
+            CourseReminder("graphs", enabled = true, state = ReminderState(nextDueAt = dueEarlier), updatedAt = REMINDER_EDITED_AT)
         }
         val launcher = PracticeRecordLauncher(kit.recordCoursePractice, this)
 
@@ -248,7 +249,7 @@ class PracticeRecordLauncherTest {
     ): RecordCoursePractice {
         val clock = fixedClock(reminderTestNow)
         val sync = SyncReminderSchedule(store, InMemoryProgressStore(sessions), alarm, clock)
-        return RecordCoursePractice(store, InMemorySettingsStore(), madridReminderClock(), sync, clock)
+        return RecordCoursePractice(store, InMemorySettingsStore(), madridReminderClock(), sync, {}, clock)
     }
 }
 

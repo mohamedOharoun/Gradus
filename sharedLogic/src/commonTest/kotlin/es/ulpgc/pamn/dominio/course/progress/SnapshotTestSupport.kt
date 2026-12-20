@@ -1,5 +1,6 @@
 package es.ulpgc.pamn.dominio.course.progress
 
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -9,12 +10,25 @@ import kotlin.time.Instant
 internal fun snapshot(vararg enrollments: EnrollmentSnapshot) = ProgressSnapshot(enrollments.toList())
 
 // Una inscripción con sus módulos dominados: enrollment("grafos", START, "bfs" to START + 1.minutes).
-internal fun enrollment(courseId: String, at: Instant, vararg mastered: Pair<String, Instant>) =
-    EnrollmentSnapshot(Enrollment(courseId, at), mastered.map { (moduleId, date) -> MasteredModule(moduleId, date) })
+// La pausa y el recordatorio van por nombre y, si no se dan, viajan como null.
+internal fun enrollment(
+    courseId: String,
+    at: Instant,
+    vararg mastered: Pair<String, Instant>,
+    pause: EnrollmentPause? = null,
+    reminder: CourseReminder? = null,
+) = EnrollmentSnapshot(Enrollment(courseId, at), mastered.map { (moduleId, date) -> MasteredModule(moduleId, date) }, pause, reminder)
 
-// Las listas del snapshot no tienen orden garantizado: se comparan como inscripción → conjunto de módulos.
-internal fun ProgressSnapshot.normalized(): Map<Enrollment, Set<MasteredModule>> =
-    enrollments.associate { it.enrollment to it.mastered.toSet() }
+// Las listas del snapshot no tienen orden garantizado: se comparan como inscripción → (conjunto de
+// módulos, pausa, recordatorio).
+internal fun ProgressSnapshot.normalized(): Map<Enrollment, NormalizedEnrollment> =
+    enrollments.associate { it.enrollment to NormalizedEnrollment(it.mastered.toSet(), it.pause, it.reminder) }
+
+internal data class NormalizedEnrollment(
+    val mastered: Set<MasteredModule>,
+    val pause: EnrollmentPause?,
+    val reminder: CourseReminder?,
+)
 
 internal fun assertSameSnapshot(expected: ProgressSnapshot, actual: ProgressSnapshot) =
     assertEquals(expected.normalized(), actual.normalized())

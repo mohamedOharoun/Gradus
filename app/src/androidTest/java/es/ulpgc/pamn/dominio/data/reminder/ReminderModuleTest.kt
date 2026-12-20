@@ -8,6 +8,8 @@ import es.ulpgc.pamn.dominio.course.InMemoryCourseCopyStore
 import es.ulpgc.pamn.dominio.course.progress.FakeProgressGateway
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import es.ulpgc.pamn.dominio.course.reminder.ReminderState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
+import es.ulpgc.pamn.dominio.course.reminder.ReviewGrade
 import es.ulpgc.pamn.dominio.data.progress.ProgressDatabase
 import es.ulpgc.pamn.dominio.data.progress.ProgressModule
 import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
@@ -21,6 +23,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -32,6 +35,9 @@ class ReminderModuleTest {
     private lateinit var database: ProgressDatabase
     private val sessions = InMemorySessionStore()
     private val alarm = RecordingAlarm()
+
+    // Cuenta cuántas veces los casos de uso piden sincronizar el progreso (el ProgressSyncTrigger).
+    private val syncRequests = AtomicInteger()
     private lateinit var progress: ProgressModule
     private lateinit var module: ReminderModule
 
@@ -53,6 +59,7 @@ class ReminderModuleTest {
             alarm = alarm,
             localClock = AndroidLocalReminderClock { ZoneId.of("Europe/Madrid") },
             notifier = {},
+            progressSync = { syncRequests.incrementAndGet() },
             clock = object : Clock {
                 override fun now(): Instant = NOW
             },
@@ -96,7 +103,7 @@ class ReminderModuleTest {
         sessions.save(REMINDER_TEST_SESSION_BETO)
         progress.enrollmentStore.enroll(BETO_COURSE)
         module.reminderStore.update(BETO_COURSE) {
-            CourseReminder(BETO_COURSE, enabled = true, state = ReminderState(nextDueAt = BETO_DUE))
+            CourseReminder(BETO_COURSE, enabled = true, state = ReminderState(nextDueAt = BETO_DUE), updatedAt = REMINDER_EDITED_AT)
         }
 
         // Volvemos a Ana y confirmamos que la alarma es la de Ana antes del cambio de sesión.
@@ -108,6 +115,54 @@ class ReminderModuleTest {
         sessions.save(REMINDER_TEST_SESSION_BETO)
         module.syncReminderSchedule.sync()
         assertEquals(Scheduled(BETO_DUE), alarm.events.last())
+    }
+
+    // --- El disparador de sincronización (reminders sync, paso 5b): una vez si cambia algo, ninguna si no. ---
+
+    @Test
+    fun toggleCourseReminder_requests_a_sync_once_when_it_changes_and_never_when_it_does_not() = runBlocking {
+        module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
+        assertEquals(1, syncRequests.get())
+
+        module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
+        assertEquals(1, syncRequests.get())
+    }
+
+    @Test
+    fun toggleCoursePause_requests_a_sync_once_when_it_changes_and_never_when_it_does_not() = runBlocking {
+        module.toggleCoursePause.setPaused(COURSE, paused = true)
+        assertEquals(1, syncRequests.get())
+
+        module.toggleCoursePause.setPaused(COURSE, paused = true)
+        assertEquals(1, syncRequests.get())
+    }
+
+    @Test
+    fun recordCoursePractice_requests_a_sync_once_when_it_changes_and_never_when_it_does_not() = runBlocking {
+        module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
+        val before = syncRequests.get()
+
+        module.recordCoursePractice.record(COURSE, ReviewGrade.GOOD)
+        assertEquals(before + 1, syncRequests.get())
+
+        // Un curso sin recordatorio no se toca.
+        module.recordCoursePractice.record(BETO_COURSE, ReviewGrade.GOOD)
+        assertEquals(before + 1, syncRequests.get())
+    }
+
+    @Test
+    fun changeReminderTime_requests_a_sync_once_when_it_moves_a_reminder_and_never_when_it_does_not() = runBlocking {
+        module.changeReminderTime.change(ReminderTime(21, 0))
+        assertEquals(0, syncRequests.get())
+
+        module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
+        val before = syncRequests.get()
+
+        module.changeReminderTime.change(ReminderTime(22, 0))
+        assertEquals(before + 1, syncRequests.get())
+
+        module.changeReminderTime.change(ReminderTime(22, 0))
+        assertEquals(before + 1, syncRequests.get())
     }
 
     @Test

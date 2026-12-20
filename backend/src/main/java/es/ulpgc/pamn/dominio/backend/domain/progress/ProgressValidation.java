@@ -1,15 +1,20 @@
 package es.ulpgc.pamn.dominio.backend.domain.progress;
 
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
+import es.ulpgc.pamn.dominio.backend.domain.validation.Result;
+import es.ulpgc.pamn.dominio.backend.domain.validation.ValidationError;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
- * Valida la entrada en bruto de una petición (reglas 4, 7 y 8 de {@code api-progreso.md}).
- * Función pura: sin estado, y la hora llega por parámetro.
+ * Valida la entrada en bruto de una petición (reglas 4, 7, 8 y 10 de {@code api-progreso.md}).
+ * Función pura: sin estado, y la hora llega por parámetro. Un recordatorio fuera de rango hace fallar
+ * la petición entera; lo demás que no vale se omite.
  */
 public final class ProgressValidation {
 
@@ -20,14 +25,33 @@ public final class ProgressValidation {
     private record Outcome(Optional<Enrollment> enrollment, List<SkippedEntry> skipped) {
     }
 
-    public static ValidatedProgress validate(List<EnrollmentDraft> drafts, Instant now) {
-        List<Outcome> outcomes = drafts.stream().map(draft -> validateOne(draft, now)).toList();
+    public static Result<ValidatedProgress> validate(List<EnrollmentDraft> drafts, Instant now) {
+        List<Result<Outcome>> outcomes = drafts.stream()
+                .map(draft -> reminderOf(draft, now).map(reminder -> validateOne(draft, reminder, now)))
+                .toList();
+        List<ValidationError> errors = outcomes.stream()
+                .flatMap(result -> result.fold(List::stream, outcome -> Stream.<ValidationError>empty()))
+                .toList();
+        return Result.validate(errors, () -> collect(outcomes.stream()
+                .flatMap(result -> result.fold(failure -> Stream.<Outcome>empty(), Stream::of))
+                .toList()));
+    }
+
+    private static ValidatedProgress collect(List<Outcome> outcomes) {
         return new ValidatedProgress(
                 outcomes.stream().flatMap(o -> o.enrollment().stream()).toList(),
                 outcomes.stream().flatMap(o -> o.skipped().stream()).toList());
     }
 
-    private static Outcome validateOne(EnrollmentDraft draft, Instant now) {
+    /** Se valida antes que el {@code courseId}: uno fuera de rango falla aunque su curso vaya a omitirse. */
+    private static Result<Optional<CourseReminderSnapshot>> reminderOf(EnrollmentDraft draft, Instant now) {
+        return draft.reminder()
+                .map(reminder -> CourseReminderSnapshot.from(reminder, now).map(Optional::of))
+                .orElseGet(() -> Result.success(Optional.empty()));
+    }
+
+    private static Outcome validateOne(
+            EnrollmentDraft draft, Optional<CourseReminderSnapshot> reminder, Instant now) {
         Optional<UUID> courseId = parseUuid(draft.courseId());
         if (courseId.isEmpty()) {
             return new Outcome(Optional.empty(),
@@ -35,19 +59,25 @@ public final class ProgressValidation {
         }
         List<MasteredModule> modules = draft.mastered().stream()
                 .filter(m -> !m.moduleId().isBlank())
-                .map(m -> new MasteredModule(m.moduleId(), clip(m.masteredAt(), now)))
+                .map(m -> new MasteredModule(m.moduleId(), pastDate(m.masteredAt(), now)))
                 .toList();
         List<SkippedEntry> skipped = draft.mastered().stream()
                 .filter(m -> m.moduleId().isBlank())
                 .map(m -> SkippedEntry.module(draft.courseId(), m.moduleId(), ErrorCode.REQUIRED))
                 .toList();
         return new Outcome(
-                Optional.of(new Enrollment(courseId.get(), clip(draft.enrolledAt(), now), modules)), skipped);
+                Optional.of(new Enrollment(courseId.get(), pastDate(draft.enrolledAt(), now), modules,
+                        draft.pause().map(pause -> EnrollmentPause.from(pause, now)),
+                        reminder)), skipped);
     }
 
-    /** Una fecha futura (reloj del móvil adelantado) se recorta a {@code now}. */
-    private static Instant clip(Instant date, Instant now) {
-        return date.isAfter(now) ? now : date;
+    /**
+     * Regla de todas las fechas pasadas: una futura (reloj del móvil adelantado) se recorta a {@code now} y
+     * después se trunca a microsegundos, la precisión de la base de datos; así nunca queda en el futuro.
+     * Truncando aquí, la fusión compara lo mismo en memoria que en PostgreSQL, que si no redondearía.
+     */
+    static Instant pastDate(Instant date, Instant now) {
+        return (date.isAfter(now) ? now : date).truncatedTo(ChronoUnit.MICROS);
     }
 
     /** Solo vale el formato canónico de 36 caracteres; {@code UUID.fromString} admite también atajos raros. */

@@ -37,6 +37,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.data.reminder.REMINDER_EDITED_AT
+import es.ulpgc.pamn.dominio.course.progress.EnrollmentPause
 
 // Píldora de estado en la cabecera del camino (docs/tareas/mejoras-recordatorios.md, paso 3):
 // CourseViewModel combina pausa, recordatorio y reloj, y onResume() recalcula el vencimiento.
@@ -87,7 +89,7 @@ class CourseViewModelReminderTest {
 
     private suspend fun remind(courseId: String, dueIn: Duration, enabled: Boolean = true) =
         reminders.update(courseId) {
-            CourseReminder(courseId, enabled, ReminderState(nextDueAt = clock.time + dueIn))
+            CourseReminder(courseId, enabled, ReminderState(nextDueAt = clock.time + dueIn), updatedAt = REMINDER_EDITED_AT)
         }
 
     private fun TestScope.opened(gateway: CourseGateway = FakeCourseGateway(listOf(graphs))): CourseViewModel {
@@ -159,14 +161,14 @@ class CourseViewModelReminderTest {
     fun `paused course with active reminder shows paused pill`() = runTest {
         logInAndEnroll()
         remind(graphs.id, dueIn = 3.hours, enabled = true)
-        store.setPaused(graphs.id, true)
+        store.setPause(graphs.id, EnrollmentPause(true, REMINDER_EDITED_AT))
         assertEquals(CourseHeaderPill.Paused, opened().ui.headerPill)
     }
 
     @Test
     fun `paused course without reminder shows paused pill`() = runTest {
         logInAndEnroll()
-        store.setPaused(graphs.id, true)
+        store.setPause(graphs.id, EnrollmentPause(true, REMINDER_EDITED_AT))
         assertEquals(CourseHeaderPill.Paused, opened().ui.headerPill)
     }
 
@@ -174,7 +176,7 @@ class CourseViewModelReminderTest {
     fun `paused course with disabled reminder shows paused pill`() = runTest {
         logInAndEnroll()
         remind(graphs.id, dueIn = (-1).hours, enabled = false)
-        store.setPaused(graphs.id, true)
+        store.setPause(graphs.id, EnrollmentPause(true, REMINDER_EDITED_AT))
         assertEquals(CourseHeaderPill.Paused, opened().ui.headerPill)
     }
 
@@ -190,7 +192,7 @@ class CourseViewModelReminderTest {
 
     @Test
     fun `pure function ignores reminder of another course`() {
-        val other = CourseReminder("kotlin", enabled = true, state = ReminderState(nextDueAt = clock.time + 1.hours))
+        val other = CourseReminder("kotlin", enabled = true, state = ReminderState(nextDueAt = clock.time + 1.hours), updatedAt = REMINDER_EDITED_AT)
         assertNull(courseHeaderPillOf("grafos", other, paused = false, now = clock.time))
     }
 
@@ -231,13 +233,13 @@ class CourseViewModelReminderTest {
         assertEquals("repr", viewModel.ui.sheet)
         assertTrue(viewModel.ui.notice is CourseNotice.Locked)
 
-        store.setPaused(graphs.id, true)
+        store.setPause(graphs.id, EnrollmentPause(true, REMINDER_EDITED_AT))
         runCurrent()
         assertEquals(CourseHeaderPill.Paused, viewModel.ui.headerPill)
         assertEquals("repr", viewModel.ui.sheet)
         assertTrue(viewModel.ui.notice is CourseNotice.Locked)
 
-        store.setPaused(graphs.id, false)
+        store.setPause(graphs.id, EnrollmentPause(false, REMINDER_EDITED_AT))
         runCurrent()
         assertEquals(CourseHeaderPill.Next(clock.time + 4.hours, clock.time), viewModel.ui.headerPill)
     }

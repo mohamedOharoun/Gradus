@@ -22,6 +22,7 @@ import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestDat
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.enrollment;
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.mastered;
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.module;
+import static es.ulpgc.pamn.dominio.backend.domain.validation.ResultAssertions.assertSuccess;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,7 +40,7 @@ class SyncProgressMergeTest {
     void theResponseHoldsEverythingStoredNotOnlyWhatWasSent() {
         syncProgress.sync(ANA, List.of(draft(GRAPHS, EARLY, module("bfs", LATE))));
 
-        SyncResult result = syncProgress.sync(ANA, List.of(draft(SORTING, LATE)));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(draft(SORTING, LATE))));
 
         assertEquals(List.of(
                 enrollment(GRAPHS, EARLY, mastered("bfs", LATE)),
@@ -50,8 +51,8 @@ class SyncProgressMergeTest {
     void sendingTheSameTwiceLeavesTheSameState() {
         List<EnrollmentDraft> request = List.of(draft(GRAPHS, EARLY, module("bfs", LATE)));
 
-        SyncResult first = syncProgress.sync(ANA, request);
-        SyncResult second = syncProgress.sync(ANA, request);
+        SyncResult first = assertSuccess(syncProgress.sync(ANA, request));
+        SyncResult second = assertSuccess(syncProgress.sync(ANA, request));
 
         assertEquals(first, second);
     }
@@ -60,8 +61,8 @@ class SyncProgressMergeTest {
     void anOlderDateAndNewModulesFromALaterRequestAreMergedByTheRepository() {
         syncProgress.sync(ANA, List.of(draft(GRAPHS, LATE, module("bfs", LATE))));
 
-        SyncResult result = syncProgress.sync(ANA, List.of(
-                draft(GRAPHS, EARLY, module("bfs", EARLY), module("dfs", LATE))));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
+                draft(GRAPHS, EARLY, module("bfs", EARLY), module("dfs", LATE)))));
 
         assertEquals(List.of(enrollment(GRAPHS, EARLY, mastered("bfs", EARLY), mastered("dfs", LATE))),
                 result.enrollments());
@@ -71,15 +72,15 @@ class SyncProgressMergeTest {
     void futureDatesAreClippedToTheInjectedClock() {
         Instant tomorrow = NOW.plus(Duration.ofDays(1));
 
-        SyncResult result = syncProgress.sync(ANA, List.of(
-                draft(GRAPHS, tomorrow, module("bfs", tomorrow))));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
+                draft(GRAPHS, tomorrow, module("bfs", tomorrow)))));
 
         assertEquals(List.of(enrollment(GRAPHS, NOW, mastered("bfs", NOW))), result.enrollments());
     }
 
     @Test
     void pastDatesAreNotChanged() {
-        SyncResult result = syncProgress.sync(ANA, List.of(draft(GRAPHS, EARLY, module("bfs", LATE))));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(draft(GRAPHS, EARLY, module("bfs", LATE)))));
 
         assertEquals(List.of(enrollment(GRAPHS, EARLY, mastered("bfs", LATE))), result.enrollments());
     }
@@ -90,7 +91,7 @@ class SyncProgressMergeTest {
         syncProgress.sync(ANA, List.of(draft(GRAPHS, tomorrow)));
         clock.advance(Duration.ofHours(1));
 
-        SyncResult result = syncProgress.sync(ANA, List.of(draft(SORTING, tomorrow)));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(draft(SORTING, tomorrow))));
 
         assertEquals(List.of(
                 enrollment(GRAPHS, NOW),
@@ -113,8 +114,10 @@ class SyncProgressMergeTest {
         syncProgress.sync(ANA, List.of(draft(GRAPHS, EARLY)));
         syncProgress.sync(BEN, List.of(draft(SORTING, LATE)));
 
-        assertEquals(List.of(enrollment(GRAPHS, EARLY)), syncProgress.sync(ANA, List.of()).enrollments());
-        assertEquals(List.of(enrollment(SORTING, LATE)), syncProgress.sync(BEN, List.of()).enrollments());
+        assertEquals(List.of(enrollment(GRAPHS, EARLY)),
+                assertSuccess(syncProgress.sync(ANA, List.of())).enrollments());
+        assertEquals(List.of(enrollment(SORTING, LATE)),
+                assertSuccess(syncProgress.sync(BEN, List.of())).enrollments());
     }
 
     @Test
@@ -131,7 +134,7 @@ class SyncProgressMergeTest {
         int mergesBefore = repository.mergeCalls().size();
         int existenceBefore = courses.calls().size();
 
-        SyncResult result = syncProgress.sync(ANA, List.of());
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of()));
 
         assertEquals(List.of(enrollment(GRAPHS, EARLY)), result.enrollments());
         assertEquals(List.of(), result.skipped());
@@ -163,8 +166,8 @@ class SyncProgressMergeTest {
 
     @Test
     void aBlankModuleOnlyDropsThatModuleAndTheRestIsSaved() {
-        SyncResult result = syncProgress.sync(ANA, List.of(
-                draft(GRAPHS, EARLY, module(" ", LATE), module("bfs", LATE))));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
+                draft(GRAPHS, EARLY, module(" ", LATE), module("bfs", LATE)))));
 
         assertEquals(List.of(enrollment(GRAPHS, EARLY, mastered("bfs", LATE))), result.enrollments());
     }

@@ -21,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import es.ulpgc.pamn.dominio.data.reminder.REMINDER_EDITED_AT
 
 // CourseReminderViewModel (recordatorios.md, paso 6c): el interruptor y la próxima fecha. Usa el caso de uso
 // REAL ToggleCourseReminder con almacenes en memoria y la alarma que guarda las llamadas. El permiso está en
@@ -122,7 +123,7 @@ class CourseReminderViewModelTest {
         val later = Instant.parse("2026-12-20T18:00:00Z")
         val memory = MemoryState(repetitions = 2, intervalDays = 6)
         val history = ReminderState(nextDueAt = later, lastReviewedAt = reviewed, memory = memory)
-        val scene = openReminderScene(seed = CourseReminder("g", enabled = false, history))
+        val scene = openReminderScene(seed = CourseReminder("g", enabled = false, history, updatedAt = REMINDER_EDITED_AT))
         runCurrent()
 
         scene.viewModel.onToggle(true)

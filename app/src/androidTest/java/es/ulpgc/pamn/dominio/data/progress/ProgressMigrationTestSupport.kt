@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import es.ulpgc.pamn.dominio.data.publication.CourseDraftEntity
+import kotlin.time.Instant
 
 // Ayudas comunes de los tests de migración, sin añadir room-testing: el DDL exacto de los esquemas
 // exportados en app/schemas/es.ulpgc.pamn.dominio.data.progress.ProgressDatabase/ y una base física
@@ -53,6 +54,49 @@ internal val V3_SCHEMA: List<String> = V2_SCHEMA + listOf(
     "CREATE INDEX IF NOT EXISTS `index_course_drafts_user_id` ON `course_drafts` (`user_id`)",
 )
 internal const val V3_IDENTITY_HASH = "9c73c238cc6190562248740e59d5d2a7"
+
+// DDL exacto de 4.json (pausa local `paused`, cascada en los módulos y tabla de recordatorios).
+internal val V4_SCHEMA: List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS `enrollments` (" +
+        "`user_id` TEXT NOT NULL, " +
+        "`course_id` TEXT NOT NULL, " +
+        "`enrolled_at` INTEGER NOT NULL, " +
+        "`pending` INTEGER NOT NULL, " +
+        "`paused` INTEGER NOT NULL DEFAULT 0, " +
+        "PRIMARY KEY(`user_id`, `course_id`))",
+    "CREATE TABLE IF NOT EXISTS `mastered_modules` (" +
+        "`user_id` TEXT NOT NULL, " +
+        "`course_id` TEXT NOT NULL, " +
+        "`module_id` TEXT NOT NULL, " +
+        "`mastered_at` INTEGER NOT NULL, " +
+        "`pending` INTEGER NOT NULL, " +
+        "PRIMARY KEY(`user_id`, `course_id`, `module_id`), " +
+        "FOREIGN KEY(`user_id`, `course_id`) REFERENCES `enrollments`(`user_id`, `course_id`) " +
+        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE TABLE IF NOT EXISTS `course_copies` (" +
+        "`course_id` TEXT NOT NULL, " +
+        "`json` TEXT NOT NULL, " +
+        "PRIMARY KEY(`course_id`))",
+    V3_SCHEMA[3],
+    V3_SCHEMA[4],
+    "CREATE TABLE IF NOT EXISTS `course_reminders` (" +
+        "`user_id` TEXT NOT NULL, " +
+        "`course_id` TEXT NOT NULL, " +
+        "`enabled` INTEGER NOT NULL, " +
+        "`next_due_at` INTEGER NOT NULL, " +
+        "`last_reviewed_at` INTEGER, " +
+        "`repetitions` INTEGER NOT NULL, " +
+        "`lapses` INTEGER NOT NULL, " +
+        "`interval_days` INTEGER NOT NULL, " +
+        "`ease_factor` REAL NOT NULL, " +
+        "`leitner_box` INTEGER NOT NULL, " +
+        "`fsrs_stability` REAL, " +
+        "`fsrs_difficulty` REAL, " +
+        "PRIMARY KEY(`user_id`, `course_id`), " +
+        "FOREIGN KEY(`user_id`, `course_id`) REFERENCES `enrollments`(`user_id`, `course_id`) " +
+        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+)
+internal const val V4_IDENTITY_HASH = "dd052833b76452637de42998299bd9eb"
 
 // Crea una base física en la versión dada con su esquema y el identityHash que Room espera, y deja
 // que el test la rellene con SQL directo.
@@ -106,6 +150,28 @@ internal fun SQLiteDatabase.insertMasteredModule(module: MasteredModuleEntity) =
 
 internal fun SQLiteDatabase.insertCourseCopy(courseId: String, json: String) =
     execSQL("INSERT INTO course_copies (course_id, json) VALUES (?, ?)", arrayOf<Any>(courseId, json))
+
+// Solo existe desde v4: la columna `paused` (sin fecha ni pending de la pausa, que son de v5).
+internal fun SQLiteDatabase.insertEnrollmentV4(enrollment: EnrollmentEntity) =
+    execSQL(
+        "INSERT INTO enrollments (user_id, course_id, enrolled_at, pending, paused) VALUES (?, ?, ?, ?, ?)",
+        arrayOf<Any>(
+            enrollment.userId,
+            enrollment.courseId,
+            legacyConverter.toEpochNanos(enrollment.enrolledAt),
+            enrollment.pending.asSqlite(),
+            enrollment.paused.asSqlite(),
+        ),
+    )
+
+// Un recordatorio como era en v4: sin updated_at ni pending (SQL directo, sin FSRS).
+internal fun SQLiteDatabase.insertReminderV4(userId: String, courseId: String, nextDueAt: Instant) =
+    execSQL(
+        "INSERT INTO course_reminders (user_id, course_id, enabled, next_due_at, last_reviewed_at, " +
+            "repetitions, lapses, interval_days, ease_factor, leitner_box, fsrs_stability, fsrs_difficulty) " +
+            "VALUES (?, ?, 1, ?, NULL, 2, 1, 6, 2.5, 1, NULL, NULL)",
+        arrayOf<Any>(userId, courseId, legacyConverter.toEpochNanos(nextDueAt)),
+    )
 
 // Solo existe desde v3.
 internal fun SQLiteDatabase.insertCourseDraft(draft: CourseDraftEntity) =

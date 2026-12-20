@@ -14,6 +14,6 @@ interface EnrollmentsReader {
 }
 
 // Todo el progreso de un usuario con la forma del contrato, pendiente o no (pending() solo da lo que
-// falta por subir).
+// falta por subir), con su pausa y su recordatorio.
 internal fun UserProgress.snapshot(): List<EnrollmentSnapshot> =
-    courses.values.map { EnrollmentSnapshot(it.enrollment, it.mastered.values.toList()) }
+    courses.values.map { EnrollmentSnapshot(it.enrollment, it.mastered.values.toList(), it.pause, it.reminder) }

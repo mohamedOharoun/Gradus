@@ -22,7 +22,7 @@ class ToggleCourseReminderTest {
         fixture.toggle.setEnabled("grafos", enabled = true)
 
         val tomorrow = at("2026-11-26T19:00:00Z")
-        assertEquals(reminderOf("grafos", tomorrow), fixture.reminder("grafos"))
+        assertEquals(reminderOf("grafos", tomorrow, updatedAt = START), fixture.reminder("grafos"))
         assertEquals(AlarmCall.Scheduled(tomorrow), fixture.alarm.last)
     }
 
@@ -69,7 +69,7 @@ class ToggleCourseReminderTest {
 
         fixture.toggle.setEnabled("grafos", enabled = false)
 
-        assertEquals(enabled.copy(enabled = false), fixture.reminder("grafos"))
+        assertEquals(enabled.copy(enabled = false, updatedAt = START), fixture.reminder("grafos"))
         assertEquals(AlarmCall.Cancelled, fixture.alarm.last)
     }
 
@@ -81,7 +81,7 @@ class ToggleCourseReminderTest {
 
         fixture.toggle.setEnabled("grafos", enabled = true)
 
-        assertEquals(disabled.copy(enabled = true), fixture.reminder("grafos"))
+        assertEquals(disabled.copy(enabled = true, updatedAt = START), fixture.reminder("grafos"))
         assertEquals(AlarmCall.Scheduled(START + 10.days), fixture.alarm.last)
     }
 
@@ -93,7 +93,7 @@ class ToggleCourseReminderTest {
         fixture.toggle.setEnabled("grafos", enabled = true)
 
         val tomorrow = at("2026-11-26T19:00:00Z")
-        assertEquals(reminderOf("grafos", tomorrow, true, reviewed, memory), fixture.reminder("grafos"))
+        assertEquals(reminderOf("grafos", tomorrow, true, reviewed, memory, updatedAt = START), fixture.reminder("grafos"))
         assertEquals(AlarmCall.Scheduled(tomorrow), fixture.alarm.last)
     }
 
@@ -176,7 +176,7 @@ class ToggleCourseReminderTest {
 
         fixture.toggle.setEnabled("grafos", enabled = false)
 
-        assertEquals(enabled.copy(enabled = false), fixture.reminder("grafos"))
+        assertEquals(enabled.copy(enabled = false, updatedAt = START), fixture.reminder("grafos"))
         assertEquals(listOf<AlarmCall>(AlarmCall.Cancelled), fixture.alarm.calls)
     }
 
@@ -187,6 +187,7 @@ class ToggleCourseReminderTest {
         fixture.toggle.setEnabled("grafos", enabled = true)
         fixture.toggle.setEnabled("grafos", enabled = false)
 
+        assertEquals(0, fixture.progressSync.calls)
         fixture.progress.loggedInAsAna()
         assertEquals(emptyList(), fixture.reminders())
     }
@@ -213,5 +214,89 @@ class ToggleCourseReminderTest {
         assertEquals(6, state?.memory?.intervalDays)
         assertEquals(sixDays, state?.nextDueAt)
         assertEquals(AlarmCall.Scheduled(sixDays), fixture.alarm.last)
+    }
+
+    @Test
+    fun `enabling for the first time truncates updatedAt to microseconds and triggers sync`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos")
+        fixture.clock.time = at("2026-11-25T10:00:00.123456789Z")
+
+        fixture.toggle.setEnabled("grafos", enabled = true)
+
+        assertEquals(at("2026-11-25T10:00:00.123456Z"), fixture.reminder("grafos")?.updatedAt)
+        assertEquals(1, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `disabling and enabling again update updatedAt truncated to microseconds and trigger sync`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos")
+        fixture.toggle.setEnabled("grafos", enabled = true)
+        fixture.progressSync.reset()
+
+        fixture.clock.time = at("2026-11-25T11:00:00.222333999Z")
+        fixture.toggle.setEnabled("grafos", enabled = false)
+        assertEquals(at("2026-11-25T11:00:00.222333Z"), fixture.reminder("grafos")?.updatedAt)
+        assertEquals(1, fixture.progressSync.calls)
+
+        fixture.clock.time = at("2026-11-25T12:00:00.444555999Z")
+        fixture.toggle.setEnabled("grafos", enabled = true)
+        assertEquals(at("2026-11-25T12:00:00.444555Z"), fixture.reminder("grafos")?.updatedAt)
+        assertEquals(2, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `enabling twice or disabling twice neither writes nor triggers sync`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos")
+        fixture.toggle.setEnabled("grafos", enabled = true)
+        val enabled = fixture.reminder("grafos")
+        fixture.progressSync.reset()
+
+        fixture.clock.time = START + 1.hours
+        fixture.toggle.setEnabled("grafos", enabled = true)
+        assertEquals(enabled, fixture.reminder("grafos"))
+        assertEquals(0, fixture.progressSync.calls)
+
+        fixture.toggle.setEnabled("grafos", enabled = false)
+        val disabled = fixture.reminder("grafos")
+        fixture.progressSync.reset()
+
+        fixture.clock.time = START + 2.hours
+        fixture.toggle.setEnabled("grafos", enabled = false)
+        assertEquals(disabled, fixture.reminder("grafos"))
+        assertEquals(0, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `disabling without reminder or enabling without enrollment does not trigger sync`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos")
+        fixture.toggle.setEnabled("grafos", enabled = false)
+        assertEquals(0, fixture.progressSync.calls)
+
+        fixture.toggle.setEnabled("otro", enabled = true)
+        assertEquals(0, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `a retried update that ends with no change does not trigger sync`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos")
+        fixture.toggle.setEnabled("grafos", enabled = true)
+        val enabled = fixture.reminder("grafos")!!
+        val staleDisabled = enabled.copy(enabled = false)
+        fixture.progressSync.reset()
+        val store = RetryingReminderStore(fixture.store, stale = staleDisabled)
+        val toggle = ToggleCourseReminder(
+            store,
+            fixture.progress.store,
+            fixture.settings,
+            fixture.localClock,
+            fixture.sync,
+            fixture.progressSync,
+            fixture.clock,
+        )
+
+        toggle.setEnabled("grafos", enabled = true)
+
+        assertEquals(enabled, fixture.reminder("grafos"))
+        assertEquals(0, fixture.progressSync.calls)
     }
 }

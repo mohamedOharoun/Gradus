@@ -20,6 +20,7 @@ import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestDat
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.enrollment;
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.mastered;
 import static es.ulpgc.pamn.dominio.backend.application.progress.ProgressTestData.module;
+import static es.ulpgc.pamn.dominio.backend.domain.validation.ResultAssertions.assertSuccess;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,9 +34,9 @@ class SyncProgressSkippedTest {
 
     @Test
     void aMissingCourseIsSkippedAndTheRestIsSaved() {
-        SyncResult result = syncProgress.sync(ANA, List.of(
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
                 draft(MISSING, EARLY, module("bfs", LATE)),
-                draft(GRAPHS, EARLY)));
+                draft(GRAPHS, EARLY))));
 
         assertEquals(List.of(SkippedEntry.enrollment(MISSING.toString(), ErrorCode.COURSE_NOT_FOUND)),
                 result.skipped());
@@ -44,10 +45,10 @@ class SyncProgressSkippedTest {
 
     @Test
     void whatWasSkippedWhileValidatingAndMissingCoursesAreJoined() {
-        SyncResult result = syncProgress.sync(ANA, List.of(
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
                 draft("not-a-uuid", EARLY),
                 draft(GRAPHS, EARLY, module(" ", LATE)),
-                draft(MISSING, EARLY)));
+                draft(MISSING, EARLY))));
 
         assertEquals(List.of(
                 SkippedEntry.enrollment("not-a-uuid", ErrorCode.COURSE_NOT_FOUND),
@@ -57,11 +58,11 @@ class SyncProgressSkippedTest {
 
     @Test
     void skippedListsFirstWhatValidationOmittedThenMissingCoursesEachInRequestOrder() {
-        SyncResult result = syncProgress.sync(ANA, List.of(
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
                 draft(MISSING_TOO, EARLY),
                 draft("bad-2", EARLY),
                 draft(MISSING, EARLY),
-                draft("bad-1", EARLY)));
+                draft("bad-1", EARLY))));
 
         assertEquals(List.of(
                 SkippedEntry.enrollment("bad-2", ErrorCode.COURSE_NOT_FOUND),
@@ -72,8 +73,8 @@ class SyncProgressSkippedTest {
 
     @Test
     void aMissingCourseSentTwiceIsSkippedOnlyOnce() {
-        SyncResult result = syncProgress.sync(ANA, List.of(
-                draft(MISSING, EARLY), draft(MISSING, LATE)));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
+                draft(MISSING, EARLY), draft(MISSING, LATE))));
 
         assertEquals(List.of(SkippedEntry.enrollment(MISSING.toString(), ErrorCode.COURSE_NOT_FOUND)),
                 result.skipped());
@@ -81,9 +82,9 @@ class SyncProgressSkippedTest {
 
     @Test
     void anUppercaseCourseIdIsSavedAndSkippedUnderTheCanonicalLowercaseUuid() {
-        SyncResult result = syncProgress.sync(ANA, List.of(
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(
                 draft(GRAPHS.toString().toUpperCase(), EARLY, module("bfs", LATE)),
-                draft(MISSING.toString().toUpperCase(), EARLY)));
+                draft(MISSING.toString().toUpperCase(), EARLY))));
 
         assertEquals(List.of(enrollment(GRAPHS, EARLY, mastered("bfs", LATE))), result.enrollments());
         assertEquals(List.of(SkippedEntry.enrollment(MISSING.toString(), ErrorCode.COURSE_NOT_FOUND)),
@@ -112,7 +113,7 @@ class SyncProgressSkippedTest {
 
     @Test
     void nothingIsSkippedWhenEverythingIsSaved() {
-        SyncResult result = syncProgress.sync(ANA, List.of(draft(GRAPHS, EARLY)));
+        SyncResult result = assertSuccess(syncProgress.sync(ANA, List.of(draft(GRAPHS, EARLY))));
 
         assertEquals(List.of(), result.skipped());
     }
