@@ -82,14 +82,14 @@ class CourseReminderSnapshotTest {
     void fsrsStabilityLimits() {
         assertValid(aReminder().fsrs(0.01, 5.0));
         assertInvalid(aReminder().fsrs(0.009, 5.0), aReminder().fsrs(Double.NaN, 5.0),
-                aReminder().fsrs(Double.POSITIVE_INFINITY, 5.0));
+                aReminder().fsrs(Double.POSITIVE_INFINITY, 5.0), aReminder().fsrs(Double.NEGATIVE_INFINITY, 5.0));
     }
 
     @Test
     void fsrsDifficultyLimits() {
         assertValid(aReminder().fsrs(1.0, 1.0), aReminder().fsrs(1.0, 10.0));
         assertInvalid(aReminder().fsrs(1.0, 0.9), aReminder().fsrs(1.0, 10.1), aReminder().fsrs(1.0, Double.NaN),
-                aReminder().fsrs(1.0, Double.POSITIVE_INFINITY));
+                aReminder().fsrs(1.0, Double.POSITIVE_INFINITY), aReminder().fsrs(1.0, Double.NEGATIVE_INFINITY));
     }
 
     @Test

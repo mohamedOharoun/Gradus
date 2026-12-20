@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.backend.web.progress;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentDraft;
+import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPauseDraft;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModuleDraft;
 
 import java.time.Instant;
@@ -25,45 +26,79 @@ final class SyncRequestJson {
         if (!root.isObject()) {
             return Optional.empty();
         }
-        return array(root, "enrollments").flatMap(nodes -> allOrNothing(nodes, SyncRequestJson::enrollment));
+        return required(root, "enrollments", nodes -> allOrNothing(nodes, SyncRequestJson::enrollment));
     }
 
     private static Optional<EnrollmentDraft> enrollment(JsonNode node) {
         if (!node.isObject()) {
             return Optional.empty();
         }
-        return text(node, "courseId").flatMap(courseId ->
-                instant(node, "enrolledAt").flatMap(enrolledAt ->
-                        array(node, "mastered")
-                                .flatMap(nodes -> allOrNothing(nodes, SyncRequestJson::module))
-                                .map(mastered -> new EnrollmentDraft(courseId, enrolledAt, mastered,
-                                        Optional.empty(), Optional.empty()))));
+        return required(node, "courseId", SyncRequestJson::text).flatMap(courseId ->
+                required(node, "enrolledAt", SyncRequestJson::instant).flatMap(enrolledAt ->
+                        required(node, "mastered", nodes -> allOrNothing(nodes, SyncRequestJson::module))
+                                .flatMap(mastered ->
+                                        nullable(node, "pause", SyncRequestJson::pause, pause ->
+                                                nullable(node, "reminder", ReminderRequestJson::reminder, reminder ->
+                                                        Optional.of(new EnrollmentDraft(courseId, enrolledAt,
+                                                                mastered, pause, reminder)))))));
     }
 
     private static Optional<MasteredModuleDraft> module(JsonNode node) {
         if (!node.isObject()) {
             return Optional.empty();
         }
-        return text(node, "moduleId").flatMap(moduleId ->
-                instant(node, "masteredAt").map(masteredAt -> new MasteredModuleDraft(moduleId, masteredAt)));
+        return required(node, "moduleId", SyncRequestJson::text).flatMap(moduleId ->
+                required(node, "masteredAt", SyncRequestJson::instant)
+                        .map(masteredAt -> new MasteredModuleDraft(moduleId, masteredAt)));
     }
 
-    /** El campo existe y es una lista (no {@code null}, ni objeto, ni texto). */
-    private static Optional<JsonNode> array(JsonNode parent, String field) {
-        return Optional.ofNullable(parent.get(field)).filter(JsonNode::isArray);
+    private static Optional<EnrollmentPauseDraft> pause(JsonNode node) {
+        if (!node.isObject()) {
+            return Optional.empty();
+        }
+        return required(node, "paused", SyncRequestJson::flag).flatMap(paused ->
+                required(node, "updatedAt", SyncRequestJson::instant)
+                        .map(updatedAt -> new EnrollmentPauseDraft(paused, updatedAt)));
     }
 
-    /** El campo existe y es un texto de JSON: un número o un {@code null} no se convierten en texto. */
-    private static Optional<String> text(JsonNode parent, String field) {
-        return Optional.ofNullable(parent.get(field)).filter(JsonNode::isTextual).map(JsonNode::textValue);
+    /** La clave está y {@code reader} entiende su valor. Un {@code null} no lo entiende ningún lector. */
+    static <T> Optional<T> required(JsonNode parent, String field, Function<JsonNode, Optional<T>> reader) {
+        return Optional.ofNullable(parent.get(field)).flatMap(reader);
     }
 
-    private static Optional<Instant> instant(JsonNode parent, String field) {
-        return text(parent, field).flatMap(IsoInstants::parse);
+    /**
+     * Una clave obligatoria que admite {@code null}. Sigue con {@code next} y el valor leído, vacío si era
+     * {@code null}; no sigue (cuerpo mal formado) si falta la clave o {@code reader} no entiende su valor.
+     */
+    static <T, R> Optional<R> nullable(JsonNode parent, String field, Function<JsonNode, Optional<T>> reader,
+            Function<Optional<T>, Optional<R>> next) {
+        return switch (JsonField.of(parent, field)) {
+            case JsonField.Absent<JsonNode>() -> Optional.empty();
+            case JsonField.Null<JsonNode>() -> next.apply(Optional.empty());
+            case JsonField.Value<JsonNode>(JsonNode value) ->
+                    reader.apply(value).flatMap(read -> next.apply(Optional.of(read)));
+        };
     }
 
-    /** Aplica {@code mapper} a cada elemento, en orden; si uno falla, falla todo. */
+    /** Un texto de JSON: un número o un {@code null} no se convierten en texto. */
+    private static Optional<String> text(JsonNode node) {
+        return node.isTextual() ? Optional.of(node.textValue()) : Optional.empty();
+    }
+
+    static Optional<Instant> instant(JsonNode node) {
+        return text(node).flatMap(IsoInstants::parse);
+    }
+
+    /** Un booleano de JSON: ni {@code "true"} ni {@code 1}. */
+    static Optional<Boolean> flag(JsonNode node) {
+        return node.isBoolean() ? Optional.of(node.booleanValue()) : Optional.empty();
+    }
+
+    /** Una lista (no un objeto ni un texto) y {@code mapper} en cada elemento, en orden; si uno falla, falla todo. */
     private static <T> Optional<List<T>> allOrNothing(JsonNode array, Function<JsonNode, Optional<T>> mapper) {
+        if (!array.isArray()) {
+            return Optional.empty();
+        }
         List<T> result = new ArrayList<>(array.size());
         for (JsonNode element : array) {
             Optional<T> mapped = mapper.apply(element);

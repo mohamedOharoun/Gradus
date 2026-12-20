@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-sync` (desde `develop` en `c47f00c`, tras integrar `dev/reminders-ux`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v5 + WorkManager).
 
-Estado: **en curso — Paso 1 cerrado, pendiente de Paso 2** (2026-12-20).
+Estado: **en curso — Bloque A (Pasos 1–2) cerrado, pendiente de Paso 3** (2026-12-20).
 
 Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda de sincronización), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.3 y II.3.7).
 
@@ -12,10 +12,13 @@ Referencias: [`recordatorios.md`](recordatorios.md) (algoritmos, modelo y deuda 
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** **Paso 1 cerrado y aprobado** en `dev/reminders-sync` (SQL `010` + check sin ejecutar, contrato `api-progreso.md`, modelos/validación/LWW en `domain/progress/` y `SyncProgress`; 224 tests filtrados en verde).
-- **Decisión de errores:** validación D2 modelada con `Result<T>` sellado (`CourseReminderSnapshot.from`, `ProgressValidation`, `SyncProgress`) sin excepciones ni `InvalidProgressException`; `ProgressController` ya hace `fold` → `400`/`200`.
-- **Pendientes para el Paso 2:** hoy el servidor ignora `pause` y `reminder` (`SyncRequestJson` y `EnrollmentRows` pasan `Optional.empty()`); falta implementarlos en JDBC/InMemory/web, añadir ambas claves al mensaje de `400`, probar por HTTP la rama `400` de `ProgressController` y quitar de `backend/docs/api-progreso.md` el aviso de «el servidor todavía no lo implementa entero».
-- **Siguiente paso:** Paso 2 — propuesta del Implementador para JDBC/InMemory/web + verificación de `010` en PostgreSQL 18 desechable (con OK previo para Docker).
+- **Dónde estamos (2026-12-20):** **Bloque A (`backend/`) cerrado y aprobado** (Pasos 1 y 2; `mvn test`: 1662 en verde; SQL `010` y JDBC verificados en PostgreSQL 18). Contrato final sin retrocompatibilidad en `backend/docs/api-progreso.md`.
+- **Qué debe imitar `sharedLogic/` en el Bloque B:**
+  - Escribir siempre `pause` y `reminder` (también como `null`; igual `lastReviewedAt`, `fsrsStability` y `fsrsDifficulty` en `reminder`).
+  - Enteros estrictos en contadores (`repetitions`, `lapses`, `intervalDays`, `leitnerBox`) y fechas ISO-8601 UTC truncadas a µs (`nextDueAt` futura sin recortar).
+  - Fusión LWW de D3 idéntica al servidor, desempates incluidos (pausa: fecha mayor, empate `OR`; recordatorio: fecha mayor → `repetitions + lapses` en 64 bits → `enabled = true` → conserva existente).
+- **Pendiente:** la prueba HTTP → PostgreSQL de punta a punta queda para la guía E2E del Paso 6 (los tests HTTP usan repositorio en memoria).
+- **Siguiente paso:** Paso 3 — propuesta de modelos, `updatedAt`, fusión LWW y almacenes en memoria en `sharedLogic/`.
 
 ---
 
@@ -116,7 +119,7 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
   - **Tests mínimos (JUnit):** rangos e invariantes de `CourseReminder` (FSRS parcial, `intervalDays`, `easeFactor`, `leitnerBox`, `NaN`/`Infinity`); `nextDueAt` futuro intacto frente a fechas pasadas recortadas; LWW de pausa y recordatorio (nuevo gana, viejo pierde, `null` pierde, empates conmutativos/idempotentes, repetidos en la misma petición) y curso inexistente en `skipped`.
   - **Aceptación:** `mvn test -Dtest="*Progress*Test,*Enrollment*Test,*Reminder*Test"` en verde (compilando también el resto del módulo si se adaptan constructores).
 
-- [ ] **Paso 2 — JDBC, repositorio en memoria, capa web y PostgreSQL real.**
+- [x] **Paso 2 — JDBC, repositorio en memoria, capa web y PostgreSQL real.**
   - Ampliar `InMemoryEnrollmentRepository` y `JdbcEnrollmentRepository` + `EnrollmentRows` (`ON CONFLICT` en PostgreSQL aplicando LWW exacto de D3; `findAll` lee inscripciones + módulos + pausa + recordatorio en una instantánea).
   - Ampliar `SyncRequestJson` (exige `pause` y `reminder` presentes como `null` u objeto, `400 MALFORMED_BODY` si faltan o son inválidos) y `SyncResponse`.
   - Probar `010_add_enrollment_pause_and_reminders.sql` y `010_reminders_sync_check.sql` (incluido `ON DELETE CASCADE` al darse de baja) en un PostgreSQL 18 desechable en Docker (con permiso si se levanta contenedor).
@@ -162,7 +165,17 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
 - **2026-12-20:** Documento creado y simplificado a **6 pasos** en `dev/reminders-sync` (`c47f00c`): contrato único sin retrocompatibilidad v1.0 y `MIGRATION_4_5` minimalista. Sin código modificado todavía.
 - **2026-12-20 — Paso 1 (1a + 1b): revisado y aprobado.** Migración `010` y su comprobación (sin ejecutar: Paso 2), contrato `api-progreso.md` y dominio: `EnrollmentPause`, `CourseReminderSnapshot` y sus `Draft`, rangos en `ReminderRules`, `ProgressValidation` y `SyncProgress` devuelven `Result<…>`, y fusión LWW en `ProgressMerge`. `mvn test` completo: 1580 en verde (224 con el filtro del paso).
   - **Pendiente para el Paso 2:** quitar de `api-progreso.md` el aviso de «el servidor todavía no lo implementa entero»; leer `pause` y `reminder` en `SyncRequestJson` y `EnrollmentRows` (hoy pasan `Optional.empty()`); añadir ambas claves al mensaje del `400` de cuerpo mal formado; probar por HTTP la rama de fallo del `ProgressController` (ya conectada a `400`, todavía inalcanzable).
+- **2026-12-20 — Paso 2 (2a + 2b): revisado y aprobado.** 2a: pausa y recordatorio en `JdbcEnrollmentRepository` (`CourseReminderSql`, *upsert* LWW de D3) y tests del repositorio en memoria. 2b: `SyncRequestJson` + `ReminderRequestJson` exigen `pause` y `reminder` (`JsonField`: ausente, `null` o valor), `SyncResponse` los escribe siempre, tests HTTP de pausa/recordatorio separados en `ProgressControllerReminderTest` (con `ProgressHttpFixture`) y `api-progreso.md` ya no avisa de que falte implementarlos. `mvn test`: 1662 en verde. HTTP se prueba con repositorio en memoria; el recorrido HTTP → PostgreSQL entero va a la guía E2E del Paso 6.
+- **2026-12-20 — Paso 2a, verificación en PostgreSQL 18** (contenedor desechable `postgres:18-alpine`; el repositorio JDBC real desde un programa fuera del repo):
+  - Migraciones: 001–010 con `db/migrate.sh`, la `010` otra vez y `010_reminders_sync_check.sql` → correcto.
+  - Ida y vuelta (con y sin pausa, recordatorio y FSRS; `nextDueAt` futuro; idempotencia; `reminder` vacío sin fila) → 7/7.
+  - Pausa LWW (nueva gana, vieja pierde, `null` no borra, empates) → 8/8.
+  - Recordatorio LWW (nuevo, viejo, `null` no borra, tres desempates, empate total, enteros enormes) → 11/11.
+  - Fechas y módulos (gana la más antigua y la pausa sigue) → 1/1.
+  - SQL frente a `ProgressMerge` (parejas al azar con muchos empates) → 2000/2000.
+  - Transacción única (un fallo en `course_reminders` no deja la inscripción) → 2/2.
+  - Baja en cascada (otro curso y otro usuario intactos; reinscripción limpia) → 4/4.
 
 ## Siguiente paso
 
-Empezar el **Paso 2**: el Orquestador genera el prompt del Implementador para proponer JDBC (`JdbcEnrollmentRepository` y `EnrollmentRows`), `InMemoryEnrollmentRepository`, capa web (`SyncRequestJson`, `SyncResponse`, `ProgressController`, quitar aviso de `api-progreso.md`) y la verificación de la `010` en un PostgreSQL 18 desechable (pidiendo OK previo para Docker).
+Empezar el **Paso 3** (Bloque B, `sharedLogic/`): el Orquestador genera el prompt del Implementador para proponer modelos (`EnrollmentPause`, `updatedAt` en `CourseReminder`, `EnrollmentSnapshot`), fusión LWW con ediciones en vuelo (D3) y almacenes en memoria (`InMemoryProgressStore` / `InMemoryReminderStore`) con TDD en `kotlin.test`.

@@ -28,6 +28,12 @@ class EnrollmentPauseTest {
     }
 
     @Test
+    void fromTruncatesToMicroseconds() {
+        assertEquals(new EnrollmentPause(true, PAST.plusNanos(123_456_000)),
+                EnrollmentPause.from(new EnrollmentPauseDraft(true, PAST.plusNanos(123_456_789)), NOW));
+    }
+
+    @Test
     void requiresUpdatedAt() {
         assertThrows(NullPointerException.class, () -> new EnrollmentPause(true, null));
     }

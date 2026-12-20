@@ -7,8 +7,7 @@ posterior se propone primero a los usuarios y se avisa en el Relevo general del 
 correspondiente antes de aplicarlo.
 
 Ampliado el **2026-12-20** con `pause` y `reminder` en `POST /api/progress/sync`
-(`docs/tareas/sincronizacion-recordatorios.md`, decisiones D1–D3). Es el contrato acordado; el servidor
-todavía no lo implementa entero (pasos 1 y 2 de esa tarea). No hay compatibilidad con clientes
+(`docs/tareas/sincronizacion-recordatorios.md`, decisiones D1–D3). No hay compatibilidad con clientes
 anteriores.
 
 Mismas convenciones que `api-cursos.md`: base `http://localhost:7070`, sesión con

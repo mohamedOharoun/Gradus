@@ -19,6 +19,8 @@ class ProgressRequestReaderMalformedTest {
     private static final String OK_ENROLLMENT =
             "\"courseId\":\"c\",\"enrolledAt\":\"2026-11-24T10:00:00Z\",\"mastered\":[]";
 
+    private static final String NO_PAUSE_NO_REMINDER = ",\"pause\":null,\"reminder\":null";
+
     private final ProgressRequestReader reader = new ProgressRequestReader();
 
     private static String enrollments(String list) {
@@ -26,7 +28,7 @@ class ProgressRequestReaderMalformedTest {
     }
 
     private static String enrollment(String fields) {
-        return enrollments("[{" + fields + "}]");
+        return enrollments("[{" + fields + NO_PAUSE_NO_REMINDER + "}]");
     }
 
     private static String module(String fields) {
@@ -63,7 +65,7 @@ class ProgressRequestReaderMalformedTest {
                 Arguments.of("enrollments is a number", enrollments("1")),
                 Arguments.of("enrollments has a null element", enrollments("[null]")),
                 Arguments.of("enrollments has a null after a valid one",
-                        enrollments("[{" + OK_ENROLLMENT + "},null]")),
+                        enrollments("[{" + OK_ENROLLMENT + NO_PAUSE_NO_REMINDER + "},null]")),
                 Arguments.of("enrollments has a number element", enrollments("[1]")),
                 Arguments.of("enrollments has a string element", enrollments("[\"c\"]")),
                 Arguments.of("enrollments has an array element", enrollments("[[]]")),
@@ -128,6 +130,16 @@ class ProgressRequestReaderMalformedTest {
                 Arguments.of("masteredAt with year 10000",
                         module("\"moduleId\":\"bfs\",\"masteredAt\":\"+10000-01-01T00:00:00Z\""))
         );
+    }
+
+    /** Las bases de las que salen los casos son válidas: cada caso falla por lo que dice su nombre. */
+    @Test
+    void theBaseBodiesOfTheseCasesAreValid() {
+        String module = module("\"moduleId\":\"bfs\",\"masteredAt\":\"2026-11-24T10:00:00Z\"");
+
+        assertInstanceOf(ParsedRequest.Parsed.class,
+                reader.read(enrollment(OK_ENROLLMENT).getBytes(StandardCharsets.UTF_8)));
+        assertInstanceOf(ParsedRequest.Parsed.class, reader.read(module.getBytes(StandardCharsets.UTF_8)));
     }
 
     @ParameterizedTest(name = "{0}")

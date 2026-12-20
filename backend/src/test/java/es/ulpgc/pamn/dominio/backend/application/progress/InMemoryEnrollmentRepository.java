@@ -29,7 +29,7 @@ public final class InMemoryEnrollmentRepository implements EnrollmentRepository 
         return List.copyOf(mergeCalls);
     }
 
-    List<DeleteCall> deleteCalls() {
+    public List<DeleteCall> deleteCalls() {
         return List.copyOf(deleteCalls);
     }
 

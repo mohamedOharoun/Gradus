@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Caso de uso: dar de baja a un usuario de un curso, borrando su inscripción y todos los módulos
- * dominados asociados en cascada. La operación es idempotente: si no había inscripción, no falla.
+ * Caso de uso: dar de baja a un usuario de un curso, borrando su inscripción (con la pausa) y, en cascada,
+ * sus módulos dominados y su recordatorio. La operación es idempotente: si no había inscripción, no falla.
  */
 public final class UnenrollCourse {
 

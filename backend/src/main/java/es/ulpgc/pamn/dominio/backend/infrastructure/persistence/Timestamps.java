@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 /**
  * Conversión entre {@link Instant} y las columnas {@code TIMESTAMPTZ}. El driver de PostgreSQL
@@ -21,5 +22,10 @@ final class Timestamps {
 
     static Instant fromColumn(ResultSet row, String column) throws SQLException {
         return row.getObject(column, OffsetDateTime.class).toInstant();
+    }
+
+    /** Como {@link #fromColumn}, para una columna que admite {@code NULL}. */
+    static Optional<Instant> optionalFromColumn(ResultSet row, String column) throws SQLException {
+        return Optional.ofNullable(row.getObject(column, OffsetDateTime.class)).map(OffsetDateTime::toInstant);
     }
 }

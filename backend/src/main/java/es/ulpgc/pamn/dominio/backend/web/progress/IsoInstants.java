@@ -27,6 +27,11 @@ final class IsoInstants {
         }
     }
 
+    /** ISO-8601 UTC con {@code Z}: sin fracción si es cero; si la hay, con 3 o 6 decimales (microsegundos). */
+    static String format(Instant instant) {
+        return instant.toString();
+    }
+
     private static boolean inSupportedYears(Instant instant) {
         return !instant.isBefore(FIRST) && instant.isBefore(AFTER_LAST);
     }

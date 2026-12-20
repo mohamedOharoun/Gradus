@@ -1,6 +1,8 @@
 package es.ulpgc.pamn.dominio.backend.infrastructure.persistence;
 
+import es.ulpgc.pamn.dominio.backend.domain.progress.CourseReminderSnapshot;
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
+import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPause;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -105,5 +107,17 @@ class EnrollmentWriteOrderTest {
         assertEquals(T1, sorted.get(0).enrolledAt());
         assertEquals(T2, sorted.get(0).mastered().get(0).masteredAt());
         assertTrue(sorted.get(1).mastered().isEmpty());
+    }
+
+    @Test
+    void sortingKeepsThePauseAndTheReminderOfEachEnrollment() {
+        Optional<EnrollmentPause> pause = Optional.of(new EnrollmentPause(true, T2));
+        Optional<CourseReminderSnapshot> reminder = Optional.of(new CourseReminderSnapshot(
+                true, T2, Optional.empty(), 0, 0, 1, 2.5, 0, Optional.empty(), T1));
+        Enrollment complete = new Enrollment(C2, T1, List.of(), pause, reminder);
+
+        List<Enrollment> sorted = EnrollmentWriteOrder.sorted(List.of(complete, enrollment(C1)));
+
+        assertEquals(complete, sorted.get(1));
     }
 }

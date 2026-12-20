@@ -28,7 +28,7 @@ class ProgressRequestReaderRulesTest {
     private static String enrollment(String courseId, String moduleId) {
         return """
                 {"enrollments":[{"courseId":"%s","enrolledAt":"2026-11-24T10:00:00Z",
-                  "mastered":[{"moduleId":"%s","masteredAt":"2026-11-24T10:00:00Z"}]}]}"""
+                  "mastered":[{"moduleId":"%s","masteredAt":"2026-11-24T10:00:00Z"}],"pause":null,"reminder":null}]}"""
                 .formatted(courseId, moduleId);
     }
 
@@ -67,7 +67,8 @@ class ProgressRequestReaderRulesTest {
         ParsedRequest parsed = read("""
                 {"extra":1,"userId":"otro-usuario","enrollments":[
                   {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","note":{"a":[1,2]},
-                   "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:00:00Z","score":0.9}]}]}""");
+                   "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:00:00Z","score":0.9}],
+                   "pause":null,"reminder":null}]}""");
 
         assertEquals(parsedOf("c", "bfs"), parsed);
     }
@@ -83,8 +84,8 @@ class ProgressRequestReaderRulesTest {
     void repeatedEntriesAreNotMergedByTheReader() {
         ParsedRequest parsed = read("""
                 {"enrollments":[
-                  {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","mastered":[]},
-                  {"courseId":"c","enrolledAt":"2026-11-25T10:00:00Z","mastered":[]}]}""");
+                  {"courseId":"c","enrolledAt":"2026-11-24T10:00:00Z","mastered":[],"pause":null,"reminder":null},
+                  {"courseId":"c","enrolledAt":"2026-11-25T10:00:00Z","mastered":[],"pause":null,"reminder":null}]}""");
 
         assertEquals(2, ((ParsedRequest.Parsed) parsed).enrollments().size());
     }

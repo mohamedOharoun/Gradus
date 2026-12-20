@@ -4,7 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import es.ulpgc.pamn.dominio.backend.application.progress.SyncResult;
+import es.ulpgc.pamn.dominio.backend.domain.progress.CourseReminderSnapshot;
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
+import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPause;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
 import es.ulpgc.pamn.dominio.backend.domain.progress.SkippedEntry;
 import es.ulpgc.pamn.dominio.backend.domain.validation.ErrorCode;
@@ -17,6 +19,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** El cuerpo de la respuesta 200 del contrato (api-progreso.md). */
 class SyncResponseTest {
@@ -46,10 +49,43 @@ class SyncResponseTest {
         assertEquals("""
                 {"enrollments":[{"courseId":"0b8f6d2e-0000-0000-0000-000000000001",\
                 "enrolledAt":"2026-11-24T10:00:00Z",\
-                "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:20:00Z"}]}],\
+                "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:20:00Z"}],\
+                "pause":null,"reminder":null}],\
                 "skipped":[{"courseId":"9a1c","code":"COURSE_NOT_FOUND"},\
                 {"courseId":"0b8f6d2e-0000-0000-0000-000000000001","moduleId":" ","code":"REQUIRED"}]}""",
                 json(result));
+    }
+
+    @Test
+    void thePauseAndTheReminderHaveTheExactNamesOfTheContract() throws JsonProcessingException {
+        CourseReminderSnapshot reminder = new CourseReminderSnapshot(true, T.plusSeconds(86_400),
+                Optional.of(T), 1, 2, 6, 2.5, 3, Optional.of(new CourseReminderSnapshot.Fsrs(4.2, 5.5)), T);
+        SyncResult result = new SyncResult(List.of(new Enrollment(COURSE_1, T, List.of(),
+                Optional.of(new EnrollmentPause(true, T.plusNanos(500_000_000))), Optional.of(reminder))), List.of());
+
+        assertEquals("""
+                {"enrollments":[{"courseId":"0b8f6d2e-0000-0000-0000-000000000001",\
+                "enrolledAt":"2026-11-24T10:00:00Z","mastered":[],\
+                "pause":{"paused":true,"updatedAt":"2026-11-24T10:00:00.500Z"},\
+                "reminder":{"enabled":true,"nextDueAt":"2026-11-25T10:00:00Z",\
+                "lastReviewedAt":"2026-11-24T10:00:00Z","repetitions":1,"lapses":2,"intervalDays":6,\
+                "easeFactor":2.5,"leitnerBox":3,"fsrsStability":4.2,"fsrsDifficulty":5.5,\
+                "updatedAt":"2026-11-24T10:00:00Z"}}],"skipped":[]}""",
+                json(result));
+    }
+
+    @Test
+    void aReminderWithoutReviewNorFsrsWritesThoseKeysAsNull() throws JsonProcessingException {
+        CourseReminderSnapshot reminder = new CourseReminderSnapshot(
+                false, T, Optional.empty(), 0, 0, 1, 1.3, 0, Optional.empty(), T);
+        SyncResult result = new SyncResult(List.of(new Enrollment(COURSE_1, T, List.of(),
+                Optional.empty(), Optional.of(reminder))), List.of());
+
+        JsonNode written = tree(result).get("enrollments").get(0).get("reminder");
+
+        assertTrue(written.has("lastReviewedAt") && written.get("lastReviewedAt").isNull());
+        assertTrue(written.has("fsrsStability") && written.get("fsrsStability").isNull());
+        assertTrue(written.has("fsrsDifficulty") && written.get("fsrsDifficulty").isNull());
     }
 
     @Test

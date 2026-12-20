@@ -2,7 +2,9 @@ package es.ulpgc.pamn.dominio.backend.web.progress;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import es.ulpgc.pamn.dominio.backend.application.progress.SyncResult;
+import es.ulpgc.pamn.dominio.backend.domain.progress.CourseReminderSnapshot;
 import es.ulpgc.pamn.dominio.backend.domain.progress.Enrollment;
+import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPause;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModule;
 import es.ulpgc.pamn.dominio.backend.domain.progress.SkippedEntry;
 
@@ -10,7 +12,8 @@ import java.util.List;
 
 /**
  * El cuerpo de la respuesta 200 (api-progreso.md). Mapper de {@link SyncResult} a registros de solo datos:
- * no reordena nada, las listas salen en el orden en que llegan.
+ * no reordena nada, las listas salen en el orden en que llegan. {@code pause} y {@code reminder} se escriben
+ * siempre, como {@code null} si no hay.
  */
 public record SyncResponse(List<EnrollmentResponse> enrollments, List<SkippedResponse> skipped) {
 
@@ -20,20 +23,50 @@ public record SyncResponse(List<EnrollmentResponse> enrollments, List<SkippedRes
                 result.skipped().stream().map(SkippedResponse::from).toList());
     }
 
-    public record EnrollmentResponse(String courseId, String enrolledAt, List<MasteredResponse> mastered) {
+    public record EnrollmentResponse(String courseId, String enrolledAt, List<MasteredResponse> mastered,
+                                     PauseResponse pause, ReminderResponse reminder) {
 
         static EnrollmentResponse from(Enrollment enrollment) {
             return new EnrollmentResponse(
                     enrollment.courseId().toString(),
-                    enrollment.enrolledAt().toString(), // ISO-8601 UTC, con fracción si la hay
-                    enrollment.mastered().stream().map(MasteredResponse::from).toList());
+                    IsoInstants.format(enrollment.enrolledAt()),
+                    enrollment.mastered().stream().map(MasteredResponse::from).toList(),
+                    enrollment.pause().map(PauseResponse::from).orElse(null),
+                    enrollment.reminder().map(ReminderResponse::from).orElse(null));
         }
     }
 
     public record MasteredResponse(String moduleId, String masteredAt) {
 
         static MasteredResponse from(MasteredModule module) {
-            return new MasteredResponse(module.moduleId(), module.masteredAt().toString());
+            return new MasteredResponse(module.moduleId(), IsoInstants.format(module.masteredAt()));
+        }
+    }
+
+    public record PauseResponse(boolean paused, String updatedAt) {
+
+        static PauseResponse from(EnrollmentPause pause) {
+            return new PauseResponse(pause.paused(), IsoInstants.format(pause.updatedAt()));
+        }
+    }
+
+    public record ReminderResponse(boolean enabled, String nextDueAt, String lastReviewedAt, int repetitions,
+                                   int lapses, int intervalDays, double easeFactor, int leitnerBox,
+                                   Double fsrsStability, Double fsrsDifficulty, String updatedAt) {
+
+        static ReminderResponse from(CourseReminderSnapshot reminder) {
+            return new ReminderResponse(
+                    reminder.enabled(),
+                    IsoInstants.format(reminder.nextDueAt()),
+                    reminder.lastReviewedAt().map(IsoInstants::format).orElse(null),
+                    reminder.repetitions(),
+                    reminder.lapses(),
+                    reminder.intervalDays(),
+                    reminder.easeFactor(),
+                    reminder.leitnerBox(),
+                    reminder.fsrs().map(CourseReminderSnapshot.Fsrs::stability).orElse(null),
+                    reminder.fsrs().map(CourseReminderSnapshot.Fsrs::difficulty).orElse(null),
+                    IsoInstants.format(reminder.updatedAt()));
         }
     }
 
