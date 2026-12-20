@@ -58,7 +58,7 @@ class HttpProgressGatewayResponseTest {
             "reminder": {"enabled": true, "nextDueAt": "2099-12-31T23:59:59Z", "lastReviewedAt": "2026-11-24T10:30:00Z",
                          "repetitions": 2, "lapses": 1, "intervalDays": 6, "easeFactor": 2.6, "leitnerBox": 2,
                          "fsrsStability": 4.5, "fsrsDifficulty": 5.2, "updatedAt": "2026-11-24T12:00:00Z"}}],
-            "skipped": []}"""
+            "skipped": [], "reminderSettings": null}"""
 
         val outcome = outcomeOf(HttpStatusCode.OK, body)
 
@@ -83,9 +83,9 @@ class HttpProgressGatewayResponseTest {
     @Test
     fun `a 200 missing pause or reminder is a server failure`() = runTest {
         val missingPause = """{"enrollments": [{"courseId": "c1", "enrolledAt": "2026-11-24T10:00:00Z",
-            "mastered": [], "reminder": null}], "skipped": []}"""
+            "mastered": [], "reminder": null}], "reminderSettings": null, "skipped": []}"""
         val missingReminder = """{"enrollments": [{"courseId": "c1", "enrolledAt": "2026-11-24T10:00:00Z",
-            "mastered": [], "pause": null}], "skipped": []}"""
+            "mastered": [], "pause": null}], "reminderSettings": null, "skipped": []}"""
         assertEquals(SyncOutcome.ServerFailure, outcomeOf(HttpStatusCode.OK, missingPause))
         assertEquals(SyncOutcome.ServerFailure, outcomeOf(HttpStatusCode.OK, missingReminder))
     }
@@ -97,7 +97,7 @@ class HttpProgressGatewayResponseTest {
             "reminder": {"enabled": true, "nextDueAt": "2026-11-26T19:00:00Z", "lastReviewedAt": null,
                          "repetitions": 0, "lapses": 0, "intervalDays": 0, "easeFactor": 2.5, "leitnerBox": 0,
                          "fsrsStability": null, "fsrsDifficulty": null, "updatedAt": "2026-11-24T12:00:00Z"}}],
-            "skipped": []}"""
+            "skipped": [], "reminderSettings": null}"""
         assertEquals(SyncOutcome.ServerFailure, outcomeOf(HttpStatusCode.OK, broken))
     }
 
@@ -106,7 +106,7 @@ class HttpProgressGatewayResponseTest {
     fun `a 200 with accents is read as UTF-8`() = runTest {
         val body = """{"enrollments": [{"courseId": "c1", "enrolledAt": "2026-11-24T10:00:00Z",
             "mastered": [{"moduleId": "señal-árbol", "masteredAt": "2026-11-24T10:20:00Z"}],
-            "pause": null, "reminder": null}], "skipped": []}"""
+            "pause": null, "reminder": null}], "reminderSettings": null, "skipped": []}"""
         val gateway = progressGatewayAnswering {
             respond(
                 body.encodeToByteArray(),

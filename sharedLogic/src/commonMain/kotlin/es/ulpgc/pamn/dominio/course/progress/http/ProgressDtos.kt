@@ -10,7 +10,10 @@ import kotlinx.serialization.Serializable
 // obligatorios (también `mastered: []`) y un valor por defecto podría no escribirse → 400.
 
 @Serializable
-internal data class SyncRequestDto(val enrollments: List<EnrollmentDto>)
+internal data class SyncRequestDto(
+    val enrollments: List<EnrollmentDto>,
+    val reminderSettings: ReminderSettingsDto?,
+)
 
 // La misma forma en la petición y en la respuesta. `pause` y `reminder` no tienen valor por defecto:
 // deben escribirse siempre (también como `null`) y su ausencia al leer es error de contrato.
@@ -45,7 +48,19 @@ internal data class ReminderDto(
 )
 
 @Serializable
-internal data class SyncResponseDto(val enrollments: List<EnrollmentDto>, val skipped: List<SkippedDto>)
+internal data class ReminderSettingsDto(
+    val algorithm: String,
+    val hour: Int,
+    val minute: Int,
+    val updatedAt: String,
+)
+
+@Serializable
+internal data class SyncResponseDto(
+    val enrollments: List<EnrollmentDto>,
+    val reminderSettings: ReminderSettingsDto?,
+    val skipped: List<SkippedDto>,
+)
 
 // Solo la respuesta, y el único campo opcional: sin `moduleId` (o null, B-9) es la inscripción entera.
 @Serializable

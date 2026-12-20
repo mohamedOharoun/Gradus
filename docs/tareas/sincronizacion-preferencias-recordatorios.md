@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-settings-sync` (desde `develop` en `041eafb`, tras integrar `3a` / `dev/reminders-sync`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v6 + Ajustes).
 
-Estado: **Paso 1 (backend) revisado y aprobado (2026-12-20); siguiente: Paso 2 (`sharedLogic/`).**
+Estado: **Pasos 1 (backend) y 2 (`sharedLogic/`) revisados y aprobados (2026-12-20); siguiente: Paso 3 (`app/`, no compila hasta cerrarlo).**
 
 Referencias: [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md) (base `3a` cerrada), [`recordatorios.md`](recordatorios.md), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.7).
 
@@ -12,10 +12,12 @@ Referencias: [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Estado (2026-12-20):** Paso 1 (`backend/`) aprobado; `mvn test` 1736 tests, 0 fallos. Siguiente: **Paso 2 (`sharedLogic/`)**.
-- **Contrato fijado:** `reminderSettings` es clave raíz obligatoria en petición y respuesta (`null` u objeto `{algorithm: SM2|LEITNER|FSRS, hour 0..23, minute 0..59, updatedAt}`); la respuesta la escribe siempre, aunque sea `null`. `hour`/`minute` deben ser enteros JSON (`9.0`, texto o booleano → 400). Clave ausente, tipo malo, algoritmo desconocido o rango inválido → `400` con `errors[0].field = "body"` y `code = MALFORMED_BODY`, sin persistir nada (ni los `enrollments` del mismo cuerpo).
-- **LWW exacto (`sharedLogic` debe replicarlo):** `null` pierde contra cualquier valor; si no, gana `updatedAt` mayor; en empate, `algorithm.name` mayor lexicográfico (`SM2 > LEITNER > FSRS`), luego `hour` mayor, luego `minute` mayor; empate total conserva el existente. Antes de fusionar, `updatedAt` se recorta a `now` y se trunca a microsegundos.
-- **Riesgos Paso 2:** comparar `updatedAt` truncado a micros en ambos lados; `pending()` con `enrollments = []` y solo `reminderSettings`; ediciones en vuelo en `settle` (solo limpiar `pending` si el `updatedAt` local coincide con el enviado); DTO que serialice siempre `reminderSettings` (sin `explicitNulls = false`); nombres de test sin comas ni paréntesis.
+- **Estado (2026-12-20):** Pasos 1 y 2 aprobados (`mvn test` 1736; `sharedLogic` 2362 tests, 0 fallos, iOS compila). Siguiente: **Paso 3 (`app/`)**; `app/` **no compila hasta cerrarlo** (rotura esperada).
+- **`ProgressSettle` de Room** debe reutilizar `remoteWins` (público) y `mergeReminderSettings` de `course/reminder/ReminderSettings.kt` y la regla de `pending` de `sharedLogic` (limpiar solo si `remoteWins`; nunca decidir por igualdad). Sin reimplementarlas.
+- El adaptador Room guarda `updatedAt` **truncado a microsegundos**.
+- Puerto `ReminderSettingsStore`: `settings(): Flow<ReminderSettings>`, `setAlgorithm(algorithm, updatedAt): Boolean`, `setTime(time, updatedAt): Boolean` (`false` sin sesión o sin cambio, sin escribir).
+- Prohibido `ON CONFLICT DO UPDATE` manual (SQLite 3.22). `RoomCourseCopyStoreTest` fija la versión de la base de datos (v5 → v6).
+- Contrato HTTP y LWW del backend: ver D1–D2 (sin cambios).
 
 ---
 
@@ -116,7 +118,7 @@ Completar la sincronización de recordatorios (`3b`) convirtiendo el **algoritmo
   - **Tests mínimos (JUnit):** validación de algoritmo/hora/minuto/fecha futura, LWW (nuevo gana, viejo pierde, `null` pierde, empate exacto conmutativo/idempotente), `SyncRequestJson` clave ausente/inválida → 400, round-trip completo en `ProgressController` / `SyncProgress` (incluido sync con `enrollments: []` y solo `reminderSettings`).
   - **Aceptación:** `cd backend && mvn test` completo en verde + verificación SQL en PostgreSQL 18.
 
-- [ ] **Paso 2 — Lógica compartida (`sharedLogic/`, KMP + TDD + iOS).**
+- [x] **Paso 2 — Lógica compartida (`sharedLogic/`, KMP + TDD + iOS).**
   - Crear `ReminderSettings`, `ReminderSettingsStore` (con doble en memoria integrado o coordinado con `InMemoryProgressStore`), y limpiar `reminderAlgorithm`/`reminderTime` de `AppSettings` y `SettingsStore`.
   - Ampliar `ProgressSnapshot` con `reminderSettings: ReminderSettings? = null`, implementar LWW + protección de ediciones en vuelo (D2) en `UserProgressSync` y ampliar `ProgressDtos` (`reminderSettings` siempre escrito como `null` u objeto), `ProgressDtoMappers`, `HttpProgressGateway` (`MockEngine`) y `FakeProgressGateway`.
   - Crear `ChangeReminderAlgorithm` y actualizar `ChangeReminderTime` (pide sync **siempre** que cambie la hora, aunque no haya cursos), `ToggleCourseReminder` y `RecordCoursePractice` para usar `ReminderSettingsStore`.
@@ -151,7 +153,14 @@ Completar la sincronización de recordatorios (`3b`) convirtiendo el **algoritmo
   - Adaptados los fixtures de tests web/aplicación al nuevo contrato sin retrocompatibilidad v1.0 (`"reminderSettings": null`) sin debilitar aserciones.
   - Revisión: sin bloqueantes; `mvn test` 1736 tests en verde. Opcionales abiertos: ninguno.
   - Verificados `001`–`011` (con `011` repetida) y `011_reminder_settings_check.sql` en contenedor desechable `postgres:18` (CHECK y `ON DELETE CASCADE` OK).
+- **2026-12-20 · Paso 2 (2a+2b+2c) — revisado y aprobado (2026-12-20):** tras corregir el bloqueante (`pending` se limpiaba por igualdad; ahora solo si `remoteWins`, con 8 tests nuevos). Opcional abierto: nombres de test con comas en ficheros ajenos al diff, deuda para el Paso 4.
+  - Comprobado antes de crear ficheros que no existía ningún tipo `ReminderSettings` en `sharedLogic/src`; `settings/ReminderSettingsTest` solo probaba los campos antiguos de `AppSettings` y se ha adaptado al puerto `ReminderSettingsStore`.
+  - `mergeReminderSettings` (función pura LWW en `course/reminder/ReminderSettings.kt`) normaliza `updatedAt` con `truncateToMicros()` preservando identidad de referencia en empate total; `null` en `updatedAt` pierde contra cualquier instante.
+  - `ReminderSettingsStore` (`setAlgorithm`/`setTime` devolviendo `Boolean`) implementado en `InMemoryProgressStore` dentro de `UserProgress`; `unenroll` conserva la entrada del usuario cuando queda sin cursos pero tiene `reminderSettings`.
+  - Política del mapper igual que `pause`/`reminder` en `3a`: en lectura (`decodeSyncResponse`), `algorithm` desconocido, `hour`/`minute` fuera de rango, `updatedAt` inválido o clave ausente lanzan `IllegalArgumentException` que se captura devolviendo `null` (`HttpProgressGateway` → `SyncOutcome.ServerFailure`); en escritura (`encodeSyncRequest`), `requireNotNull(updatedAt)` impide serializar preferencias sin marca temporal.
+  - Verificación: `./gradlew -q :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde (2354 tests, 0 fallos, 0 omitidos, compilación iOS Simulator Arm64 OK); `app/` sin tocar (rotura esperada hasta el Paso 3).
+  - Arreglo tras revisión: añadida `remoteWins(local, remote)` pública en `ReminderSettings.kt` (reutilizada por `mergeReminderSettings` y `withRemoteReminderSettings`) para no limpiar `pending` cuando un local sin truncar gana o empata; +8 tests (2362 en verde, 0 fallos).
 
 ## Siguiente paso
 
-Paso 2 — propuesta del Implementador (`sharedLogic/`).
+Paso 3 — propuesta del Implementador (`app/`).

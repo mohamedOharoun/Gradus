@@ -2,7 +2,11 @@ package es.ulpgc.pamn.dominio.course.progress
 
 import es.ulpgc.pamn.dominio.account.SessionStore
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettingsStore
 import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -25,7 +29,7 @@ class InMemoryProgressStore(
     private val sessions: SessionStore,
     private val clock: Clock = Clock.System,
 ) : ProgressStore, EnrollmentStore, EnrolledCourses, ProgressSyncStore, EnrollmentsReader, CoursePauseStore,
-    ReminderStore {
+    ReminderStore, ReminderSettingsStore {
 
     private val progress = MutableStateFlow<Map<String, UserProgress>>(emptyMap())
 
@@ -58,6 +62,15 @@ class InMemoryProgressStore(
     override fun reminder(courseId: String): Flow<CourseReminder?> =
         watch(whenNoSession = null) { it.reminderOf(courseId) }
 
+    override fun settings(): Flow<ReminderSettings> =
+        watch(whenNoSession = ReminderSettings.DEFAULT) { it.effectiveReminderSettings() }
+
+    override suspend fun setAlgorithm(algorithm: ReminderAlgorithm, updatedAt: Instant): Boolean =
+        updateReminderSettings { it.withReminderAlgorithm(algorithm, updatedAt) }
+
+    override suspend fun setTime(time: ReminderTime, updatedAt: Instant): Boolean =
+        updateReminderSettings { it.withReminderTime(time, updatedAt) }
+
     // Sin sesión o sin inscripción no se llama a change. withReminder lanza si change devuelve otro
     // curso: update no cambia el valor y la excepción sale. Devolver el mismo mapa no avisa a nadie.
     override suspend fun update(courseId: String, change: (CourseReminder?) -> CourseReminder?) {
@@ -83,7 +96,7 @@ class InMemoryProgressStore(
             val updated = current.withoutCourse(courseId)
             when {
                 updated === current -> all
-                updated.courses.isEmpty() -> all - userId
+                updated.courses.isEmpty() && updated.reminderSettings == null -> all - userId
                 else -> all + (userId to updated)
             }
         }
@@ -111,6 +124,18 @@ class InMemoryProgressStore(
         val userId = sessions.current()?.account?.id
         if (userId == null) emit(whenNoSession)
         else emitAll(progress.map { select(it[userId] ?: UserProgress()) }.distinctUntilChanged())
+    }
+
+    private suspend fun updateReminderSettings(transform: (UserProgress) -> UserProgress): Boolean {
+        val userId = sessions.current()?.account?.id ?: return false
+        var changed = false
+        progress.update { all ->
+            val current = all[userId] ?: UserProgress()
+            val updated = transform(current)
+            changed = updated !== current
+            if (changed) all + (userId to updated) else all
+        }
+        return changed
     }
 
     // current() y clock.now() se leen antes de update: current() es suspend y la lambda de update

@@ -36,6 +36,7 @@ internal const val SYNC_OK_JSON = """
     {"enrollments": [{"courseId": "0b8f6d2e", "enrolledAt": "2026-11-24T10:00:00Z",
                       "mastered": [{"moduleId": "bfs", "masteredAt": "2026-11-24T10:20:00.5Z"}],
                       "pause": null, "reminder": null}],
+     "reminderSettings": null,
      "skipped": [{"courseId": "9a1c", "code": "COURSE_NOT_FOUND"},
                  {"courseId": "0b8f6d2e", "moduleId": " ", "code": "REQUIRED"}]}
 """

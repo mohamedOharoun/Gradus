@@ -87,7 +87,7 @@ class HttpProgressGatewayRequestTest {
 
     @Test
     fun `with nothing pending it sends an empty enrollments list`() = runTest {
-        assertEquals("""{"enrollments":[]}""", sentWith(noPending).bodyBytes().decodeToString())
+        assertEquals("""{"enrollments":[],"reminderSettings":null}""", sentWith(noPending).bodyBytes().decodeToString())
     }
 
     @Test

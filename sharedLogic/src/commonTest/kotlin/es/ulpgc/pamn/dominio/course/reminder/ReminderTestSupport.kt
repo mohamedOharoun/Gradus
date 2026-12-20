@@ -2,7 +2,6 @@ package es.ulpgc.pamn.dominio.course.reminder
 
 import es.ulpgc.pamn.dominio.course.progress.ProgressFixture
 import es.ulpgc.pamn.dominio.course.progress.ProgressSyncTrigger
-import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -128,7 +127,7 @@ internal class ReminderFixture(offsetSeconds: Long = 0) {
     val progress = ProgressFixture()
     val clock = progress.clock
     val store = InMemoryReminderStore(progress.sessions)
-    val settings = InMemorySettingsStore()
+    val settings: ReminderSettingsStore = progress.store
     val localClock = FakeLocalReminderClock(offsetSeconds)
     val alarm = FakeAlarm()
     val progressSync = FakeProgressSyncTrigger()
@@ -136,6 +135,7 @@ internal class ReminderFixture(offsetSeconds: Long = 0) {
     val toggle = ToggleCourseReminder(store, progress.store, settings, localClock, sync, progressSync, clock)
     val practice = RecordCoursePractice(store, settings, localClock, sync, progressSync, clock)
     val changeTime = ChangeReminderTime(store, settings, localClock, sync, progressSync, clock)
+    val changeAlgorithm = ChangeReminderAlgorithm(settings, progressSync, clock)
     val pause = ToggleCoursePause(progress.store, sync, progressSync, clock)
 
     suspend fun enrolledIn(vararg courseIds: String): ReminderFixture {
