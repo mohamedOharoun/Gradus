@@ -80,7 +80,11 @@ private fun HomeContent(ui: HomeUiState, today: LocalDate, actions: HomeActions)
             RemindersTodaySection(ui.dueCourses, onOpenCourse = actions.onOpenCourse)
         }
         ui.summary.continueWith?.let { course ->
-            ContinueSection(course, onContinue = { actions.onOpenCourse(course.course.id) })
+            ContinueSection(
+                course = course,
+                onContinue = { actions.onOpenCourse(course.course.id) },
+                reminder = ui.continueReminder,
+            )
         }
         // Sin el de «Continúa» (decisión J); si no queda ninguno, la sección no sale.
         if (ui.summary.otherCourses.isNotEmpty()) {

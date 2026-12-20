@@ -3,11 +3,16 @@ package es.ulpgc.pamn.dominio.ui.screens.home
 import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.ui.components.TileTone
 import es.ulpgc.pamn.dominio.ui.components.joinedWithCommas
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderStatus
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.ReminderDateFormat
 import es.ulpgc.pamn.dominio.ui.text.UiText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
+import kotlin.time.Instant
 
 // Los textos de la cabecera de Inicio (docs/tareas/inicio.md, paso 4a). El patrón de la fecha lo pone cada
 // idioma en strings.xml (home_date_pattern); aquí se pasan los mismos patrones que hay allí.
@@ -168,5 +173,131 @@ class HomeTextsTest {
     fun `the reminders line says how many courses are due`() {
         assertEquals(UiText.plural(R.plurals.home_reminders_count, 1), remindersCountText(1))
         assertEquals(UiText.plural(R.plurals.home_reminders_count, 3), remindersCountText(3))
+    }
+
+    // ── Recordatorio en «Continúa donde lo dejaste» (mejoras-recordatorios.md, paso 2) ──
+
+    private val reminderNow = Instant.parse("2026-12-15T10:00:00Z")
+    private val spanishReminderFormat = ReminderDateFormat(
+        zone = ZoneId.of("Europe/Madrid"),
+        is24Hour = true,
+        locale = spanish,
+        sameYearPattern = spanishPattern,
+        otherYearPattern = "d 'de' MMMM 'de' yyyy",
+    )
+    private val englishReminderFormat = ReminderDateFormat(
+        zone = ZoneId.of("Europe/Madrid"),
+        is24Hour = false,
+        locale = english,
+        sameYearPattern = englishPattern,
+        otherYearPattern = "MMMM d, yyyy",
+    )
+
+    @Test
+    fun `continue reminder label shows today capitalized and time`() {
+        val reminder = ContinueReminder(CourseReminderStatus.Next(Instant.parse("2026-12-15T18:00:00Z")), reminderNow)
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next, UiText.of(R.string.reminder_today_capitalized), "19:00"),
+            continueReminderText(reminder, spanishReminderFormat),
+        )
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next, UiText.of(R.string.reminder_today_capitalized), "7:00 PM"),
+            continueReminderText(reminder, englishReminderFormat),
+        )
+    }
+
+    @Test
+    fun `continue reminder label shows tomorrow capitalized and time`() {
+        val reminder = ContinueReminder(CourseReminderStatus.Next(Instant.parse("2026-12-16T18:00:00Z")), reminderNow)
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next, UiText.of(R.string.reminder_tomorrow_capitalized), "19:00"),
+            continueReminderText(reminder, spanishReminderFormat),
+        )
+    }
+
+    @Test
+    fun `continue reminder label shows another date capitalized in spanish and english`() {
+        val reminder = ContinueReminder(CourseReminderStatus.Next(Instant.parse("2026-12-22T18:00:00Z")), reminderNow)
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next, UiText.raw("Martes, 22 de diciembre"), "19:00"),
+            continueReminderText(reminder, spanishReminderFormat),
+        )
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next, UiText.raw("Tuesday, December 22"), "7:00 PM"),
+            continueReminderText(reminder, englishReminderFormat),
+        )
+    }
+
+    @Test
+    fun `continue reminder label shows another year`() {
+        val reminder = ContinueReminder(CourseReminderStatus.Next(Instant.parse("2027-01-05T18:00:00Z")), reminderNow)
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next, UiText.raw("5 de enero de 2027"), "19:00"),
+            continueReminderText(reminder, spanishReminderFormat),
+        )
+    }
+
+    @Test
+    fun `continue reminder label shows due text when due`() {
+        val reminder = ContinueReminder(CourseReminderStatus.Due, reminderNow)
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_due),
+            continueReminderText(reminder, spanishReminderFormat),
+        )
+    }
+
+    @Test
+    fun `continue reminder label is null for off muted or absent`() {
+        assertNull(continueReminderText(null, spanishReminderFormat))
+        assertNull(continueReminderText(ContinueReminder(CourseReminderStatus.Off, reminderNow), spanishReminderFormat))
+        assertNull(continueReminderText(ContinueReminder(CourseReminderStatus.Muted, reminderNow), spanishReminderFormat))
+    }
+
+    @Test
+    fun `continue reminder talkback description uses lowercase day and no symbols`() {
+        val tomorrow = ContinueReminder(CourseReminderStatus.Next(Instant.parse("2026-12-16T18:00:00Z")), reminderNow)
+        val otherDay = ContinueReminder(CourseReminderStatus.Next(Instant.parse("2026-12-22T18:00:00Z")), reminderNow)
+
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next_description, UiText.of(R.string.reminder_tomorrow), "19:00"),
+            continueReminderDescription(tomorrow, spanishReminderFormat),
+        )
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next_description, UiText.raw("martes, 22 de diciembre"), "19:00"),
+            continueReminderDescription(otherDay, spanishReminderFormat),
+        )
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_next_description, UiText.raw("Tuesday, December 22"), "7:00 PM"),
+            continueReminderDescription(otherDay, englishReminderFormat),
+        )
+    }
+
+    @Test
+    fun `continue reminder talkback description says due or returns null when inactive`() {
+        assertEquals(
+            UiText.of(R.string.home_continue_reminder_due_description),
+            continueReminderDescription(ContinueReminder(CourseReminderStatus.Due, reminderNow), spanishReminderFormat),
+        )
+        assertNull(continueReminderDescription(null, spanishReminderFormat))
+        assertNull(continueReminderDescription(ContinueReminder(CourseReminderStatus.Off, reminderNow), spanishReminderFormat))
+        assertNull(continueReminderDescription(ContinueReminder(CourseReminderStatus.Muted, reminderNow), spanishReminderFormat))
+    }
+
+    @Test
+    fun `talkback includes the reminder phrase when present`() {
+        val reminderText = UiText.of(R.string.home_continue_reminder_due_description)
+        assertEquals(
+            joinedWithCommas(
+                listOf("Estructuras de datos", "Ana Ruiz", masteredOfText(12, 20), nextModuleText("Grafos"), reminderText),
+            ),
+            continueDescription(
+                "Estructuras de datos",
+                "Ana Ruiz",
+                masteredCount = 12,
+                total = 20,
+                next = "Grafos",
+                reminder = reminderText,
+            ),
+        )
     }
 }

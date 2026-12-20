@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,28 +36,44 @@ import es.ulpgc.pamn.dominio.home.HomeCourse
 import es.ulpgc.pamn.dominio.ui.components.CourseInitialTile
 import es.ulpgc.pamn.dominio.ui.components.LightDarkPreviews
 import es.ulpgc.pamn.dominio.ui.components.TileTone
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.ReminderDateFormat
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.deviceReminderDateFormat
 import es.ulpgc.pamn.dominio.ui.text.asString
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
 // «Continúa donde lo dejaste» (Figma «Inicio»): el título de la sección y la tarjeta del curso. Solo se
 // pinta con un curso que tenga siguiente módulo (homeSummary ya lo elige así: continueWith).
 @Composable
-fun ContinueSection(course: HomeCourse, onContinue: () -> Unit, modifier: Modifier = Modifier) {
+fun ContinueSection(
+    course: HomeCourse,
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier,
+    reminder: ContinueReminder? = null,
+    dateFormat: ReminderDateFormat = deviceReminderDateFormat(),
+) {
     HomeSection(stringResource(R.string.home_continue_title), modifier) {
-        ContinueCard(course, onContinue)
+        ContinueCard(course, onContinue, reminder = reminder, dateFormat = dateFormat)
     }
 }
 
-// La tarjeta: inicial grande, título y autor, «12 de 20 conceptos dominados», la barra, «• Siguiente: …» y
-// «Continuar ›». Toda la tarjeta se toca. Para TalkBack es un solo botón con la frase entera y la acción
-// «Continuar» (la barra y la flecha son decorativas: lo dicen las palabras).
+// La tarjeta: inicial grande, título y autor, «12 de 20 conceptos dominados» con su recordatorio a la derecha
+// si está activo, la barra, «• Siguiente: …» y «Continuar ›». Toda la tarjeta se toca. Para TalkBack es un
+// solo botón con la frase entera y la acción «Continuar» (la barra, la campana y la flecha son decorativas).
 @Composable
-fun ContinueCard(course: HomeCourse, onContinue: () -> Unit, modifier: Modifier = Modifier) {
+fun ContinueCard(
+    course: HomeCourse,
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier,
+    reminder: ContinueReminder? = null,
+    dateFormat: ReminderDateFormat = deviceReminderDateFormat(),
+) {
     val title = course.course.title
     val author = course.course.publication?.author?.name
     val next = course.next?.title.orEmpty()
+    val reminderLabel = continueReminderText(reminder, dateFormat)?.asString()
+    val reminderSpoken = continueReminderDescription(reminder, dateFormat)
     // Fuera de semantics {}: ahí no se puede leer strings.xml.
-    val description = continueDescription(title, author, course.masteredCount, course.total, next).asString()
+    val description = continueDescription(title, author, course.masteredCount, course.total, next, reminderSpoken).asString()
     val continueLabel = stringResource(R.string.action_continue)
     Surface(
         onClick = onContinue,
@@ -73,11 +90,24 @@ fun ContinueCard(course: HomeCourse, onContinue: () -> Unit, modifier: Modifier 
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CourseTitle(course, title, author)
-            Text(
-                text = masteredOfText(course.masteredCount, course.total).asString(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // FlowRow coloca el contador y el recordatorio en una sola fila con letra normal; con letra
+            // grande o fechas largas, el recordatorio baja a la siguiente línea sin recortar el contador.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = masteredOfText(course.masteredCount, course.total).asString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = if (reminderLabel != null) Modifier.padding(end = 8.dp) else Modifier,
+                )
+                if (reminderLabel != null) {
+                    ReminderLabel(reminderLabel)
+                }
+            }
             LinearProgressIndicator(
                 progress = { if (course.total == 0) 0f else course.masteredCount.toFloat() / course.total },
                 modifier = Modifier.fillMaxWidth().height(8.dp),
@@ -96,6 +126,30 @@ fun ContinueCard(course: HomeCourse, onContinue: () -> Unit, modifier: Modifier 
                 ContinueLabel(continueLabel)
             }
         }
+    }
+}
+
+// Campana decorativa + etiqueta corta del recordatorio («Toca hoy», «Hoy · 19:00»…).
+@Composable
+private fun ReminderLabel(text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_notifications),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

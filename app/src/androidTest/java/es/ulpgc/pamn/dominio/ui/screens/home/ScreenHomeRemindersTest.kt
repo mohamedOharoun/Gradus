@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import es.ulpgc.pamn.dominio.home.HomeCourse
 import es.ulpgc.pamn.dominio.home.HomeSummary
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderStatus
 import es.ulpgc.pamn.dominio.ui.testing.setContentInEnglish
 import es.ulpgc.pamn.dominio.ui.testing.setContentInSpanish
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
@@ -26,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import kotlin.time.Instant
 
 // «Recordatorios de hoy» y «Cursos pausados» en Inicio (docs/tareas/recordatorios.md, paso 7a), con los cursos
 // de ejemplo de HomePreviewData. Se ejecuta en el emulador (adb shell am instrument; no connectedDebugAndroidTest).
@@ -41,8 +43,13 @@ class ScreenHomeRemindersTest {
     private val kotlinRow = "Kotlin desde cero, Equipo PAMN, 7 de 20 conceptos dominados"
     private val redesRow = "Redes de computadores, Marta Gil, 2 de 18 conceptos dominados"
 
-    private fun ready(summary: HomeSummary, due: List<HomeCourse> = emptyList()) =
-        HomeScreenState.Ready(HomeUiState("Ana", "AR", summary, dueCourses = due))
+    private fun ready(
+        summary: HomeSummary,
+        due: List<HomeCourse> = emptyList(),
+        continueReminder: ContinueReminder? = null,
+    ) = HomeScreenState.Ready(
+        HomeUiState("Ana", "AR", summary, dueCourses = due, continueReminder = continueReminder),
+    )
 
     // Álgebra y Kotlin vencen y no salen en el resto de Inicio: cada uno solo está en «Recordatorios de hoy».
     private val onlyInReminders = ready(
@@ -171,5 +178,39 @@ class ScreenHomeRemindersTest {
         composeRule.onNodeWithText("Today's reminders").assertIsDisplayed()
         composeRule.onNodeWithText("You have 1 course to review.").assertIsDisplayed()
         composeRule.onNodeWithText("Paused courses").performScrollTo().assertIsDisplayed()
+    }
+
+    // ── Recordatorio en «Continúa donde lo dejaste» (mejoras-recordatorios.md, paso 2) ──
+
+    @Test
+    fun continue_card_shows_its_reminder_when_present_in_home() {
+        val state = ready(
+            summary = HomePreviewData.summary,
+            continueReminder = ContinueReminder(CourseReminderStatus.Due, Instant.parse("2026-10-28T10:00:00Z")),
+        )
+        showInSpanish(state)
+
+        composeRule.onNodeWithText("Toca hoy", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            "Estructuras de datos, Ana Ruiz, 12 de 20 conceptos dominados, Siguiente: Módulo 13, toca repasar hoy",
+        ).assertExists()
+    }
+
+    @Test
+    fun continue_card_hides_reminder_when_absent_in_home() {
+        showInSpanish(ready(HomePreviewData.summary))
+
+        composeRule.onNodeWithText("Toca hoy", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun continue_card_reminder_in_english_on_home() {
+        val state = ready(
+            summary = HomePreviewData.summary,
+            continueReminder = ContinueReminder(CourseReminderStatus.Due, Instant.parse("2026-10-28T10:00:00Z")),
+        )
+        composeRule.setContentInEnglish { GradusTheme { ScreenHome(state, day, HomeActions()) } }
+
+        composeRule.onNodeWithText("Due today", useUnmergedTree = true).assertIsDisplayed()
     }
 }

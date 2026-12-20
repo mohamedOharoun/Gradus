@@ -643,6 +643,12 @@
     </plurals>
     <string name="home_continue_title">Continúa donde lo dejaste</string>
     <string name="home_next_module">Siguiente: %1$s</string>
+    <string name="home_continue_reminder_due">Toca hoy</string>
+    <!-- %1$s: «Hoy», «Mañana» o la fecha con inicial mayúscula; %2$s: la hora. -->
+    <string name="home_continue_reminder_next">%1$s · %2$s</string>
+    <string name="home_continue_reminder_due_description">toca repasar hoy</string>
+    <!-- %1$s: «hoy», «mañana» o la fecha; %2$s: la hora. Para TalkBack, sin símbolos. -->
+    <string name="home_continue_reminder_next_description">próximo recordatorio %1$s a las %2$s</string>
     <string name="home_loading">Cargando tus cursos</string>
     <string name="home_empty_title">Todavía no estás en ningún curso</string>
     <string name="home_empty_body">Busca uno que te interese y empieza a aprender.</string>
@@ -676,7 +682,9 @@
     <!-- %1$s: «hoy», «mañana» o la fecha; %2$s: la hora. -->
     <string name="reminder_course_next">Próximo recordatorio: %1$s · %2$s</string>
     <string name="reminder_today">hoy</string>
+    <string name="reminder_today_capitalized">Hoy</string>
     <string name="reminder_tomorrow">mañana</string>
+    <string name="reminder_tomorrow_capitalized">Mañana</string>
     <string name="reminder_course_due">Ya toca practicar este curso.</string>
     <string name="reminder_course_muted">Silenciado mientras el curso esté pausado.</string>
     <string name="reminder_permission_ask">Sin permiso no podemos enviarte el aviso. El recordatorio sigue activo: cuando toque, lo verás en Inicio.</string>

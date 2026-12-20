@@ -166,4 +166,58 @@ class CourseReminderTextsTest {
             CourseReminderStatus.Next(at("2026-12-15T18:00:00Z")).text(now, spanish),
         )
     }
+
+    // ── Con mayúscula inicial (etiquetas independientes) ──
+
+    @Test
+    fun `capitalized today uses the capitalized resource`() {
+        assertEquals(
+            UiText.of(R.string.reminder_today_capitalized),
+            reminderDayText(at("2026-12-15T22:00:00Z"), now, spanish, capitalized = true),
+        )
+        assertEquals(
+            UiText.of(R.string.reminder_today_capitalized),
+            reminderDayText(at("2026-12-15T22:00:00Z"), now, english, capitalized = true),
+        )
+    }
+
+    @Test
+    fun `capitalized tomorrow uses the capitalized resource`() {
+        assertEquals(
+            UiText.of(R.string.reminder_tomorrow_capitalized),
+            reminderDayText(at("2026-12-16T18:00:00Z"), now, spanish, capitalized = true),
+        )
+        assertEquals(
+            UiText.of(R.string.reminder_tomorrow_capitalized),
+            reminderDayText(at("2026-12-16T18:00:00Z"), now, english, capitalized = true),
+        )
+    }
+
+    @Test
+    fun `capitalized date in spanish starts with an upper case letter`() {
+        assertEquals(
+            day("Martes, 22 de diciembre"),
+            reminderDayText(at("2026-12-22T18:00:00Z"), now, spanish, capitalized = true),
+        )
+    }
+
+    @Test
+    fun `capitalized date in english stays upper case`() {
+        assertEquals(
+            day("Tuesday, December 22"),
+            reminderDayText(at("2026-12-22T18:00:00Z"), now, english, capitalized = true),
+        )
+    }
+
+    @Test
+    fun `capitalized date in another year keeps digits and english month`() {
+        assertEquals(
+            day("5 de enero de 2027"),
+            reminderDayText(at("2027-01-05T18:00:00Z"), now, spanish, capitalized = true),
+        )
+        assertEquals(
+            day("January 5, 2027"),
+            reminderDayText(at("2027-01-05T18:00:00Z"), now, english, capitalized = true),
+        )
+    }
 }

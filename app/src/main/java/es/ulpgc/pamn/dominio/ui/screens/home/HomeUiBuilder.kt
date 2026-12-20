@@ -6,6 +6,9 @@ import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import es.ulpgc.pamn.dominio.course.reminder.dueReminders
 import es.ulpgc.pamn.dominio.home.EnrolledCourse
 import es.ulpgc.pamn.dominio.home.homeSummary
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderState
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.CourseReminderStatus
+import es.ulpgc.pamn.dominio.ui.screens.detail.reminder.status
 import kotlin.time.Instant
 
 // El saludo de Inicio: el primer nombre (o null) y las iniciales del avatar.
@@ -34,7 +37,29 @@ internal fun buildHomeUi(header: Header, data: HomeData, courses: Map<String, Co
         summary = summary,
         unavailable = data.enrollments.count { it.enrollment.courseId !in courses },
         dueCourses = dueReminders(data.reminders, data.pausedCourseIds, now).mapNotNull { byId[it.courseId] },
+        continueReminder = continueReminderOf(summary.continueWith?.course?.id, data.reminders, data.pausedCourseIds, now),
     )
+}
+
+// Calcula el recordatorio activo del curso de «Continúa donde lo dejaste» reutilizando CourseReminderState.status.
+// Devuelve null si no hay curso, no tiene recordatorio o su estado es Off o Muted.
+internal fun continueReminderOf(
+    courseId: String?,
+    reminders: List<CourseReminder>,
+    pausedCourseIds: Set<String>,
+    now: Instant,
+): ContinueReminder? {
+    if (courseId == null) return null
+    val reminder = reminders.firstOrNull { it.courseId == courseId } ?: return null
+    val status = CourseReminderState(
+        enabled = reminder.enabled,
+        nextDueAt = reminder.state.nextDueAt,
+        now = now,
+    ).status(paused = courseId in pausedCourseIds)
+    return when (status) {
+        CourseReminderStatus.Due, is CourseReminderStatus.Next -> ContinueReminder(status, now)
+        CourseReminderStatus.Off, CourseReminderStatus.Muted -> null
+    }
 }
 
 private fun HomeData.known(courses: Map<String, Course>): List<EnrolledCourse> = enrollments.mapNotNull { snapshot ->

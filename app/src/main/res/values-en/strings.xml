@@ -632,6 +632,12 @@
     </plurals>
     <string name="home_continue_title">Pick up where you left off</string>
     <string name="home_next_module">Next: %1$s</string>
+    <string name="home_continue_reminder_due">Due today</string>
+    <!-- %1$s: "Today", "Tomorrow" or the capitalized date; %2$s: the time. -->
+    <string name="home_continue_reminder_next">%1$s · %2$s</string>
+    <string name="home_continue_reminder_due_description">due for review today</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. For TalkBack, without symbols. -->
+    <string name="home_continue_reminder_next_description">next reminder %1$s at %2$s</string>
     <string name="home_loading">Loading your courses</string>
     <string name="home_empty_title">You\'re not in any course yet</string>
     <string name="home_empty_body">Find one you like and start learning.</string>
@@ -665,7 +671,9 @@
     <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. -->
     <string name="reminder_course_next">Next reminder: %1$s · %2$s</string>
     <string name="reminder_today">today</string>
+    <string name="reminder_today_capitalized">Today</string>
     <string name="reminder_tomorrow">tomorrow</string>
+    <string name="reminder_tomorrow_capitalized">Tomorrow</string>
     <string name="reminder_course_due">It\'s time to practice this course.</string>
     <string name="reminder_course_muted">Muted while the course is paused.</string>
     <string name="reminder_permission_ask">Without permission we can\'t notify you. The reminder stays on: you\'ll see it on Home when it\'s time.</string>
