@@ -1,17 +1,21 @@
 package es.ulpgc.pamn.dominio.ui.screens.mycourses
 
 import android.content.ClipboardManager
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import es.ulpgc.pamn.dominio.course.Author
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseFilter
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseItem
@@ -60,6 +65,7 @@ class ScreenMyCoursesTest {
         title: String,
         moduleCount: Int = 10,
         version: Int = 1,
+        rating: CourseRating = CourseRating.NONE,
     ) = CourseSummary(
         id = id,
         version = version,
@@ -70,6 +76,7 @@ class ScreenMyCoursesTest {
         language = "es",
         tags = emptyList(),
         moduleCount = moduleCount,
+        rating = rating,
     )
 
     private fun draft(
@@ -296,6 +303,158 @@ class ScreenMyCoursesTest {
         composeRule.onNodeWithText("Ver motivos").performClick()
 
         assertEquals(listOf(rejectedItem), openedReports)
+    }
+
+    // --- Valoración real en tarjetas ---
+
+    @Test
+    fun published_card_with_ratings_exposes_spoken_description_without_star_symbol() {
+        val ratedItem = AuthorCourseItem(
+            published = summary(
+                id = "c-rated",
+                title = "Kotlin para Android",
+                rating = CourseRating(average = 4.6, count = 12),
+            ),
+        )
+        showInSpanish(
+            MyCoursesUiState(
+                items = listOf(ratedItem),
+                allCount = 1,
+                counts = listOf(ratedItem).countByFilter(),
+            ),
+        )
+
+        composeRule.onNodeWithContentDescription("4,6 de 5 estrellas, 12 valoraciones")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Sin valoraciones").assertDoesNotExist()
+        composeRule.onNode(hasText("★", substring = true)).assertDoesNotExist()
+        composeRule.onNode(hasContentDescription("★", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun published_card_with_single_rating_uses_singular_spoken_description() {
+        val singleRated = AuthorCourseItem(
+            published = summary(
+                id = "c-one",
+                title = "Arquitectura limpia",
+                rating = CourseRating(average = 5.0, count = 1),
+            ),
+        )
+        showInSpanish(
+            MyCoursesUiState(
+                items = listOf(singleRated),
+                allCount = 1,
+                counts = listOf(singleRated).countByFilter(),
+            ),
+        )
+
+        composeRule.onNodeWithContentDescription("5 de 5 estrellas, 1 valoración")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun published_card_without_ratings_shows_no_ratings() {
+        val unrated = AuthorCourseItem(
+            published = summary(
+                id = "c-none",
+                title = "Seguridad móvil",
+                rating = CourseRating.NONE,
+            ),
+        )
+        showInSpanish(
+            MyCoursesUiState(
+                items = listOf(unrated),
+                allCount = 1,
+                counts = listOf(unrated).countByFilter(),
+            ),
+        )
+
+        composeRule.onNodeWithText("Sin valoraciones").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("estrellas", substring = true))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun published_card_with_positive_count_and_null_or_nan_average_shows_no_ratings() {
+        val nullAverage = AuthorCourseItem(
+            published = summary(
+                id = "c-null",
+                title = "Media nula",
+                rating = CourseRating(average = null, count = 3),
+            ),
+        )
+        val nanAverage = AuthorCourseItem(
+            published = summary(
+                id = "c-nan",
+                title = "Media inválida",
+                rating = CourseRating(average = Double.NaN, count = 4),
+            ),
+        )
+        composeRule.setContentInSpanish {
+            GradusTheme {
+                Column {
+                    AuthorCourseCard(item = nullAverage, actions = MyCoursesActions())
+                    AuthorCourseCard(item = nanAverage, actions = MyCoursesActions())
+                }
+            }
+        }
+
+        composeRule.onAllNodesWithText("Sin valoraciones").assertCountEquals(2)
+        composeRule.onNode(hasContentDescription("estrellas", substring = true))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun published_card_with_v2_draft_still_displays_published_rating() {
+        val item = AuthorCourseItem(
+            published = summary(
+                id = "c-v2",
+                title = "Programación funcional",
+                version = 2,
+                rating = CourseRating(average = 4.3, count = 8),
+            ),
+            draft = draft(
+                id = "d-v2",
+                title = "Programación funcional",
+                status = DraftStatus.Accepted(),
+                moduleCount = 12,
+                targetCourseId = "c-v2",
+            ),
+        )
+        showInSpanish(
+            MyCoursesUiState(
+                items = listOf(item),
+                allCount = 1,
+                counts = listOf(item).countByFilter(),
+            ),
+        )
+
+        composeRule.onNodeWithText("Publicada: versión 2").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("4,3 de 5 estrellas, 8 valoraciones")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun unpublished_draft_card_does_not_show_rating_line() {
+        val draftOnly = AuthorCourseItem(
+            draft = draft(
+                id = "d-only",
+                title = "Borrador nuevo",
+                status = DraftStatus.Accepted(),
+            ),
+        )
+        showInSpanish(
+            MyCoursesUiState(
+                items = listOf(draftOnly),
+                allCount = 1,
+                counts = listOf(draftOnly).countByFilter(),
+            ),
+        )
+
+        composeRule.onNodeWithText("Borrador nuevo").assertIsDisplayed()
+        composeRule.onNodeWithText("Sin valoraciones").assertDoesNotExist()
+        composeRule.onNode(hasContentDescription("estrellas", substring = true))
+            .assertDoesNotExist()
     }
 
     // --- Selector desplegable de filtro ---
@@ -612,5 +771,53 @@ class ScreenMyCoursesTest {
             .assertIsDisplayed()
         composeRule.onNodeWithText("Discard").assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").assertIsDisplayed()
+    }
+
+    @Test
+    fun published_card_ratings_in_english() {
+        val items = listOf(
+            AuthorCourseItem(
+                published = summary(
+                    id = "c-en-rated",
+                    title = "Kotlin for Android",
+                    rating = CourseRating(average = 4.6, count = 12),
+                ),
+            ),
+            AuthorCourseItem(
+                published = summary(
+                    id = "c-en-one",
+                    title = "Clean Architecture",
+                    rating = CourseRating(average = 5.0, count = 1),
+                ),
+            ),
+            AuthorCourseItem(
+                published = summary(
+                    id = "c-en-none",
+                    title = "Mobile Security",
+                    rating = CourseRating.NONE,
+                ),
+            ),
+        )
+        composeRule.setContentInEnglish {
+            GradusTheme {
+                ScreenMyCourses(
+                    state = MyCoursesUiState(
+                        items = items,
+                        allCount = items.size,
+                        counts = items.countByFilter(),
+                    ),
+                    actions = MyCoursesActions(),
+                )
+            }
+        }
+
+        scrollToText("Kotlin for Android")
+        composeRule.onNodeWithContentDescription("4.6 out of 5 stars, 12 ratings")
+            .assertIsDisplayed()
+        scrollToText("Clean Architecture")
+        composeRule.onNodeWithContentDescription("5 out of 5 stars, 1 rating")
+            .assertIsDisplayed()
+        scrollToText("Mobile Security")
+        composeRule.onNodeWithText("No ratings").assertIsDisplayed()
     }
 }

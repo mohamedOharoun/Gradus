@@ -2,7 +2,7 @@
 
 Rama: `dev/my-courses-polish` (desde `develop` en `8f4474b`, `v1.0`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **en curso — Paso 1 cerrado; pendiente de empezar el Paso 2** (2026-12-20).
+Estado: **en curso — Pasos 1 y 2a cerrados; pendiente implementar el Paso 2b** (2026-12-20).
 
 Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cerrada), [`valoraciones-app.md`](valoraciones-app.md) (pestaña Opiniones y componentes de valoración), [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (deuda II.3.2), [`../especificacion.md`](../especificacion.md) (§5) y [`../../backend/docs/especificacion-cursos-v1.md`](../../backend/docs/especificacion-cursos-v1.md) (formato v1).
 
@@ -12,10 +12,10 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** Paso 1 cerrado en `dev/my-courses-polish`: `AuthorCourseCard.kt` dividido en 4 ficheros (153/142/105/197 l.), sin cambio de comportamiento.
-- **Decisiones D1–D4 sin cambios:** valoración real desde `item.published?.rating`, botón «Ver opiniones» a `DetailTab.OPINIONS` y guía real de IA con *prompt* copiable (`LocalClipboard` + `ClipEntry`).
+- **Dónde estamos (2026-12-20):** Paso 1 cerrado (`AuthorCourseCard.kt` dividido en 4 ficheros). Paso 2a cerrado: valoración real en la tarjeta con `visibleAverage`, `myCoursesRatingDescription` (TalkBack sin `★`) y `AuthorCourseMetrics`/`CourseMetricsLine` eliminados.
+- **Decisiones D1–D4 sin cambios.**
 - **Pendiente de permiso explícito:** `PlaceholderScreen.kt` y `placeholder_note` (Paso 3, `AGENTS.md` §9).
-- **Siguiente:** Paso 2, propuesta del Implementador (valoración + «Ver opiniones», con posible división 2a/2b).
+- **Siguiente:** implementar 2b según la propuesta ya aprobada (`onOpenOpinions` con `item.published.id`, `Route.CourseDetail(openOpinions)`, `initialDetailTab` en `DetailTab.kt` con test JVM en `detail`).
 
 ---
 
@@ -132,7 +132,8 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 
 - **2026-12-20:** Documento de tarea creado en `dev/my-courses-polish` (`8f4474b`). Decisiones D1–D4 cerradas; sin código modificado todavía.
 - **2026-12-20:** **Paso 1 — revisado y aprobado (2026-12-20).** Refactor de `AuthorCourseCard.kt` (534 → 153 l.) sin cambios de comportamiento ni firmas públicas: extraídos `AuthorCourseBody.kt` (142 l., con su `Column` original y `modifier: Modifier = Modifier`), `AuthorCourseActionsRow.kt` (105 l., con `modifier: Modifier = Modifier`) y `AuthorCourseCardPreviews.kt` (197 l., solo llamadas a `AuthorCourseCard`). `CourseMetricsLine` intacto (se borra en Paso 2).
+- **2026-12-20:** **Paso 2a — revisado y aprobado (2026-12-20).** Valoración real en `AuthorCourseCard` (`AuthorCourseRatingLine` según `rating.visibleAverage`, TalkBack sin `★` vía `CourseRating.myCoursesRatingDescription()`), eliminación de `AuthorCourseMetrics`/`CourseMetricsLine`, `@LightDarkPreviews` y tests JVM/instrumentados (ES/EN).
 
 ## Siguiente paso
 
-Empezar el **Paso 2**: el Orquestador genera el prompt del Implementador para la propuesta de valoraciones y «Ver opiniones».
+Implementar el Paso 2b (propuesta ya aprobada) y pasarlo a revisión.

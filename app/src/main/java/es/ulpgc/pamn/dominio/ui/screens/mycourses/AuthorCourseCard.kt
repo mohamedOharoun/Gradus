@@ -24,11 +24,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import es.ulpgc.pamn.dominio.R
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseItem
 import es.ulpgc.pamn.dominio.course.publication.CourseDraft
 import es.ulpgc.pamn.dominio.course.publication.DraftStatus
+import es.ulpgc.pamn.dominio.ui.components.courseRatingCountText
+import es.ulpgc.pamn.dominio.ui.components.valueText
 import es.ulpgc.pamn.dominio.ui.text.asString
 import es.ulpgc.pamn.dominio.ui.theme.GradusTheme
 
@@ -39,7 +45,6 @@ fun AuthorCourseCard(
     item: AuthorCourseItem,
     actions: MyCoursesActions,
     modifier: Modifier = Modifier,
-    metrics: AuthorCourseMetrics? = null,
 ) {
     val draft = item.draft
     val status = draft?.status
@@ -71,8 +76,11 @@ fun AuthorCourseCard(
                 draft = draft,
                 onRequestDiscard = actions.onRequestDiscard,
             )
-            CourseMetricsLine(metrics)
-            if (draft == null) Spacer(Modifier.height(6.dp))
+            item.published?.let { published ->
+                if (draft == null) Spacer(Modifier.height(6.dp))
+                AuthorCourseRatingLine(rating = published.rating)
+                Spacer(Modifier.height(6.dp))
+            }
             AuthorCourseBody(item = item, status = status)
             if (hasActions) {
                 Spacer(Modifier.height(10.dp))
@@ -146,8 +154,48 @@ private fun statusBadgeColors(status: DraftStatus?): Pair<Color, Color> = when (
         MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
 }
 
-// Hueco reservado para futuras métricas de estudiantes/valoración: no dibuja nada cuando es null.
+// Línea de valoración real del curso publicado: «★ 4,6 (12)» o «Sin valoraciones».
+// Decide siempre por `visibleAverage` (igual que CourseMetaLine) y sustituye la semántica por una
+// frase hablada natural para que TalkBack no lea «★» ni paréntesis.
 @Composable
-private fun CourseMetricsLine(metrics: AuthorCourseMetrics?) {
-    if (metrics == null) return
+private fun AuthorCourseRatingLine(
+    rating: CourseRating,
+    modifier: Modifier = Modifier,
+) {
+    when (val average = rating.visibleAverage) {
+        null -> Text(
+            text = stringResource(R.string.course_no_ratings),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier,
+        )
+        else -> {
+            val description = rating.myCoursesRatingDescription().asString()
+            Row(
+                modifier = modifier.clearAndSetSemantics {
+                    contentDescription = description
+                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_star),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                )
+                Text(
+                    text = average.valueText().asString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = courseRatingCountText(rating.count).asString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }

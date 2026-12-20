@@ -2,6 +2,7 @@ package es.ulpgc.pamn.dominio.ui.screens.mycourses
 
 import es.ulpgc.pamn.dominio.R
 import es.ulpgc.pamn.dominio.course.Author
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseFilter
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseItem
@@ -15,8 +16,11 @@ import es.ulpgc.pamn.dominio.course.publication.PendingNotice
 import es.ulpgc.pamn.dominio.course.publication.ReportTextLabels
 import es.ulpgc.pamn.dominio.ui.text.StringResolver
 import es.ulpgc.pamn.dominio.ui.text.UiText
+import es.ulpgc.pamn.dominio.ui.text.resolve
+import java.util.Locale
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -142,6 +146,72 @@ class MyCoursesTextsTest {
     @Test
     fun `published version text includes version number`() {
         assertEquals(UiText.of(R.string.my_courses_published_version, 3), publishedVersionText(3))
+    }
+
+    // --- myCoursesRatingDescription ---
+
+    @Test
+    fun `rating description formats decimal average with multiple ratings and no star symbol`() {
+        val description = CourseRating(average = 4.6, count = 12).myCoursesRatingDescription()
+
+        assertEquals(
+            UiText.of(
+                R.string.my_courses_rating_description,
+                UiText.of(R.string.opinion_stars_description, 4.6),
+                UiText.plural(R.plurals.opinion_ratings_count, 12),
+            ),
+            description,
+        )
+        val spoken = description.resolve(ratingSpanishResolver)
+        assertEquals("4.6 de 5 estrellas, 12 valoraciones", spoken)
+        assertFalse(spoken.contains("★"))
+    }
+
+    @Test
+    fun `rating description uses singular and whole stars for one rating with integer average`() {
+        val description = CourseRating(average = 5.0, count = 1).myCoursesRatingDescription()
+
+        assertEquals(
+            UiText.of(
+                R.string.my_courses_rating_description,
+                UiText.of(R.string.opinion_stars_description_whole, 5),
+                UiText.plural(R.plurals.opinion_ratings_count, 1),
+            ),
+            description,
+        )
+        val spoken = description.resolve(ratingSpanishResolver)
+        assertEquals("5 de 5 estrellas, 1 valoración", spoken)
+        assertFalse(spoken.contains("★"))
+    }
+
+    @Test
+    fun `rating description omits decimal zero for whole average with multiple ratings`() {
+        val description = CourseRating(average = 4.0, count = 4).myCoursesRatingDescription()
+
+        val spoken = description.resolve(ratingSpanishResolver)
+        assertEquals("4 de 5 estrellas, 4 valoraciones", spoken)
+        assertFalse(spoken.contains("★"))
+    }
+
+    @Test
+    fun `rating description returns no ratings for empty rating without star symbol`() {
+        val description = CourseRating.NONE.myCoursesRatingDescription()
+
+        assertEquals(UiText.of(R.string.course_no_ratings), description)
+        val spoken = description.resolve(ratingSpanishResolver)
+        assertEquals("Sin valoraciones", spoken)
+        assertFalse(spoken.contains("★"))
+    }
+
+    @Test
+    fun `rating description returns no ratings when count is positive but average is null or NaN`() {
+        val nullAverage = CourseRating(average = null, count = 3).myCoursesRatingDescription()
+        val nanAverage = CourseRating(average = Double.NaN, count = 5).myCoursesRatingDescription()
+
+        assertEquals(UiText.of(R.string.course_no_ratings), nullAverage)
+        assertEquals(UiText.of(R.string.course_no_ratings), nanAverage)
+        assertEquals("Sin valoraciones", nullAverage.resolve(ratingSpanishResolver))
+        assertEquals("Sin valoraciones", nanAverage.resolve(ratingSpanishResolver))
     }
 
     // --- PendingAction & PendingNotice ---
@@ -270,6 +340,27 @@ class MyCoursesTextsTest {
         status = status,
         updatedAt = instant,
     )
+
+    private val ratingSpanishResolver = object : StringResolver {
+        override fun string(id: Int, args: List<Any>): String {
+            val template = when (id) {
+                R.string.course_no_ratings -> "Sin valoraciones"
+                R.string.my_courses_rating_description -> "%1\$s, %2\$s"
+                R.string.opinion_stars_description -> "%1\$.1f de 5 estrellas"
+                R.string.opinion_stars_description_whole -> "%1\$d de 5 estrellas"
+                else -> error("Unexpected string resource id: $id")
+            }
+            return String.format(Locale.US, template, *args.toTypedArray())
+        }
+
+        override fun plural(id: Int, count: Int, args: List<Any>): String {
+            val (one, other) = when (id) {
+                R.plurals.opinion_ratings_count -> "%1\$d valoración" to "%1\$d valoraciones"
+                else -> error("Unexpected plural resource id: $id")
+            }
+            return String.format(Locale.US, if (count == 1) one else other, *args.toTypedArray())
+        }
+    }
 
     private class FakeStringResolver(private val strings: Map<Int, String>) : StringResolver {
         override fun string(id: Int, args: List<Any>): String =

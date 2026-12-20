@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import es.ulpgc.pamn.dominio.course.Author
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.CourseSummary
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseItem
 import es.ulpgc.pamn.dominio.course.publication.CourseDraft
@@ -30,6 +31,7 @@ private fun previewSummary(
     title: String,
     moduleCount: Int,
     version: Int = 1,
+    rating: CourseRating = CourseRating.NONE,
 ) = CourseSummary(
     id = id,
     version = version,
@@ -40,6 +42,7 @@ private fun previewSummary(
     language = "es",
     tags = emptyList(),
     moduleCount = moduleCount,
+    rating = rating,
 )
 
 private fun previewDraft(
@@ -79,7 +82,12 @@ private val previewWarningsReport = CourseReport(
 private fun AuthorCourseCardPrimaryStatesPreview() {
     val items = listOf(
         AuthorCourseItem(
-            published = previewSummary(id = "c-1", title = "Kotlin para Android", moduleCount = 18),
+            published = previewSummary(
+                id = "c-1",
+                title = "Kotlin para Android",
+                moduleCount = 18,
+                rating = CourseRating(average = 4.6, count = 12),
+            ),
         ),
         AuthorCourseItem(
             draft = previewDraft(
@@ -148,6 +156,7 @@ private fun AuthorCourseCardVariantsPreview() {
                 title = "Programación funcional",
                 moduleCount = 10,
                 version = 2,
+                rating = CourseRating(average = 4.3, count = 8),
             ),
             draft = previewDraft(
                 id = "d-5",
@@ -181,6 +190,65 @@ private fun AuthorCourseCardVariantsPreview() {
                 moduleCount = 20,
                 status = DraftStatus.Rejected(DraftRejection.IdenticalToLatest),
                 targetCourseId = "c-3",
+            ),
+        ),
+    )
+    GradusTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items.forEach { AuthorCourseCard(item = it, actions = MyCoursesActions()) }
+            }
+        }
+    }
+}
+
+// Casos de valoración en tarjeta: varias valoraciones, 1 valoración, sin valoraciones y
+// curso publicado con borrador de nueva versión encima.
+@LightDarkPreviews
+@Composable
+private fun AuthorCourseCardRatingsPreview() {
+    val items = listOf(
+        AuthorCourseItem(
+            published = previewSummary(
+                id = "c-rated",
+                title = "Kotlin para Android",
+                moduleCount = 18,
+                rating = CourseRating(average = 4.6, count = 12),
+            ),
+        ),
+        AuthorCourseItem(
+            published = previewSummary(
+                id = "c-one",
+                title = "Arquitectura limpia",
+                moduleCount = 9,
+                rating = CourseRating(average = 5.0, count = 1),
+            ),
+        ),
+        AuthorCourseItem(
+            published = previewSummary(
+                id = "c-none",
+                title = "Seguridad móvil",
+                moduleCount = 6,
+                rating = CourseRating.NONE,
+            ),
+        ),
+        AuthorCourseItem(
+            published = previewSummary(
+                id = "c-v2",
+                title = "Programación funcional",
+                moduleCount = 10,
+                version = 2,
+                rating = CourseRating(average = 4.3, count = 8),
+            ),
+            draft = previewDraft(
+                id = "d-v2",
+                title = "Programación funcional",
+                moduleCount = 12,
+                status = DraftStatus.Accepted(),
+                targetCourseId = "c-v2",
             ),
         ),
     )

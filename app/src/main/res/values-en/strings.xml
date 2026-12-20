@@ -449,6 +449,7 @@
     <string name="my_courses_status_pending">Pending</string>
     <string name="my_courses_status_rejected">Rejected</string>
     <string name="my_courses_published_version">Published: version %1$d</string>
+    <string name="my_courses_rating_description">%1$s, %2$s</string>
     <string name="my_courses_ready_to_publish">Ready to publish</string>
     <string name="my_courses_ready_with_modules">Ready to publish · %1$s</string>
     <string name="my_courses_pending_validating">Will be validated when back online.</string>

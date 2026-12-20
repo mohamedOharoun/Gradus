@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.ui.screens.mycourses
 
 import es.ulpgc.pamn.dominio.R
+import es.ulpgc.pamn.dominio.course.CourseRating
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseFilter
 import es.ulpgc.pamn.dominio.course.publication.AuthorCourseItem
 import es.ulpgc.pamn.dominio.course.publication.DraftRejection
@@ -8,6 +9,8 @@ import es.ulpgc.pamn.dominio.course.publication.DraftStatus
 import es.ulpgc.pamn.dominio.course.publication.PendingAction
 import es.ulpgc.pamn.dominio.course.publication.PendingNotice
 import es.ulpgc.pamn.dominio.course.publication.ReportTextLabels
+import es.ulpgc.pamn.dominio.ui.components.ratingsCountText
+import es.ulpgc.pamn.dominio.ui.components.starsDescription
 import es.ulpgc.pamn.dominio.ui.text.StringResolver
 import es.ulpgc.pamn.dominio.ui.text.UiText
 import es.ulpgc.pamn.dominio.ui.text.resolve
@@ -57,6 +60,17 @@ fun readySubtitle(moduleCount: Int?): UiText =
 // «Publicada: versión 2» cuando un curso publicado tiene además un borrador de nueva versión.
 fun publishedVersionText(version: Int): UiText =
     UiText.of(R.string.my_courses_published_version, version)
+
+// Descripción accesible (TalkBack) de la valoración del curso publicado: «4,6 de 5 estrellas,
+// 12 valoraciones», «5 de 5 estrellas, 1 valoración» o «Sin valoraciones» (sin leer «★»).
+fun CourseRating.myCoursesRatingDescription(): UiText = when (val average = visibleAverage) {
+    null -> UiText.of(R.string.course_no_ratings)
+    else -> UiText.of(
+        R.string.my_courses_rating_description,
+        average.starsDescription(),
+        ratingsCountText(count),
+    )
+}
 
 fun PendingAction.toText(): UiText = when (this) {
     PendingAction.VALIDATING -> UiText.of(R.string.my_courses_pending_validating)
