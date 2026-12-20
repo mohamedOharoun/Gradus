@@ -13,17 +13,23 @@ import es.ulpgc.pamn.dominio.course.CourseOutcome
 import es.ulpgc.pamn.dominio.course.Module
 import es.ulpgc.pamn.dominio.course.ModuleState
 import es.ulpgc.pamn.dominio.course.masteredCount
+import es.ulpgc.pamn.dominio.course.progress.CoursePauseStore
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.ModuleTap
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.studyAccess
 import es.ulpgc.pamn.dominio.course.progress.tapModule
+import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
 import es.ulpgc.pamn.dominio.course.statesFor
 import es.ulpgc.pamn.dominio.notes.InMemoryNotesStore
 import es.ulpgc.pamn.dominio.notes.NotesStore
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 // Lo que pinta la pantalla del camino. Inmutable: cada cambio es una copia nueva (copy).
 data class CourseUiState(
@@ -40,6 +46,8 @@ data class CourseUiState(
     val noteCounts: Map<String, Int> = emptyMap(),
     // Módulo cuyas notas hay que abrir (evento, como practiceToOpen: se borra con onNotesOpened).
     val notesToOpen: String? = null,
+    // Píldora bajo la barra de progreso (pausa o próximo recordatorio); null si no aplica.
+    val headerPill: CourseHeaderPill? = null,
 ) {
     val states: Map<String, ModuleState> get() = course.statesFor(mastered)
     val masteredCount: Int get() = course.masteredCount(mastered)
@@ -76,16 +84,44 @@ sealed interface CourseNotice {
     data object NotEnrolled : CourseNotice
 }
 
-// Descarga el curso de la ruta y escucha el progreso, la inscripción y las notas: al dominar un
-// módulo, inscribirse o guardar una nota, el camino se actualiza solo. Recibe los puertos por
-// constructor (no sabe si hay HTTP ni dónde se guarda nada).
+// Última foto combinada de los almacenes, para que onResume() recalcule la píldora con la hora actual
+// sin volver a descargar el curso (mismo mecanismo que HomeViewModel).
+private data class CourseSnapshot(
+    val course: Course,
+    val mastered: Set<String>,
+    val enrolled: Boolean,
+    val counts: Map<String, Int>,
+    val paused: Boolean,
+    val reminder: CourseReminder?,
+)
+
+// Valores por defecto inofensivos para previews y tests que no usan pausas ni recordatorios:
+// emiten de inmediato para que combine nunca se quede esperando en Loading.
+private object NoPausesStore : CoursePauseStore {
+    override fun paused(courseId: String): Flow<Boolean> = flowOf(false)
+    override fun pausedCourseIds(): Flow<Set<String>> = flowOf(emptySet())
+    override suspend fun setPaused(courseId: String, paused: Boolean) = Unit
+}
+
+private object NoRemindersStore : ReminderStore {
+    override fun reminders(): Flow<List<CourseReminder>> = flowOf(emptyList())
+    override fun reminder(courseId: String): Flow<CourseReminder?> = flowOf(null)
+    override suspend fun update(courseId: String, change: (CourseReminder?) -> CourseReminder?) = Unit
+}
+
+// Descarga el curso de la ruta y escucha el progreso, la inscripción, las notas, la pausa y el
+// recordatorio: cualquier cambio actualiza el camino solo. Recibe los puertos por constructor
+// (patrón Strategy / inyección de dependencias).
 class CourseViewModel(
     private val courseId: String,
     private val gateway: CourseGateway,
     private val progress: ProgressStore,
     private val enrollment: EnrollmentStore,
-    // Por defecto, sin notas (previews y pruebas que no las usan).
+    // Por defecto, sin notas, sin pausa ni recordatorio (previews y pruebas que no los usan).
     private val notes: NotesStore = InMemoryNotesStore(),
+    private val pauses: CoursePauseStore = NoPausesStore,
+    private val reminders: ReminderStore = NoRemindersStore,
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
 
     companion object {
@@ -94,9 +130,12 @@ class CourseViewModel(
             gateway: CourseGateway,
             progress: ProgressStore,
             enrollment: EnrollmentStore,
-            notes: NotesStore = InMemoryNotesStore(),
+            notes: NotesStore,
+            pauses: CoursePauseStore,
+            reminders: ReminderStore,
+            clock: Clock,
         ) = viewModelFactory {
-            initializer { CourseViewModel(courseId, gateway, progress, enrollment, notes) }
+            initializer { CourseViewModel(courseId, gateway, progress, enrollment, notes, pauses, reminders, clock) }
         }
     }
 
@@ -105,8 +144,17 @@ class CourseViewModel(
 
     private var loading: Job? = null
 
+    // Últimos datos pintados; null mientras carga o hay problema. onResume() los repubica con clock.now().
+    private var latest: CourseSnapshot? = null
+
     init {
         load()
+    }
+
+    // Al volver al curso (p. ej. desde la ficha), recalcula la píldora con la hora actual por si el
+    // recordatorio venció mientras no se veía la pantalla. Nunca vuelve a descargar el curso.
+    fun onResume() {
+        latest?.let(::publish)
     }
 
     fun onRetry() {
@@ -144,6 +192,7 @@ class CourseViewModel(
 
     private fun load() {
         loading?.cancel()
+        latest = null
         state = CourseScreenState.Loading
         loading = viewModelScope.launch {
             when (val outcome = gateway.course(courseId)) {
@@ -153,21 +202,37 @@ class CourseViewModel(
         }
     }
 
-    // combine emite cuando cambia cualquiera de los tres, con el último valor de todos (y no emite
-    // hasta tener los tres: mientras, sigue Loading). collect se queda escuchando mientras viva el
-    // ViewModel, conservando el aviso, la hoja o el evento pendiente que hubiera.
+    // combine emite cuando cambia cualquiera de los cinco almacenes (y no emite hasta tener los cinco;
+    // todos los almacenes emiten de inmediato, así que no se queda en Loading).
     private suspend fun showWithProgress(course: Course) {
         combine(
             progress.mastered(course.id),
             enrollment.enrolled(course.id),
             notes.counts(course.id),
-        ) { mastered, enrolled, counts -> Triple(mastered, enrolled, counts) }
-            .collect { (mastered, enrolled, counts) ->
-                val previous = (state as? CourseScreenState.Ready)?.ui
-                val ui = previous?.copy(mastered = mastered, enrolled = enrolled, noteCounts = counts)
-                    ?: CourseUiState(course, mastered, enrolled = enrolled, noteCounts = counts)
-                state = CourseScreenState.Ready(ui)
-            }
+            pauses.paused(course.id),
+            reminders.reminder(course.id),
+        ) { mastered, enrolled, counts, paused, reminder ->
+            CourseSnapshot(course, mastered, enrolled, counts, paused, reminder)
+        }.collect(::publish)
+    }
+
+    private fun publish(data: CourseSnapshot) {
+        latest = data
+        val pill = courseHeaderPillOf(data.course.id, data.reminder, data.paused, clock.now())
+        val previous = (state as? CourseScreenState.Ready)?.ui
+        val ui = previous?.copy(
+            mastered = data.mastered,
+            enrolled = data.enrolled,
+            noteCounts = data.counts,
+            headerPill = pill,
+        ) ?: CourseUiState(
+            course = data.course,
+            mastered = data.mastered,
+            enrolled = data.enrolled,
+            noteCounts = data.counts,
+            headerPill = pill,
+        )
+        state = CourseScreenState.Ready(ui)
     }
 
     private inline fun updateReady(change: (CourseUiState) -> CourseUiState) {

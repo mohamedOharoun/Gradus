@@ -7,6 +7,9 @@ import es.ulpgc.pamn.dominio.course.ModuleState
 import es.ulpgc.pamn.dominio.course.progress.EnrollmentStore
 import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
+import es.ulpgc.pamn.dominio.course.reminder.InMemoryReminderStore
+import es.ulpgc.pamn.dominio.notes.InMemoryNotesStore
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -192,8 +195,16 @@ class CourseViewModelGateTest {
     @Test
     fun `the factory builds a view model that uses the given stores`() = runTest {
         val store = enrolledWithNodesMastered()
-        val viewModel = CourseViewModel.factory(gateCourse.id, FakeCourseGateway(listOf(gateCourse)), store, store)
-            .create(CourseViewModel::class.java, MutableCreationExtras())
+        val viewModel = CourseViewModel.factory(
+            courseId = gateCourse.id,
+            gateway = FakeCourseGateway(listOf(gateCourse)),
+            progress = store,
+            enrollment = store,
+            notes = InMemoryNotesStore(),
+            pauses = store,
+            reminders = InMemoryReminderStore(InMemorySessionStore()),
+            clock = Clock.System,
+        ).create(CourseViewModel::class.java, MutableCreationExtras())
         runCurrent()
         assertTrue(viewModel.ui().enrolled)
         assertEquals(setOf("a"), viewModel.ui().mastered)

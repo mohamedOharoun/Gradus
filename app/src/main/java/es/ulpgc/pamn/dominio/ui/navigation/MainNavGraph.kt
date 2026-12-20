@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,6 +32,7 @@ import es.ulpgc.pamn.dominio.ui.screens.exercise.PhotoStepUi
 import es.ulpgc.pamn.dominio.ui.screens.exercise.ScreenExercise
 import es.ulpgc.pamn.dominio.ui.screens.search.SearchViewModel
 import es.ulpgc.pamn.dominio.ui.screens.search.actions
+import kotlin.time.Clock
 
 // Grafo anidado de las pantallas con sesión (docs/tareas/barra-navegacion.md).
 // Va en su propio fichero para que GradusNavHost solo tenga que llamar a mainGraph(...).
@@ -89,10 +91,21 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
             val route = entry.toRoute<Route.Course>()
             val courseViewModel: CourseViewModel = viewModel(
                 factory = CourseViewModel.factory(
-                    route.courseId, AppContainer.courseGateway, AppContainer.progressStore,
-                    AppContainer.enrollmentStore, AppContainer.notesStore,
+                    courseId = route.courseId,
+                    gateway = AppContainer.courseGateway,
+                    progress = AppContainer.progressStore,
+                    enrollment = AppContainer.enrollmentStore,
+                    notes = AppContainer.notesStore,
+                    pauses = AppContainer.coursePauseStore,
+                    reminders = AppContainer.reminderStore,
+                    clock = Clock.System,
                 ),
             )
+            // Al volver al camino (p. ej. desde la ficha), se recalcula la píldora con la hora actual.
+            LifecycleResumeEffect(courseViewModel) {
+                courseViewModel.onResume()
+                onPauseOrDispose {}
+            }
             // «Estudiar» / «Repasar» en la hoja del módulo: se abre su práctica y se borra el evento.
             val practiceToOpen = (courseViewModel.state as? CourseScreenState.Ready)?.ui?.practiceToOpen
             practiceToOpen?.let { moduleId ->
@@ -115,6 +128,7 @@ fun NavGraphBuilder.mainGraph(navController: NavController) {
                     onModuleClick = courseViewModel::onModuleClick,
                     onNoticeShown = courseViewModel::onNoticeShown,
                     onBack = dropUnlessResumed { navController.popBackStack() },
+                    onOpenDetail = dropUnlessResumed { navController.navigate(Route.CourseDetail(route.courseId)) },
                     onRetry = courseViewModel::onRetry,
                     sheet = ModuleSheetActions(
                         onStudy = courseViewModel::onStudy,

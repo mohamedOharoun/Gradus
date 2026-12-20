@@ -682,4 +682,14 @@
     <string name="reminder_open_settings">Open settings</string>
     <!-- Date of a reminder in another year: "January 5, 2028". No translatable="false": each language has its own order. -->
     <string name="reminder_date_year_pattern">MMMM d, yyyy</string>
+
+    <!-- Course path header: info button and status pill (mejoras-recordatorios.md, step 3). -->
+    <string name="course_info_description">Course info</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. -->
+    <string name="course_header_reminder_next">Reminder: %1$s · %2$s</string>
+    <string name="course_header_reminder_due">Reminder: due today</string>
+    <string name="course_header_pill_paused_description">Course paused. Open course info</string>
+    <string name="course_header_pill_due_description">Reminder due today. Open course info</string>
+    <!-- %1$s: "today", "tomorrow" or the date; %2$s: the time. For TalkBack, without symbols. -->
+    <string name="course_header_pill_next_description">Reminder %1$s at %2$s. Open course info</string>
 </resources>

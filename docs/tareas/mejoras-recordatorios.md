@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-ux` (desde `develop` en `497e3a4`, tras integrar `dev/my-courses-polish`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **Pasos 1-2 hechos y revisados; pendiente de empezar el Paso 3** (2026-12-20).
+Estado: **Pasos 1-3 hechos y revisados; pendiente de empezar el Paso 4** (2026-12-20).
 
 Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejoras futuras»), [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (deudas II.3.5 y II.3.6), [`../especificacion.md`](../especificacion.md) (§4.7 y §5).
 
@@ -12,11 +12,12 @@ Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejo
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** Pasos 1 y 2 revisados y aprobados (el 1 con commit `e9c94ae`; el 2 sin commit aún, lo hacen los estudiantes). JVM 116/116, Lint 0 errores.
-- **Decisiones vigentes (Pasos 3-4):** D3 camino: botón `ⓘ` + píldora (`Pausado ›` / `Recordatorio: … ›` / oculta si desactivado, ≥ 48 dp). D4 ficha: campana + «Cambiar en Ajustes ›» y cabecera «✓ Completado». «Tus cursos» no cambia.
-- **Reutilizable del Paso 2:** `ContinueReminder` / `continueReminderOf` (`HomeUiBuilder.kt`), `reminderDayText(capitalized)`, claves `home_continue_reminder_*` y `reminder_today/tomorrow_capitalized`, `ic_notifications.xml`. Para filas con etiqueta, `FlowRow` + `SpaceBetween` (no `weight` doble).
-- **Riesgos Paso 3:** `ic_info.xml` lo generan los estudiantes (sin recurso sin usar: se añade ahí); `CourseViewModel` sin valores por defecto en `factory`; `LifecycleResumeEffect` en `MainNavGraph.kt`; probar letra 2×.
-- **Siguiente paso:** Paso 3 — propuesta del Implementador (botón `ⓘ` + píldora en el camino).
+- **Dónde estamos (2026-12-20):** Pasos 1-3 revisados y aprobados (Paso 1 `e9c94ae`, Paso 2 `1111f96`, Paso 3 sin commit: lo hacen los estudiantes). JVM `course.*` 62/62, Lint 0 errores.
+- **Decisión vigente (Paso 4), D4 ficha:** campana `ic_notifications` + «Lo calcula tu método de repaso · Cambiar en Ajustes ›» y cabecera «✓ Completado» al 100 % (sin cambiar «Ir al curso →»).
+- **Reutilizable:** `CircleIconButton` (`FormTopBar.kt`, 44/48 dp); `ic_notifications.xml`; patrón de semántica de `CourseHeaderStatusPill`: `Box` ≥ 48 dp con `clickable(interactionSource, indication = null, role = Button)` + `semantics { contentDescription = frase }` (sin `clearAndSetSemantics`, los hijos siguen en el árbol sin fusionar para los tests) y `interactionSource` (con `remember`) compartido con la `Surface` visible vía `clip(shape).indication(interactionSource, ripple())`.
+- **Riesgos Paso 4:** `navigateToTab(TopLevelDestination.SETTINGS)` desde la ficha; enlace «Cambiar en Ajustes» ≥ 48 dp con frase TalkBack sin símbolos; `isCompleted` con 0/0 módulos (no debe dar «Completado»).
+- **Pendiente para el Paso 5:** contraste 4.29 preexistente en `course_progress` de `CourseHeader.kt` (decidir si se arregla); comprobar con TalkBack que la píldora lee solo la frase; ejecutar `CourseHeaderTest` en emulador.
+- **Siguiente paso:** Paso 4 — propuesta del Implementador.
 
 ---
 
@@ -116,7 +117,7 @@ Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejo
   - **Tests mínimos:** JVM (`HomeViewModelRemindersTest`, `HomeTextsTest`) + instrumentados (`ContinueCardTest`, `ScreenHomeRemindersTest` — ES/EN, TalkBack, oculto sin recordatorio).
   - **Aceptación:** `./gradlew :app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.ui.screens.home.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` en verde (0 errores).
 
-- [ ] **Paso 3 — Camino del curso: botón `ⓘ` y píldora de recordatorio/pausa hacia la ficha.**
+- [x] **Paso 3 — Camino del curso: botón `ⓘ` y píldora de recordatorio/pausa hacia la ficha.**
   - Añadir `ic_info.xml` en `res/drawable/` (Material Symbols Rounded, misma estructura que `ic_notifications.xml`; generado por los estudiantes con Vector Asset).
   - Añadir botón circular `ⓘ` (44/48 dp, como `BackButton`) arriba a la derecha de `CourseHeader` y píldora clicable bajo la barra (`Pausado ›` / `Recordatorio: … ›` / oculta si desactivado, ≥ 48 dp), ambos llamando a `onOpenDetail` (D3).
   - Ampliar `CourseUiState` y `CourseViewModel` con `ReminderStore`, `CoursePauseStore`, `Clock` y `onResume()`; conectar `onOpenDetail` (`Route.CourseDetail(route.courseId)`) y `LifecycleResumeEffect` en `MainNavGraph.kt`.
@@ -144,7 +145,8 @@ Referencias: [`recordatorios.md`](recordatorios.md) (funcionalidad base y «Mejo
 - **2026-12-20:** Documento de tarea creado en `dev/reminders-ux` (`497e3a4`). Decisiones D1–D5 cerradas con los mockups; sin código modificado todavía.
 - **2026-12-20:** Paso 1 implementado (revisado): limpiezas locales aisladas con `attempt` en `DeleteAccountViewModel` (captura `Exception`, relanza `CancellationException`) y 5 tests nuevos en `DeleteAccountViewModelCleanupTest.kt`.
 - **2026-12-20:** Paso 2 implementado (**revisado**) (corrección tras la 1.ª revisión: `FlowRow` con `SpaceBetween` para letra grande, preview EN 2× con fecha larga en claro/oscuro y test instrumentado con `fontScale = 2f`): recordatorio activo del curso de «Continúa donde lo dejaste» (`ContinueReminder` + `continueReminderOf` reutilizando `CourseReminderState.status`, `reminderDayText(..., capitalized = true)` con recursos ES/EN en mayúscula, `continueReminderText` / `continueReminderDescription` sin símbolos para TalkBack, fila con `FlowRow`, `ic_notifications` y `onSurfaceVariant` en `ContinueCard` + `ScreenHome`, previews claro/oscuro y tests JVM e instrumentados).
+- **2026-12-20:** Paso 3 implementado (**revisado**) (corrección tras la 1.ª revisión: se quitó `clearAndSetSemantics` de la píldora para que texto y chevron existan en el árbol sin fusionar, píldora movida a `CourseHeaderStatusPill.kt`, onda recortada a la `Surface` con `interactionSource` compartido, aserción de `ContentDescription` exacta y `loadStrings` con alternativa `File("app", …)`): botón circular `ⓘ` (extrayendo `CircleIconButton` reutilizado por `BackButton`) y píldora clicable de pausa/recordatorio en `CourseHeader` / `CourseHeaderStatusPill` (`CourseHeaderPill` + `courseHeaderPillOf` + `CourseHeaderTexts` con textos ES/EN y TalkBack sin símbolos, `weight(1f, fill = false)` con `maxLines = 2` para letra 2× y zona táctil ≥ 48 dp), `CourseViewModel` con `CoursePauseStore`, `ReminderStore`, `Clock` y `onResume()` (sin defaults en `factory`), cableado en `ScreenCourse` y `MainNavGraph` (`dropUnlessResumed` + `LifecycleResumeEffect`), previews claro/oscuro/EN 2× y tests JVM e instrumentados.
 
 ## Siguiente paso
 
-Empezar el **Paso 3**: el Implementador propone el botón `ⓘ` y la píldora de recordatorio/pausa en el camino del curso (D3) antes de tocar código.
+Empezar el **Paso 4**: el Implementador propone la campana + «Cambiar en Ajustes ›» en `CourseReminderCard` y la cabecera «✓ Completado» de la ficha (D4) antes de tocar código.

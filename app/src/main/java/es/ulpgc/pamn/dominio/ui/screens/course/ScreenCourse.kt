@@ -31,6 +31,7 @@ data class CourseActions(
     val onModuleClick: (moduleId: String) -> Unit = {},
     val onNoticeShown: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onOpenDetail: () -> Unit = {},
     val onRetry: () -> Unit = {},
     // La hoja del módulo (notas-camara.md, tarea 3): estudiar, abrir sus notas o cerrarla.
     val sheet: ModuleSheetActions = ModuleSheetActions(),
@@ -90,6 +91,8 @@ private fun CourseContent(
                 masteredCount = state.masteredCount,
                 total = state.course.modules.size,
                 onBack = actions.onBack,
+                onOpenDetail = actions.onOpenDetail,
+                pill = state.headerPill,
             )
             CourseMap(
                 course = state.course,
