@@ -2,7 +2,7 @@
 
 Rama: `dev/my-courses-polish` (desde `develop` en `8f4474b`, `v1.0`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **en curso — Pasos 1, 2 (2a + 2b) y 3 (3a + 3b) cerrados; pendiente el Paso 4 (cierre de rama, emulador y documentación)** (2026-12-20).
+Estado: **terminada — Pasos 1–4 cerrados (2026-12-20); checklist manual en el emulador aplazado**.
 
 Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cerrada), [`valoraciones-app.md`](valoraciones-app.md) (pestaña Opiniones y componentes de valoración), [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (deuda II.3.2), [`../especificacion.md`](../especificacion.md) (§5) y [`../../backend/docs/especificacion-cursos-v1.md`](../../backend/docs/especificacion-cursos-v1.md) (formato v1).
 
@@ -12,13 +12,10 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-20):** Pasos 1–3 cerrados (valoraciones, «Ver opiniones», guía de IA con prompt para copiar, `PlaceholderScreen` borrado).
-- **Siguiente:** Paso 4.
-- **Pendiente del Paso 4:**
-  - Batería completa JVM + Lint (`./gradlew :app:testDebugUnitTest :app:lintDebug`).
-  - `adb shell am instrument` de `ScreenMyCoursesTest` (incluida la l. 331), `ScreenCourseGuideTest` y los tests de ficha o navegación afectados.
-  - Checklist manual: claro/oscuro, ES/EN, TalkBack, «Ver opiniones» → pestaña Opiniones, «Guía → Copiar prompt» y pegar el JSON.
-  - Documentación: `especificacion.md` §5, `analisis-valoraciones-y-deuda.md` II.3.2 y quitar `PlaceholderScreen` de `progreso-app.md:123`.
+- **Dónde estamos (2026-12-20):** rama terminada, Pasos 1–4 cerrados.
+- **Entrega:** valoración real en «Mis cursos», «Ver opiniones» hacia la pestaña Opiniones, guía real de IA con prompt v1 para copiar, `PlaceholderScreen` borrado y `AuthorCourseCard` dividido.
+- **Verificación:** 1286 tests JVM, 128 instrumentados, Lint sin avisos nuevos.
+- **Pendiente:** checklist manual aplazado (claro/oscuro, ES/EN, TalkBack, «Ver opiniones» → Opiniones, «Guía → Copiar prompt» y pegar el JSON).
 
 ---
 
@@ -123,10 +120,10 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
   - **Tests mínimos:** JVM (textos/prompt v1 en `CourseGuideTextsTest` o similar: incluye campos clave del formato v1) + instrumentado (`ScreenCourseGuideTest`: ES/EN, botón atrás ≥ 48 dp, «Copiar prompt» ≥ 48 dp copia al portapapeles y muestra confirmación con `LiveRegionMode.Polite`).
   - **Aceptación:** tests JVM de `mycourses`, `:app:compileDebugAndroidTestKotlin` y `:app:lintDebug` en verde (0 errores).
 
-- [ ] **Paso 4 — Cierre de rama, emulador y documentación.**
+- [x] **Paso 4 — Cierre de rama, emulador y documentación.**
   - Batería completa JVM + Lint: `./gradlew :app:testDebugUnitTest :app:lintDebug`.
   - Pase instrumentado en emulador con `adb shell am instrument` sobre las suites afectadas (`ScreenMyCoursesTest`, `ScreenCourseGuideTest` y tests de ficha/navegación afectados).
-  - Checklist manual para los estudiantes: claro/oscuro, ES/EN, TalkBack, flujo real «Mis cursos → Ver opiniones» (abre directamente la pestaña Opiniones como autor) y «Mis cursos → Guía de IA → Copiar prompt».
+  - Checklist manual para los estudiantes: claro/oscuro, ES/EN, TalkBack, flujo real «Mis cursos → Ver opiniones» (abre directamente la pestaña Opiniones como autor) y «Mis cursos → Guía de IA → Copiar prompt». **Checklist manual aplazado por decisión de los usuarios (2026-12-20).**
   - Actualizar [`../especificacion.md`](../especificacion.md) (§5 «Mis cursos») y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.2 si `AuthorCourseCard.kt` bajó de tamaño).
 
 ---
@@ -139,7 +136,8 @@ Referencias: [`subida-cursos.md`](subida-cursos.md) (pestaña «Mis cursos» cer
 - **2026-12-20:** **Paso 2b — revisado y aprobado (2026-12-20).** Botón «Ver opiniones» en `AuthorCourseActionsRow` (solo si `item.published != null`, pasando `published.id`, ≥ 48 dp), `Route.CourseDetail(courseId, openOpinions = false)`, `initialDetailTab` en `DetailTab.kt` usado por `CourseDetailDestination`, cableado protegido con `onlyWhenResumed`, ajuste semántico de 2a en `ScreenMyCoursesTest` y tests JVM/instrumentados (ES/EN).
 - **2026-12-20:** **Paso 3a — revisado y aprobado (2026-12-20).** `ScreenCourseGuide` real sin estado de negocio (cabecera `BackButton` + título con `heading()`, intro, pasos y reglas v1; `safeDrawingPadding` antes de `verticalScroll`), `CourseGuideContent.kt` (`courseGuideSteps` / `courseGuideRules` en `List<UiText>`), `CourseGuideSection.kt` reutilizable (numerado y con viñeta, `mergeDescendants = true`, `@LightDarkPreviews`), strings ES/EN y tests `CourseGuideContentTest` + `ScreenCourseGuideTest`. `PlaceholderScreen.kt` y `placeholder_note` borrados (D4, con permiso del usuario).
 - **2026-12-20:** **Paso 3b — revisado y aprobado (2026-12-20).** `CourseGuidePromptCard.kt` (`SelectionContainer` + portapapeles `LocalClipboard` + `ClipEntry` + `LiveRegionMode.Polite` + `@LightDarkPreviews`), integrada en `ScreenCourseGuide` entre pasos y reglas, strings ES/EN (`course_guide_prompt*` y `course_guide_prompt_example` JSON v1 válido con los 5 tipos), `CourseGuidePromptResourcesTest` (JVM sobre `strings.xml` reales) y ampliación de `ScreenCourseGuideTest` con `FakeClipboard` vía `CompositionLocalProvider`. Gradle: testImplementation(libs.kotlinx.serialization.json), autorizado por el usuario. Opcionales de la revisión aplicados.
+- **2026-12-20:** **Paso 4 — revisado y aprobado (2026-12-20).** `./gradlew :app:testDebugUnitTest :app:lintDebug` → 1286 tests JVM OK (0 fallos, 0 errores, 0 omitidos), Lint 0 errores (71 avisos, 2 sugerencias); `./gradlew :app:installDebug :app:installDebugAndroidTest` + `adb shell am instrument -w -e package es.ulpgc.pamn.dominio.ui.screens.detail,es.ulpgc.pamn.dominio.ui.navigation,es.ulpgc.pamn.dominio.ui.screens.mycourses es.ulpgc.pamn.dominio.test/androidx.test.runner.AndroidJUnitRunner` → `OK (128 tests)`. Checklist manual aplazado por decisión de los usuarios (2026-12-20). Actualizados `especificacion.md`, `analisis-valoraciones-y-deuda.md` y `progreso-app.md`.
 
 ## Siguiente paso
 
-Empezar el Paso 4: el Orquestador genera el prompt del Implementador para el cierre de rama (tests, emulador y documentación).
+Integrar `dev/my-courses-polish` en `develop` (lo hacen los usuarios) y, cuando haya tiempo, hacer el checklist manual aplazado.

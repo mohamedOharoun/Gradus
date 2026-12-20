@@ -97,12 +97,15 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
     elegir etiquetas que existen), «Tus etiquetas» a un toque o, si no hay ninguna guardada, un
     enlace para personalizarlas que vuelve a la hoja abierta.
   - Los filtros activos se ven como chips que se pueden quitar.
-- **Mis cursos** (`tareas/subida-cursos.md`):
+- **Mis cursos** (`tareas/subida-cursos.md`, `tareas/mejoras-mis-cursos.md`):
   - Cursos **creados** por el usuario (publicados y borradores locales) ordenados por última
     actividad, con el más reciente arriba y una sola tarjeta por curso (si un curso publicado tiene
-    borrador de nueva versión, muestra su estado y «Publicada: versión N»).
+    borrador de nueva versión, muestra su estado y «Publicada: versión N»). Las tarjetas con curso
+    publicado muestran su valoración («★ 4,6 (12)» / «Sin valoraciones») y el botón «Ver
+    opiniones», que abre la ficha en la pestaña Opiniones.
   - «Subir curso» es la acción principal y «Ver la guía para crear cursos con IA >» un enlace
-    secundario que abre una pantalla provisional sin barra inferior.
+    secundario que abre la guía real sin barra inferior (pasos del flujo, prompt v1 listo para
+    copiar y resumen de las reglas clave del formato).
   - Subida en dos pasos desde un fichero `.json` del móvil (selector del sistema, sin permisos,
     hasta 2 MiB): primero valida contra el servidor y, si no hay errores, habilita «Publicar».
     En una nueva versión, la validación muestra antes de publicar avisos como `REMOVED_IDS`

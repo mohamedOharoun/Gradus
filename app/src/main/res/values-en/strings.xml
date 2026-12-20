@@ -1,6 +1,6 @@
 <!-- English translation of values/strings.xml (docs/tareas/ajustes.md, phase 3, decisions S and W).
      Same names as in Spanish. Course content is never translated (decision R). -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Gradus</string>
 
     <!-- Settings: language -->
@@ -504,7 +504,7 @@
     <string name="course_guide_step_4">Once accepted, publish it so it appears in the catalog.</string>
     <string name="course_guide_rules_heading">Key v1 format rules</string>
     <string name="course_guide_rule_1">UTF-8 JSON file up to 2 MiB, with no extra fields at the root (no course id, author, version, or dates).</string>
-    <string name="course_guide_rule_2">At the root: formatVersion set to 1, title, description, language (ISO 639-1 code, such as es or en), tags (1 to 10), defaults.mastery, and modules (1 to 100).</string>
+    <string name="course_guide_rule_2" tools:ignore="TypographyDashes">At the root: formatVersion set to 1, title, description, language (ISO 639-1 code, such as es or en), tags (1 to 10), defaults.mastery, and modules (1 to 100).</string>
     <string name="course_guide_rule_3">In defaults.mastery, set questions and minCorrect with minCorrect ≤ questions.</string>
     <string name="course_guide_rule_4">Each module needs a unique kebab-case id (for example, sql-basics) that stays stable across versions.</string>
     <string name="course_guide_rule_5">In requires, list prerequisite module ids without cycles or self-references.</string>
@@ -515,7 +515,7 @@
     <string name="course_guide_prompt_hint">Replace [TOPIC] with your course topic before sending it.</string>
     <string name="course_guide_prompt_copy">Copy prompt</string>
     <string name="course_guide_prompt_copied">Prompt copied</string>
-    <string name="course_guide_prompt">Create a course for the Gradus app about [TOPIC] in JSON v1 format.\n\nReturn ONLY a valid UTF-8 JSON object, with no extra text or Markdown code fences. Keep all JSON keys in English, write the content in English unless you specify another language, and set language to its ISO 639-1 code.\n\nRequired rules:\n- Maximum 2 MiB and no extra fields at the root (do not include course id, author, version, or dates).\n- Root: formatVersion set to 1, title (1 to 120), description (1 to 500), language (ISO 639-1 code), tags (1 to 10 unique tags), defaults.mastery ({ questions, minCorrect }, both 1 to 20 and minCorrect ≤ questions), and modules (1 to 100).\n- Each module has id, title, requires (prerequisite module ids without cycles or self-references), steps (1 to 50), and review (1 to 100, with at least as many exercises as questions, ideally double).\n- Types: lesson (Markdown text, steps only), singleChoice (2 to 6 options with id and text, plus answer), multipleChoice (3 to 6 options and correct with 1 to 5 ids, never all correct), matching (2 to 8 left/right pairs with unique sides), and photo (steps only, never in review). Every module, step and exercise needs a unique kebab-case id across the whole course; exercises also require prompt and explanation.\n\nMinimal valid example:\n%1$s</string>
+    <string name="course_guide_prompt" tools:ignore="TypographyDashes">Create a course for the Gradus app about [TOPIC] in JSON v1 format.\n\nReturn ONLY a valid UTF-8 JSON object, with no extra text or Markdown code fences. Keep all JSON keys in English, write the content in English unless you specify another language, and set language to its ISO 639-1 code.\n\nRequired rules:\n- Maximum 2 MiB and no extra fields at the root (do not include course id, author, version, or dates).\n- Root: formatVersion set to 1, title (1 to 120), description (1 to 500), language (ISO 639-1 code), tags (1 to 10 unique tags), defaults.mastery ({ questions, minCorrect }, both 1 to 20 and minCorrect ≤ questions), and modules (1 to 100).\n- Each module has id, title, requires (prerequisite module ids without cycles or self-references), steps (1 to 50), and review (1 to 100, with at least as many exercises as questions, ideally double).\n- Types: lesson (Markdown text, steps only), singleChoice (2 to 6 options with id and text, plus answer), multipleChoice (3 to 6 options and correct with 1 to 5 ids, never all correct), matching (2 to 8 left/right pairs with unique sides), and photo (steps only, never in review). Every module, step and exercise needs a unique kebab-case id across the whole course; exercises also require prompt and explanation.\n\nMinimal valid example:\n%1$s</string>
     <!-- Course ratings and opinions (step 6): summary, histogram and opinion item -->
     <plurals name="opinion_ratings_count">
         <item quantity="one">%1$d rating</item>
