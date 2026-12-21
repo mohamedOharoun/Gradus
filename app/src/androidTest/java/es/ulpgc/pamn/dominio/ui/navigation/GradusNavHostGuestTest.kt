@@ -331,6 +331,26 @@ class GradusNavHostGuestTest {
     }
 
     @Test
+    fun guest_detail_keeps_opinions_tab_after_returning_from_login() {
+        launch()
+        openGuestDetail()
+
+        rule.onNodeWithText("Opiniones", substring = true).performClick()
+        waitForText(opinionBody)
+
+        rule.onNodeWithText("Inicia sesión para inscribirte").performClick()
+        waitForText("Hola de nuevo")
+
+        pressSystemBack()
+
+        waitForText(opinionBody)
+        rule.onNodeWithText(opinionBody).assertIsDisplayed()
+        rule.onNodeWithText("Inicia sesión para inscribirte").assertIsDisplayed()
+        rule.onNodeWithText("Qué vas a aprender").assertDoesNotExist()
+        assertEquals(listOf("Welcome", "GuestSearch", "GuestCourseDetail(g)"), stack())
+    }
+
+    @Test
     fun logging_in_from_guest_detail_enters_main_and_clears_guest_stack() {
         launch()
         openGuestDetail()

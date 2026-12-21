@@ -2,6 +2,9 @@ package es.ulpgc.pamn.dominio.ui.screens.search
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -419,19 +422,28 @@ class FilterSheetTest {
         val typed = mutableListOf<String>()
         val chosen = mutableListOf<String>()
         val suggestions = listOf(TagOption("bases de datos", 4))
-        show(
-            state(
-                selected = listOf("grafos"),
-                tagSearch = TagSearch(text = "datos", status = TagSearchStatus.Loaded("datos", suggestions)),
-            ),
-            actions = SearchActions(
-                onToggleTag = { toggled += it },
-                onTagTextChange = { typed += it },
-                onChooseSuggestion = { chosen += it },
-            ),
-            preferredTags = listOf("algoritmos"),
-            showPreferredTags = false,
-        )
+        var tagText by mutableStateOf("datos")
+        composeRule.setContentInSpanish {
+            GradusTheme {
+                FilterSheet(
+                    state = state(
+                        selected = listOf("grafos"),
+                        tagSearch = TagSearch(text = tagText, status = TagSearchStatus.Loaded("datos", suggestions)),
+                    ),
+                    count = DraftCount.Counting,
+                    actions = SearchActions(
+                        onToggleTag = { toggled += it },
+                        onTagTextChange = {
+                            tagText = it
+                            typed += it
+                        },
+                        onChooseSuggestion = { chosen += it },
+                    ),
+                    preferredTags = listOf("algoritmos"),
+                    showPreferredTags = false,
+                )
+            }
+        }
 
         composeRule.onNodeWithText("Tus etiquetas").assertDoesNotExist()
         composeRule.onNodeWithText("Personalizar mis etiquetas").assertDoesNotExist()
