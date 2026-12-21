@@ -82,8 +82,7 @@ puesta en producción: integración continua con GitHub Actions, el servidor en 
 datos en Neon y la APK de la versión entregada. Lo que más me ha costado ha sido conectar la app
 con el servidor y desplegarlo, porque los errores aparecen fuera del código: red, certificados,
 variables de entorno. He aprendido Kotlin y Compose desde cero y a trabajar con IA revisando y
-entendiendo cada cambio. Como mejora, los enunciados de los ejercicios aún no muestran el formato
-Markdown y al eliminar la cuenta queda en el móvil parte del progreso local.
+entendiendo cada cambio.
 
 ## Funcionalidades
 
