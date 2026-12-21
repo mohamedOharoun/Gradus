@@ -207,54 +207,83 @@ Sincronizar entre dispositivos (y recuperar tras un `pm clear` o cambio de móvi
 
 ## Guía de prueba manual E2E
 
-Comprueba el recorrido completo en el emulador (y, opcionalmente, un segundo emulador o móvil) contra el backend local sin usar credenciales reales.
+Guía unificada para **`3a` (pausa y recordatorios por curso)** y **`3b` (algoritmo y hora preferida por cuenta)**. Comprueba el recorrido completo en el emulador (y, opcionalmente, un segundo emulador o móvil) contra el backend local sin usar credenciales reales.
 
-### 1. Preparación
-1. Arranca el backend local desde `backend/` con `./gradus.sh` (aplica hasta la migración `010` y ejecuta `adb reverse tcp:7070 tcp:7070`).
-   - *Resultado esperado:* el servidor escucha en `http://localhost:7070` y los dispositivos ven el backend por `localhost:7070` (si hay dos dispositivos conectados, ejecuta `adb -s <serial> reverse tcp:7070 tcp:7070` en ambos).
-2. Instala la variante `debug` en el dispositivo A (`./gradlew :app:installDebug`), abre la app y crea o inicia sesión con una cuenta de prueba desechable.
+### Preparación (base de datos existente y actualización conjunta)
+1. **Aviso de compatibilidad:** actualiza **backend y app juntos** (esta rama exige la clave raíz `reminderSettings` en `POST /api/progress/sync`; una app anterior recibe `400`).
+2. Si ya tenías la base de datos de desarrollo creada, los scripts de `backend/db/init/` **no** se vuelven a ejecutar solos con el arranque de Docker porque el volumen ya existe. Desde `backend/`, aplica las migraciones pendientes (incluida `011_create_user_reminder_settings.sql`) usando el mismo script que gestiona `schema_migrations`:
+   - `./gradus.sh db` (solo PostgreSQL + migraciones pendientes, si arrancas el servidor desde el IDE), o
+   - `./gradus.sh up` (PostgreSQL + migraciones pendientes + servidor en `http://localhost:7070` + `adb reverse tcp:7070 tcp:7070`).
+   - *Resultado esperado:* la salida muestra `Aplicando 011_create_user_reminder_settings.sql` (o `No hay migraciones pendientes.` si ya se había aplicado) y el servidor escucha en `http://localhost:7070` (si hay dos dispositivos conectados, ejecuta `adb -s <serial> reverse tcp:7070 tcp:7070` en ambos).
+3. Para consultar la tabla de preferencias en **solo lectura** durante los casos (sin mostrar credenciales):
+   ```bash
+   docker exec -i gradus-postgres sh -c \
+     'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT user_id, algorithm, hour, minute, updated_at FROM user_reminder_settings ORDER BY updated_at DESC;"'
+   ```
+   *(Puedes filtrar por usuario con `WHERE user_id = '<uuid>'` si conoces el ID.)*
+4. Instala la variante `debug` en el dispositivo A (`./gradlew :app:installDebug`), abre la app y crea o inicia sesión con una **cuenta de prueba desechable** (cuenta A).
    - *Resultado esperado:* entras en la pantalla **Inicio** con la sesión activa.
 
-### 2. Crear estado inicial (pausa, recordatorio e historial)
-1. En **Ajustes → Recordatorios**, elige un algoritmo (p. ej. **FSRS** o **Leitner**) y una hora preferida distinta a la por defecto (p. ej. `20:30`).
+### Caso 1 — Recuperación tras `pm clear` (preferencias `3b` + pausa/recordatorios `3a`)
+1. En **Ajustes → Recordatorios**, elige un algoritmo distinto al por defecto (p. ej. **FSRS** o **Leitner**) y una hora preferida distinta (p. ej. `20:30`).
    - *Resultado esperado:* Ajustes muestra el algoritmo y la hora elegidos.
-2. Inscríbete en dos cursos del catálogo (curso A y curso B).
-   - *Resultado esperado:* ambos cursos aparecen en **Inicio → Tus cursos**.
-3. En la ficha del **curso A**, activa **«Recordarme este curso»** (concede permiso de notificaciones si aparece), abre el curso y completa una práctica o prueba de dominio de un módulo.
-   - *Resultado esperado:* la ficha muestra el recordatorio activo con su próxima fecha (`nextDueAt`) a la hora elegida y el historial actualizado (SM-2/Leitner/FSRS).
-4. En la ficha del **curso B**, activa **«Recordarme este curso»** y después pulsa `⋮ → Pausar curso`.
-   - *Resultado esperado:* el curso B muestra la insignia **«Pausado»**, pasa a **Inicio → Cursos pausados** y no aparece en «Recordatorios de hoy».
-5. Espera unos segundos con red activa (puedes comprobar en **Android Studio › App Inspection › Background Task Inspector** que `progress-sync` pasó a `SUCCEEDED`; alternativa sin Android Studio: `adb shell dumpsys jobscheduler | grep -A3 es.ulpgc.pamn.dominio`, avisando de que solo muestra `SystemJobService`).
-   - *Resultado esperado:* el progreso, la pausa y los dos recordatorios quedan sincronizados en el servidor.
-
-### 3. Recuperación tras `pm clear`
-1. Borra todos los datos locales de la app en el dispositivo A: `adb shell pm clear es.ulpgc.pamn.dominio`.
+2. Inscríbete en dos cursos del catálogo (curso A y curso B):
+   - En el **curso A**, activa **«Recordarme este curso»** (concede permiso de notificaciones si aparece), abre el curso y completa una práctica o prueba de dominio de un módulo.
+   - En el **curso B**, activa **«Recordarme este curso»** y después pulsa `⋮ → Pausar curso`.
+   - *Resultado esperado:* el curso A muestra su próxima fecha (`nextDueAt`) a la hora elegida; el curso B muestra la insignia **«Pausado»**, aparece en **Inicio → Cursos pausados** y **no** aparece en «Recordatorios de hoy».
+3. Espera unos segundos con red activa (en **Android Studio › App Inspection › Background Task Inspector** comprueba que `progress-sync` pasó a `SUCCEEDED`; alternativa sin Android Studio: `adb shell dumpsys jobscheduler | grep -A3 es.ulpgc.pamn.dominio`, sabiendo que solo muestra `SystemJobService`).
+4. **Antes de borrar los datos locales**, ejecuta la consulta `SELECT` de la Preparación para comprobar que la fila de la cuenta A ya está en `user_reminder_settings` con el algoritmo y la hora elegidos.
+   - *Resultado esperado:* aparece la fila de la cuenta A. **Si no aparece, detente y espera a que sincronice: sin esa fila el `pm clear` no prueba nada.**
+5. Borra todos los datos locales de la app en el dispositivo A:
+   ```bash
+   adb shell pm clear es.ulpgc.pamn.dominio
+   ```
    - *Resultado esperado:* la app vuelve a la pantalla de **Bienvenida** sin datos locales.
-2. Inicia sesión con la misma cuenta de prueba y espera a que termine la sincronización inicial tras el login.
+6. Inicia sesión con la misma cuenta A y espera a que termine la sincronización inicial tras el login.
    - *Resultado esperado:*
-     - **Aviso esperado (`3b`):** en **Ajustes → Recordatorios**, el algoritmo de repaso (`SM-2`) y la hora preferida (`19:00`) vuelven a sus valores por defecto porque las preferencias por cuenta pertenecen al alcance `3b` (fuera de esta tarea).
-     - El **curso B** vuelve en **Cursos pausados** con insignia «Pausado» y su recordatorio conservado.
-     - El **curso A** vuelve inscrito con su recordatorio activado y la **misma fecha y hora (`nextDueAt`)** exacta que tenía antes de `pm clear` (también visible en «Continúa donde lo dejaste» y en la píldora del camino).
-     - Al repetir una práctica del curso A, el siguiente intervalo continúa desde el historial SM-2/Leitner/FSRS recuperado (no se reinicia a 1 día como si fuera nuevo).
-     - **Android Studio › App Inspection › Background Task Inspector:** el trabajo `course-reminders` aparece en `ENQUEUED`, con su hora prevista.
-     - **Alternativa sin Android Studio:** `adb shell dumpsys jobscheduler | grep -A3 es.ulpgc.pamn.dominio` (solo muestra `SystemJobService`, no el nombre del worker).
+     - En **Ajustes → Recordatorios** vuelven el **algoritmo** y la **hora preferida** que elegiste (ya no se reinician a `SM-2` / `19:00`).
+     - El **curso B** vuelve en **Cursos pausados** con insignia «Pausado», su recordatorio conservado y sin aparecer en «Recordatorios de hoy».
+     - El **curso A** vuelve inscrito con su recordatorio activado y la **misma fecha y hora (`nextDueAt`)** exacta que tenía antes de `pm clear` (también visible en «Continúa donde lo dejaste» y en la píldora del camino), y al repetir una práctica continúa desde el historial SM-2/Leitner/FSRS recuperado.
+     - En **Background Task Inspector**, el trabajo `course-reminders` aparece en `ENQUEUED` con su hora prevista.
 
-### 4. Edición sin red y subida al reconectar
-1. Activa el **Modo avión** en el dispositivo A (sin red).
-   - *Resultado esperado:* la app sigue funcionando sin conexión.
-2. En la ficha del **curso B**, pulsa `⋮ → Reanudar curso` (o desactiva el recordatorio del curso A).
-   - *Resultado esperado:* el cambio se refleja al instante en la interfaz y en Room queda marcado como pendiente (`pause_pending = 1` o `pending = 1`).
-3. Desactiva el **Modo avión** y espera a que WorkManager ejecute `"progress-sync"`.
-   - *Resultado esperado:* el cambio sube automáticamente al recuperar la conexión; en otro dispositivo (o tras un nuevo `pm clear` + login) aparece ya reanudado/actualizado.
+### Caso 2 — Aislamiento entre dos cuentas en el mismo móvil (`3b`)
+1. Con la cuenta A ya configurada en el dispositivo (p. ej. **FSRS** y `20:30`), ve a **Ajustes → Cerrar sesión**.
+   - *Resultado esperado:* vuelves a **Bienvenida**.
+2. Inicia sesión (o regístrate) con una segunda cuenta de prueba desechable (**cuenta B**) que no haya cambiado sus preferencias.
+   - *Resultado esperado:* en **Ajustes → Recordatorios**, la cuenta B ve los valores **por defecto** (`SM-2` y `19:00`, o los suyos propios si ya tenía), **nunca** los de la cuenta A.
+3. Cambia la cuenta B a otro algoritmo/hora (p. ej. **Leitner** y `08:15`), espera a que sincronice y cierra sesión.
+   - *Resultado esperado:* con el `SELECT` de la Preparación ves **dos filas distintas** en `user_reminder_settings` (una por cada cuenta).
+4. Vuelve a iniciar sesión con la **cuenta A**.
+   - *Resultado esperado:* la cuenta A conserva sus valores (**FSRS** y `20:30`), sin mezclarse con los de B.
 
-### 5. Edición simultánea en dos dispositivos (LWW: gana la más reciente)
-1. Con la misma cuenta iniciada en el dispositivo A y en un segundo dispositivo B (con `adb -s <serial> reverse tcp:7070 tcp:7070` y ambos sincronizados), pon ambos en **Modo avión**.
-   - *Resultado esperado:* los dos parten del mismo estado del curso A (sin pausar).
-2. En el dispositivo **A** (a las `T₁`), pausa el curso A (`⋮ → Pausar curso`). Espera al menos 2 segundos y, en el dispositivo **B** (a las `T₂ > T₁`), pausa y vuelve a reanudar el curso A (o modifica el estado de su recordatorio).
+### Caso 3 — Edición sin conexión y con 0 cursos (`3b` + `3a`)
+1. Inicia sesión con una cuenta de prueba **sin ningún curso inscrito** (o desinscríbete antes de probar).
+   - *Resultado esperado:* **Inicio** no muestra cursos inscritos.
+2. Activa el **Modo avión** en el dispositivo.
+3. En **Ajustes → Recordatorios**, cambia la hora preferida (p. ej. `21:45`).
+   - *Resultado esperado:* Ajustes refleja `21:45` al instante aunque no haya conexión ni cursos.
+4. Desactiva el **Modo avión** y espera a que WorkManager ejecute `progress-sync`.
+   - *Resultado esperado:* el `SELECT` de la Preparación muestra `hour = 21`, `minute = 45` actualizado en el servidor para esa cuenta (no hace falta tener cursos inscritos). *(Para `3a`: también puedes pausar/reanudar un curso en modo avión y confirmar que sube al reconectar.)*
+
+### Caso 4 — Edición simultánea en dos dispositivos (LWW: gana la más reciente)
+1. **Requisito previo:** comprueba que los **dos dispositivos** (A y B, con `adb -s <serial> reverse tcp:7070 tcp:7070`) tienen la **hora automática activada** en los ajustes de Android, porque LWW decide con la fecha del dispositivo (`updatedAt`).
+2. Inicia sesión con la misma cuenta en A y en B, espera a que ambos sincronicen el mismo estado inicial y pon **ambos en Modo avión**.
+   - *Resultado esperado:* los dos parten del mismo algoritmo, hora y estado de cursos.
+3. En el dispositivo **A** (en `T₁`), cambia el algoritmo/hora (p. ej. `Leitner` / `18:00`) y, si pruebas también `3a`, pausa el curso A. Espera al menos 2 segundos y, en el dispositivo **B** (en `T₂ > T₁`), cambia el algoritmo/hora a otro valor (p. ej. `FSRS` / `22:15`) y modifica el estado del curso A.
    - *Resultado esperado:* cada dispositivo muestra su cambio local mientras está sin red.
-3. Reconecta primero **B** (espera a que sincronice) y después reconecta **A** (o viceversa: reconecta **A** primero y después **B**). Si alguno ya estaba abierto en Inicio, fuerza un nuevo arranque para recibir la última instantánea.
-   - *Resultado esperado:* en ambos dispositivos prevalece siempre la edición más reciente (`T₂`, la de B), sin que la edición más vieja (`T₁`, de A) sobrescriba a la nueva y sin entrar en bucles de sincronización.
+4. Desactiva el Modo avión primero en **B** (espera a que sincronice) y después en **A** (o primero **A** y luego **B**). Si alguno ya estaba abierto, fuerza un nuevo arranque/sync para bajar la última instantánea.
+   - *Resultado esperado:* en ambos dispositivos y en el `SELECT` de `user_reminder_settings` prevalece la edición más reciente (`T₂`, la de B), sin que `T₁` sobrescriba a `T₂` ni entren en bucles de sincronización.
+   - *Nota (unidad algoritmo + hora):* algoritmo y hora viajan como una sola unidad con un único `updatedAt`. Si A cambia **solo el algoritmo** en `T₁` y B cambia **solo la hora** en `T₂ > T₁`, gana entero el par `(algoritmo, hora)` de B (no se mezclan el algoritmo de A con la hora de B).
+
+### Caso 5 — Eliminar cuenta borra sus preferencias en el servidor (`3b`)
+1. **Aviso: esta acción no se puede deshacer.** Usa **únicamente una cuenta de prueba desechable**.
+2. Con esa cuenta de prueba iniciada y con sus preferencias cambiadas y sincronizadas, ejecuta el `SELECT` de la Preparación y anota su `user_id`.
+   - *Resultado esperado:* existe una fila en `user_reminder_settings` con ese `user_id`.
+3. En la app, ve a **Ajustes → Eliminar cuenta** y confirma la eliminación.
+   - *Resultado esperado:* la app vuelve a **Bienvenida** sin sesión activa.
+4. Repite el `SELECT` de la Preparación (filtrando por el `user_id` anotado).
+   - *Resultado esperado:* **0 filas** para ese `user_id` (`ON DELETE CASCADE` al borrar el usuario).
 
 ## Siguiente paso
 
-Ninguno dentro de esta tarea. La guía E2E manual y el merge de `dev/reminders-sync` en `main` los hace el usuario; la ampliación `3b` necesitará su propio documento de tarea.
+Ninguno dentro de esta tarea. La guía E2E manual y el merge de `dev/reminders-sync` en `main` los hace el usuario; la ampliación `3b` tiene su documento en [`sincronizacion-preferencias-recordatorios.md`](sincronizacion-preferencias-recordatorios.md).

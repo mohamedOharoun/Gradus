@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-settings-sync` (desde `develop` en `041eafb`, tras integrar `3a` / `dev/reminders-sync`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v6 + Ajustes).
 
-Estado: **Pasos 1 (backend), 2 (`sharedLogic/`) y 3 (`app/`) revisados y aprobados (2026-12-20); siguiente: Paso 4 (cierre: batería completa, guía E2E y documentación).**
+Estado: **Pasos 1 (backend), 2 (`sharedLogic/`), 3 (`app/`) y 4 (cierre) revisados y aprobados (2026-12-21); pendiente en manos de los estudiantes: pasar la guía E2E manual y hacer el merge a `develop`.**
 
 Referencias: [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md) (base `3a` cerrada), [`recordatorios.md`](recordatorios.md), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.7).
 
@@ -12,11 +12,10 @@ Referencias: [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Estado (2026-12-20):** Pasos 1, 2 y 3 aprobados (`mvn test` 1736; `sharedLogic` 2362; `app` JVM 1368, 0 fallos; instrumentados del Implementador: 400, 0 fallos; el Revisor no pudo repetirlos: no había emulador). `app/` compila y `ProgressDatabase` es v6 (`MIGRATION_5_6`).
-- **Siguiente: Paso 4** = batería completa en los 3 módulos + iOS + **suite instrumentada entera** en el emulador (incluye `ProgressDatabaseMigrationTest`, `RoomSettleReminderSettingsTest`, `RoomReminderSettingsStoreTest`, `UserRemindersCleanerTest`, que el Revisor no ejecutó).
-- **Guía E2E:** verificar que algoritmo y hora **sobreviven a `pm clear`** y que **se aíslan al cambiar de cuenta** en el mismo móvil.
-- **Documentos a actualizar:** `arquitectura-progreso.md` (v6, `user_reminder_settings`), `especificacion.md` §4.7, §5 y §8, y cerrar `II.3.7` en `analisis-valoraciones-y-deuda.md`.
-- **Deudas ajenas a apuntar:** (1) comas en nombres de test de `sharedLogic`; (2) `watchForUser` lee la sesión una sola vez y no reacciona a cambios (`SettingsViewModel` lo rodea con `activeUserId`).
+- **Estado (2026-12-21):** los **4 pasos** de `3b` están revisados y aprobados en `dev/reminders-settings-sync`.
+- **Conteos finales:** `backend/` `mvn -o test` **1736** (0 fallos); `sharedLogic/` `:testAndroidHostTest` **2362** (0 fallos) + `:compileKotlinIosSimulatorArm64` OK (tests en iOS no comprobados); `app/` JVM **1368** (0 fallos, lint 0 errores); instrumentados (`emulator-5556`, API 29) **1043** (0 fallos tras `33d894f`).
+- **Documentación y deudas:** actualizados `arquitectura-progreso.md`, `especificacion.md`, guía E2E en `sincronizacion-recordatorios.md` y `analisis-valoraciones-y-deuda.md` (`II.3.7` cerrada; deudas abiertas: **`II.2.4`** comas en tests antiguos de `sharedLogic` sin comprobar en iOS y **`II.3.9`** `watchForUser` en `app/.../data/session/SessionFlow.kt`).
+- **Pendiente (estudiantes):** aplicar `011` en la BD de desarrollo (`./gradus.sh db`/`up`), **pasar la guía E2E manual** (aún sin ejecutar) y **hacer el merge a `develop`**.
 
 ---
 
@@ -130,7 +129,7 @@ Completar la sincronización de recordatorios (`3b`) convirtiendo el **algoritmo
   - **Tests mínimos:** JVM (`SharedPreferencesSettingsStoreTest`, `SettingsViewModelTest`, `SettingsViewModelRemindersTest`, mappers) + instrumentados (`adb shell am instrument` sobre `ProgressDatabaseMigrationTest` v5→v6, `RoomSettleInFlightTest` / `RoomProgressSyncTest` con `reminderSettings`, aislamiento entre usuarios, `UserRemindersCleanerTest`, `ReminderModuleTest`, `AppContainerTest`, `ScreenSettingsTest`).
   - **Aceptación:** `:app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug` y pase instrumentado de `data.progress`, `data.reminder`, `data.course`, `AppContainerTest` y `ui.screens.settings` en verde.
 
-- [ ] **Paso 4 — Cierre: batería completa, guía E2E y documentación.**
+- [x] **Paso 4 — Cierre: batería completa, guía E2E y documentación.**
   - Batería completa:
     - `cd backend && mvn test`
     - `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64`
@@ -165,7 +164,19 @@ Completar la sincronización de recordatorios (`3b`) convirtiendo el **algoritmo
   - `CourseReminderDao.deleteAllReminderDataForUser` borra en una única `@Transaction` tanto `course_reminders` como `user_reminder_settings` del usuario; `SharedPreferencesSettingsStore` ignora las claves viejas sin migrarlas ni borrarlas.
   - Verificación: `:app:testDebugUnitTest` (1368 tests, 0 fallos), `:app:compileDebugAndroidTestKotlin` y `:app:lintDebug` (0 avisos nuevos) OK; instrumentados en `emulator-5554`: 360 tests de paquetes (`data.progress`, `data.reminder`, `data.course`, `ui.screens.settings`) + 40 tests (`AppContainerTest`, `SharedPreferencesSettingsStoreTest`) = 400 tests, 0 fallos.
   - Arreglo previo al commit (2026-12-21): `truncateToMicros` pasa a pública en `sharedLogic`, se elimina la copia de `UserReminderSettingsEntity.kt` y se completa el comentario del orden de fusión en `ProgressDao.settle` incluyendo `user_reminder_settings`.
+- **2026-12-21 · Paso 4 — revisado y aprobado (2026-12-21):**
+  - Batería completa ejecutada (sin tocar código ni tests):
+    - `backend/`: `mvn -o test` → **1736** pasan, 0 fallan, 0 omitidos.
+    - `sharedLogic/`: `:sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` → **2362** pasan, 0 fallan, 0 omitidos; compilación iOS OK (solo código principal; los tests en iOS **no se han comprobado**).
+    - `app/` (JVM): `:app:testDebugUnitTest :app:lintDebug` → **1368** pasan, 0 fallan, 0 omitidos; lint: 0 errores, 67 *Warning*, 2 *Hint*.
+    - `app/` (instrumentados, primer pase en `emulator-5556`, **API 29** / SQLite 3.22, pantalla **1440×3040**, densidad **560**, 669,3 s): **1041 pasan y 2 fallan** (1043 ejecutados). Todos los paquetes de la rama (`data.progress`, `data.reminder`, `data.course`, `AppContainerTest`, `SharedPreferencesSettingsStoreTest`, `ScreenSettingsTest`, `ui.screens.settings`) pasan.
+    - Fallos del primer pase (de los propios tests, no de producción: redondeo de 1 px y scroll insuficiente), arreglados en un commit `test:` aparte (`33d894f`):
+      1. `SingleChoiceRowTest#all_the_options_have_the_same_width` — `AssertionError: anchos distintos: [462, 461, 461]`.
+      2. `ScreenMyCoursesTest#published_card_ratings_in_english` — `AssertionError: Assert failed: The component with Text + InputText + EditableText contains 'No ratings' (ignoreCase: false) is not displayed!`.
+    - `app/` (instrumentados, pase repetido por el Revisor tras `33d894f` en `emulator-5556`, **API 29**, 682,7 s): **1043 pasan, 0 fallan**.
+  - Documentación actualizada: [`../arquitectura-progreso.md`](../arquitectura-progreso.md) (`ProgressDatabase` v6, `MIGRATION_5_6`, `user_reminder_settings`, `reminderSettings`, LWW como unidad y `remoteWins`), [`../especificacion.md`](../especificacion.md) (§4.4, §4.7, §5 Mis cursos y Ajustes, §8), [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (`II.3.7` cerrada, nuevas `II.2.4` y `II.3.9`; `II.3.1` intacta) y guía E2E unificada en [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md#guía-de-prueba-manual-e2e).
+  - Pendiente manual de los estudiantes: aplicar `011` en la BD de desarrollo con `./gradus.sh db`/`up`, ejecutar los 5 casos de la guía E2E y hacer el merge a `develop`.
 
 ## Siguiente paso
 
-Paso 4 — cierre (batería completa, guía E2E y documentación).
+En manos de los estudiantes: aplicar `011` en la BD de desarrollo (`./gradus.sh db`/`up`), **pasar la guía E2E manual** ([`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md#guía-de-prueba-manual-e2e), aún sin ejecutar) y **hacer el merge de `dev/reminders-settings-sync` a `develop`**.
