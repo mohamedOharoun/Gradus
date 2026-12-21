@@ -31,6 +31,9 @@ internal fun ComposeContentTestRule.showSearch(
     actions: SearchActions = SearchActions(),
     filters: FilterSheetState? = null,
     enrolledIds: Set<String> = emptySet(),
+    preferredTags: List<String> = emptyList(),
+    onBack: (() -> Unit)? = null,
+    showPreferredTags: Boolean = true,
 ) = setContentInSpanish {
     GradusTheme {
         ScreenSearch(
@@ -39,6 +42,9 @@ internal fun ComposeContentTestRule.showSearch(
             filters = filters,
             actions = actions,
             enrolledIds = enrolledIds,
+            preferredTags = preferredTags,
+            onBack = onBack,
+            showPreferredTags = showPreferredTags,
         )
     }
 }

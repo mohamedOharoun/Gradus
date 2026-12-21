@@ -2,7 +2,7 @@
 
 Rama: `dev/guest-browsing` (desde `develop` en `e481053`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **planificada — pendiente de empezar el Paso 1** (2026-12-21).
+Estado: **Paso 1 revisado (`APROBADO`); siguiente: Paso 2 (`ScreenCourseDetail` en modo invitado)** (2026-12-21).
 
 Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Buscar y Ficha), [`buscar-cursos.md`](buscar-cursos.md), [`mejora-busqueda-filtros.md`](mejora-busqueda-filtros.md), [`ficha-e-inscripcion-curso.md`](ficha-e-inscripcion-curso.md) y [`valoraciones-app.md`](valoraciones-app.md).
 
@@ -12,9 +12,11 @@ Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Bus
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-21):** documento creado en `dev/guest-browsing` (`e481053`), sin código modificado todavía.
-- **Decisiones cerradas:** rutas `Route.GuestSearch` y `Route.GuestCourseDetail` fuera de `Route.Main`; en búsqueda sin cuenta, `BackButton` arriba y **sin** «Tus etiquetas» ni «Personalizar mis etiquetas ›»; en ficha sin cuenta, botón inferior **«Inicia sesión para inscribirte»** (Opción A) hacia `Route.Login`, sin recordatorio, sin menú `⋮` y sin tarjeta/hoja de valoración.
-- **Siguiente paso:** Paso 1 — propuesta del Implementador para adaptar `ScreenSearch` y `FilterSheet` / `TagFilterSection` a modo invitado (`onBack` y `showPreferredTags`).
+- **Dónde estamos (2026-12-21):** Paso 1 revisado (`APROBADO`) en `dev/guest-browsing`: `ScreenSearch` acepta `onBack: (() -> Unit)? = null` y `showPreferredTags: Boolean = true` (propagado hasta `TagFilterSection`; defaults conservan el uso con sesión, `MainNavGraph.kt` intacto).
+- **Para el Paso 3:** `guestSearchDestination` debe pasar `onBack` y `showPreferredTags = false` a `ScreenSearch`.
+- **Tests del Paso 1:** `ScreenSearchGuestTest` (4) y 3 nuevos en `FilterSheetTest` están solo compilados; se ejecutan en el emulador en el Paso 4.
+- **Decisiones cerradas:** rutas `Route.GuestSearch` y `Route.GuestCourseDetail` fuera de `Route.Main`; en ficha sin cuenta, botón inferior **«Inicia sesión para inscribirte»** (Opción A, `isGuest`) hacia `Route.Login`, sin recordatorio, sin menú `⋮` y sin tarjeta/hoja de valoración; `onEnroll` nunca llama a `detailViewModel.onEnroll()`.
+- **Siguiente paso:** Paso 2, propuesta del Implementador para `ScreenCourseDetail` en modo invitado.
 
 ---
 
@@ -94,7 +96,7 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
 
 ## Plan de tareas (4 pasos)
 
-- [ ] **Paso 1 — `ScreenSearch` y hoja de filtros en modo invitado.**
+- [x] **Paso 1 — `ScreenSearch` y hoja de filtros en modo invitado.**
   - Añadir `onBack: (() -> Unit)? = null` (pintando `BackButton` arriba cuando no es `null`) y `showPreferredTags: Boolean = true` en `ScreenSearch`, propagado a `FilterSheet` → `FilterSheetContent` → `TagFilterSection` (D2: cuando `false`, no pinta ni «Tus etiquetas» ni «Personalizar mis etiquetas ›»).
   - Previews claro/oscuro en `ScreenSearchPreviews.kt` (búsqueda con `BackButton`) y `TagFilterSection.kt` (`showPreferredTags = false`).
   - **Tests mínimos:** `FilterSheetTest` (con `showPreferredTags = false` no aparecen ni «Tus etiquetas» ni «Personalizar mis etiquetas», pero sí el campo `#` y los chips seleccionados; con `true` sigue igual) + test instrumentado de `ScreenSearch` con `onBack` (botón atrás ≥ 48 dp dispara callback; sin `onBack` no aparece; ES/EN).
@@ -124,8 +126,9 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
 ## Progreso
 
 - **2026-12-21:** Documento de tarea creado en `dev/guest-browsing` (`e481053`). Decisiones D1–D4 (Opción A + ocultar etiquetas preferidas en filtros) cerradas; sin código modificado todavía.
-- **2026-12-21 (paso previo, pendiente de revisión):** `ScreenSearchTest.kt` (56 `@Test`) dividido en `ScreenSearchTest` (16), `ScreenSearchFiltersTest` (20), `ScreenSearchStatesTest` (15), `ScreenSearchScrollTest` (5) y `ScreenSearchTestSupport.kt`; nombres idénticos a `HEAD`, compilado y 56/56 en verde en emulador.
+- **2026-12-21 (paso previo, revisada):** `ScreenSearchTest.kt` (56 `@Test`) dividido en `ScreenSearchTest` (16), `ScreenSearchFiltersTest` (20), `ScreenSearchStatesTest` (15), `ScreenSearchScrollTest` (5) y `ScreenSearchTestSupport.kt`; nombres idénticos a `HEAD`, compilado y 56/56 en verde en emulador.
+- **2026-12-21 (Paso 1, revisado):** añadidos `onBack: (() -> Unit)? = null` y `showPreferredTags: Boolean = true` en `ScreenSearch` (propagado a `FilterSheet` → `FilterSheetContent` → `TagFilterSection`), con previews claro/oscuro (`GuestSearchPreview` y `TagFilterSectionWithoutPreferredPreview`). Añadidos 3 tests en `FilterSheetTest` y 4 en `ScreenSearchGuestTest` (reutilizando `ScreenSearchTestSupport`). Unitarios de `ui.screens.search.*` (211/211) y `lintDebug` (0 errores, 0 avisos) en verde; instrumentados solo compilados (sus tests instrumentados se ejecutan en el Paso 4).
 
 ## Siguiente paso
 
-Empezar el **Paso 1**: el Orquestador genera el prompt del Implementador para proponer los cambios de `ScreenSearch` y `FilterSheet` / `TagFilterSection`.
+**Paso 2:** el Implementador propone, sin editar código, los cambios de `ScreenCourseDetail` / `CourseDetailTexts` en modo invitado (`isGuest`, `detail_login_to_enroll`).

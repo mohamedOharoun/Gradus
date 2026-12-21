@@ -32,6 +32,7 @@ fun FilterSheet(
     actions: SearchActions,
     modifier: Modifier = Modifier,
     preferredTags: List<String> = emptyList(),
+    showPreferredTags: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -68,6 +69,7 @@ fun FilterSheet(
             onApply = { hideThen(actions.onApplyFilters) },
             onClose = { hideThen(actions.onCloseFilters) },
             preferredTags = preferredTags,
+            showPreferredTags = showPreferredTags,
         )
     }
 }

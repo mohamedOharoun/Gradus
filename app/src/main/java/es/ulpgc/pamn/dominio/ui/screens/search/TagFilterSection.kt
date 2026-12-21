@@ -45,6 +45,7 @@ fun TagFilterSection(
     preferredTags: List<String>,
     actions: SearchActions,
     modifier: Modifier = Modifier,
+    showPreferredTags: Boolean = true,
 ) {
     Column(modifier) {
         SectionTitle(title = TAGS_SECTION_TITLE.asString())
@@ -60,10 +61,12 @@ fun TagFilterSection(
             onRetry = actions.onRetryTagSearch,
             modifier = Modifier.padding(top = 8.dp),
         )
-        val offered = state.preferredToOffer(preferredTags)
-        when {
-            preferredTags.isEmpty() -> EmptyPreferredTagsCard(actions.onOpenPreferredTags, Modifier.padding(top = 12.dp))
-            offered.isNotEmpty() -> PreferredTagsBlock(offered, actions.onChoosePreferred, Modifier.padding(top = 12.dp))
+        if (showPreferredTags) {
+            val offered = state.preferredToOffer(preferredTags)
+            when {
+                preferredTags.isEmpty() -> EmptyPreferredTagsCard(actions.onOpenPreferredTags, Modifier.padding(top = 12.dp))
+                offered.isNotEmpty() -> PreferredTagsBlock(offered, actions.onChoosePreferred, Modifier.padding(top = 12.dp))
+            }
         }
     }
 }
@@ -136,6 +139,27 @@ private fun TagFilterSectionPreview() {
                 TagFilterSection(withSuggestions, listOf("algoritmos", "kotlin"), SearchActions())
                 TagFilterSection(empty, emptyList(), SearchActions())
             }
+        }
+    }
+}
+
+@LightDarkPreviews
+@Composable
+private fun TagFilterSectionWithoutPreferredPreview() {
+    val options = listOf(TagOption("estructuras de datos", 1), TagOption("bases de datos", 1))
+    val withSuggestions = FilterSheetState(
+        draft = CourseQuery(tags = listOf("grafos")),
+        tagSearch = TagSearch(text = "datos", status = TagSearchStatus.Loaded("datos", options)),
+    )
+    GradusTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            TagFilterSection(
+                state = withSuggestions,
+                preferredTags = listOf("algoritmos", "kotlin"),
+                actions = SearchActions(),
+                modifier = Modifier.padding(20.dp),
+                showPreferredTags = false,
+            )
         }
     }
 }
