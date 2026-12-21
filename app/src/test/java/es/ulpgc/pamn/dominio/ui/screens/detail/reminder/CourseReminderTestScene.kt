@@ -4,7 +4,6 @@ import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import es.ulpgc.pamn.dominio.course.reminder.ReminderState
 import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
-import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import es.ulpgc.pamn.dominio.ui.screens.detail.detailSessionStore
 import es.ulpgc.pamn.dominio.ui.testing.ReminderTestKit
 import es.ulpgc.pamn.dominio.ui.testing.reminderTestNow
@@ -65,7 +64,7 @@ internal suspend fun openReminderScene(
     val sessions = detailSessionStore()
     val progress = InMemoryProgressStore(sessions)
     if (enrolled) progress.enroll("g")
-    val kit = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = progress, enrolled = progress)
+    val kit = ReminderTestKit(sessions, reminderSettings = progress, pauses = progress, enrolled = progress)
     if (seed != null) kit.reminders.update("g") { seed }
     val clock = MutableClock(reminderTestNow)
     val viewModel = CourseReminderViewModel("g", store ?: kit.reminders, kit.toggleCourseReminder, clock)

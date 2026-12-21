@@ -36,7 +36,9 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
             AppContainer.accountGateway,
             AppContainer.sessionStore,
             AppContainer.settingsStore,
+            AppContainer.reminderSettingsStore,
             AppContainer.languageSetting,
+            AppContainer.changeReminderAlgorithm,
             AppContainer.changeReminderTime,
             AppContainer.sessionSignOut,
         ),
@@ -51,9 +53,9 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
             AppContainer.clearUserReminders,
         ),
     )
-    val appSettings by settingsViewModel.appSettings.collectAsStateWithLifecycle()
+    val preferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
     // Decisión B: el interruptor enseña cómo está la app ahora (lo elegido o, si no, el sistema).
-    val dark = appSettings.isDark(systemDark = isSystemInDarkTheme())
+    val dark = preferences.app.isDark(systemDark = isSystemInDarkTheme())
     // Al volver de «Editar perfil» (o de otra pestaña) se vuelve a leer la sesión: el nombre puede haber cambiado.
     LifecycleResumeEffect(settingsViewModel) {
         settingsViewModel.onResume()
@@ -67,11 +69,11 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
         is SettingsState.Ready -> ScreenSettings(
             state = SettingsScreenState(
                 state.account.name, state.account.email, darkMode = dark,
-                preferredTags = appSettings.preferredTags.values,
+                preferredTags = preferences.app.preferredTags.values,
                 language = settingsViewModel.language,
                 canChooseLanguage = settingsViewModel.canChooseLanguage,
-                reminderAlgorithm = appSettings.reminderAlgorithm,
-                reminderTime = appSettings.reminderTime,
+                reminderAlgorithm = preferences.reminders.algorithm,
+                reminderTime = preferences.reminders.time,
             ),
             actions = SettingsActions(
                 onDarkModeChange = settingsViewModel::onDarkModeChange,
@@ -100,8 +102,8 @@ internal fun SettingsRoute(navController: NavController, modifier: Modifier = Mo
     // Encima de Ajustes: algoritmo de repaso u hora preferida (recordatorios.md, paso 5).
     RemindersDialogs(
         picker = settingsViewModel.reminderPicker,
-        algorithm = appSettings.reminderAlgorithm,
-        time = appSettings.reminderTime,
+        algorithm = preferences.reminders.algorithm,
+        time = preferences.reminders.time,
         onAlgorithmChosen = settingsViewModel::onReminderAlgorithmChosen,
         onTimeChosen = settingsViewModel::onReminderTimeChosen,
         onDismiss = settingsViewModel::onDismissReminderPicker,

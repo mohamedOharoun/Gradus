@@ -48,13 +48,22 @@ class SettingsViewModelTest {
     private val settings = InMemorySettingsStore()
     private val language = FakeLanguageSetting()
 
-    private val reminderKit = ReminderTestKit(sessions, settings)
+    private val reminderKit = ReminderTestKit(sessions)
 
     // Un solo sitio donde se construye el ViewModel (los recordatorios se prueban en SettingsViewModelRemindersTest).
     private fun viewModel(
         gateway: FakeAccountGateway = FakeAccountGateway(),
         signOut: SessionSignOut = SessionSignOut { sessions.clear() },
-    ) = SettingsViewModel(gateway, sessions, settings, language, reminderKit.changeReminderTime, signOut)
+    ) = SettingsViewModel(
+        gateway,
+        sessions,
+        settings,
+        reminderKit.reminderSettings,
+        language,
+        reminderKit.changeReminderAlgorithm,
+        reminderKit.changeReminderTime,
+        signOut,
+    )
 
     private suspend fun TestScope.loggedIn(gateway: FakeAccountGateway = FakeAccountGateway()): SettingsViewModel {
         sessions.save(session)
@@ -114,7 +123,7 @@ class SettingsViewModelTest {
     fun `the dark mode is the one of the store`() = runTest {
         settings.setDarkMode(true)
 
-        assertEquals(AppSettings(darkMode = true), loggedIn().appSettings.value)
+        assertEquals(AppSettings(darkMode = true), loggedIn().preferences.value.app)
     }
 
     @Test
@@ -125,7 +134,7 @@ class SettingsViewModelTest {
         runCurrent()
 
         assertEquals(AppSettings(darkMode = true), settings.settings.value)
-        assertEquals(AppSettings(darkMode = true), viewModel.appSettings.value)
+        assertEquals(AppSettings(darkMode = true), viewModel.preferences.value.app)
     }
 
     // ── Cerrar sesión ──

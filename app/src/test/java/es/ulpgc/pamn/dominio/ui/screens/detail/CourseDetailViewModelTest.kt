@@ -18,7 +18,6 @@ import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
 import es.ulpgc.pamn.dominio.data.course.CourseCopyRequester
 import es.ulpgc.pamn.dominio.data.progress.ProgressSyncRequester
 import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
-import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import es.ulpgc.pamn.dominio.ui.screens.course.CourseProblem
 import es.ulpgc.pamn.dominio.ui.screens.course.SilentEnrollmentStore
 import es.ulpgc.pamn.dominio.ui.testing.ReminderTestKit
@@ -298,7 +297,7 @@ class CourseDetailViewModelTest {
         val sessions = detailSessionStore()
         val store = InMemoryProgressStore(sessions)
         val unenroll = UnenrollFromCourse(sessions, FakeProgressGateway(), store)
-        val kit = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = store)
+        val kit = ReminderTestKit(sessions, pauses = store)
         val viewModel = CourseDetailViewModel.factory(
             courseId = "g",
             gateway = FakeCourseGateway(listOf(detailTestCourse)),
@@ -349,7 +348,7 @@ class CourseDetailViewModelTest {
         val resolvedEnrollment = enrollment ?: resolvedStore
         val resolvedProgress = progress ?: resolvedStore
         val resolvedPauses = pauses ?: resolvedStore
-        val kit = ReminderTestKit(resolvedSessions, InMemorySettingsStore(), pauses = resolvedPauses)
+        val kit = ReminderTestKit(resolvedSessions, pauses = resolvedPauses)
         return CourseDetailViewModel(
             courseId = courseId,
             gateway = gateway,

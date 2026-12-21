@@ -36,6 +36,17 @@ interface CourseReminderDao {
     @Query("DELETE FROM course_reminders WHERE user_id = :userId")
     suspend fun deleteReminders(userId: String)
 
+    @Query("DELETE FROM user_reminder_settings WHERE user_id = :userId")
+    suspend fun deleteReminderSettings(userId: String)
+
+    // Borra en UNA transacción atómica tanto los recordatorios de cursos (`course_reminders`) como
+    // las preferencias de recordatorios (`user_reminder_settings`) del usuario al eliminar su cuenta.
+    @Transaction
+    suspend fun deleteAllReminderDataForUser(userId: String) {
+        deleteReminders(userId)
+        deleteReminderSettings(userId)
+    }
+
     // Lee y actualiza en UNA transacción: comprueba primero la inscripción para no escribir ni
     // lanzar por clave foránea si el estudiante ya se dio de baja, lee la fila actual, aplica
     // change y solo escribe si devuelve una fila (si lanza, Room deshace la transacción).

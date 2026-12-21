@@ -98,6 +98,42 @@ internal val V4_SCHEMA: List<String> = listOf(
 )
 internal const val V4_IDENTITY_HASH = "dd052833b76452637de42998299bd9eb"
 
+// DDL exacto de 5.json (pausa y recordatorios sincronizados con updated_at y pending).
+internal val V5_SCHEMA: List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS `enrollments` (" +
+        "`user_id` TEXT NOT NULL, " +
+        "`course_id` TEXT NOT NULL, " +
+        "`enrolled_at` INTEGER NOT NULL, " +
+        "`pending` INTEGER NOT NULL, " +
+        "`paused` INTEGER NOT NULL DEFAULT 0, " +
+        "`paused_updated_at` INTEGER, " +
+        "`pause_pending` INTEGER NOT NULL DEFAULT 0, " +
+        "PRIMARY KEY(`user_id`, `course_id`))",
+    V4_SCHEMA[1],
+    V4_SCHEMA[2],
+    V4_SCHEMA[3],
+    V4_SCHEMA[4],
+    "CREATE TABLE IF NOT EXISTS `course_reminders` (" +
+        "`user_id` TEXT NOT NULL, " +
+        "`course_id` TEXT NOT NULL, " +
+        "`enabled` INTEGER NOT NULL, " +
+        "`next_due_at` INTEGER NOT NULL, " +
+        "`last_reviewed_at` INTEGER, " +
+        "`repetitions` INTEGER NOT NULL, " +
+        "`lapses` INTEGER NOT NULL, " +
+        "`interval_days` INTEGER NOT NULL, " +
+        "`ease_factor` REAL NOT NULL, " +
+        "`leitner_box` INTEGER NOT NULL, " +
+        "`fsrs_stability` REAL, " +
+        "`fsrs_difficulty` REAL, " +
+        "`updated_at` INTEGER NOT NULL DEFAULT 0, " +
+        "`pending` INTEGER NOT NULL DEFAULT 0, " +
+        "PRIMARY KEY(`user_id`, `course_id`), " +
+        "FOREIGN KEY(`user_id`, `course_id`) REFERENCES `enrollments`(`user_id`, `course_id`) " +
+        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+)
+internal const val V5_IDENTITY_HASH = "6850324a5ac834c1a7d58ded1c94bc40"
+
 // Crea una base física en la versión dada con su esquema y el identityHash que Room espera, y deja
 // que el test la rellene con SQL directo.
 internal fun createLegacyDatabase(
@@ -172,6 +208,42 @@ internal fun SQLiteDatabase.insertReminderV4(userId: String, courseId: String, n
             "VALUES (?, ?, 1, ?, NULL, 2, 1, 6, 2.5, 1, NULL, NULL)",
         arrayOf<Any>(userId, courseId, legacyConverter.toEpochNanos(nextDueAt)),
     )
+
+// Inscripción en v5: incluye paused_updated_at y pause_pending.
+internal fun SQLiteDatabase.insertEnrollmentV5(enrollment: EnrollmentEntity) =
+    execSQL(
+        "INSERT INTO enrollments (user_id, course_id, enrolled_at, pending, paused, paused_updated_at, pause_pending) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        arrayOf<Any?>(
+            enrollment.userId,
+            enrollment.courseId,
+            legacyConverter.toEpochNanos(enrollment.enrolledAt),
+            enrollment.pending.asSqlite(),
+            enrollment.paused.asSqlite(),
+            enrollment.pausedUpdatedAt?.let(legacyConverter::toEpochNanos),
+            enrollment.pausePending.asSqlite(),
+        ),
+    )
+
+// Recordatorio en v5: incluye updated_at y pending.
+internal fun SQLiteDatabase.insertReminderV5(
+    userId: String,
+    courseId: String,
+    nextDueAt: Instant,
+    updatedAt: Instant,
+    pending: Boolean,
+) = execSQL(
+    "INSERT INTO course_reminders (user_id, course_id, enabled, next_due_at, last_reviewed_at, " +
+        "repetitions, lapses, interval_days, ease_factor, leitner_box, fsrs_stability, fsrs_difficulty, " +
+        "updated_at, pending) VALUES (?, ?, 1, ?, NULL, 2, 1, 6, 2.5, 1, NULL, NULL, ?, ?)",
+    arrayOf<Any>(
+        userId,
+        courseId,
+        legacyConverter.toEpochNanos(nextDueAt),
+        legacyConverter.toEpochNanos(updatedAt),
+        pending.asSqlite(),
+    ),
+)
 
 // Solo existe desde v3.
 internal fun SQLiteDatabase.insertCourseDraft(draft: CourseDraftEntity) =

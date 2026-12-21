@@ -55,9 +55,10 @@ internal fun assertSameSnapshot(expected: ProgressSnapshot, actual: ProgressSnap
     assertEquals(expected.sorted(), actual.sorted())
 
 private fun ProgressSnapshot.sorted() = ProgressSnapshot(
-    enrollments
+    enrollments = enrollments
         .map { it.copy(mastered = it.mastered.sortedBy { module -> module.moduleId }) }
         .sortedBy { it.enrollment.courseId },
+    reminderSettings = reminderSettings,
 )
 
 // Un 200 con todo el progreso del servidor y nada omitido.
@@ -78,7 +79,7 @@ internal suspend fun RoomProgressRule.module(userId: String, courseId: String, m
 // que algo no cambia nada (ni borra, ni añade, ni toca una fecha o un pending). Con userId, solo las
 // de ese usuario (user_id es la primera columna de las dos tablas).
 internal fun RoomProgressRule.allRows(userId: String? = null): List<String> =
-    listOf("enrollments", "mastered_modules", "course_reminders").flatMap { table ->
+    listOf("enrollments", "mastered_modules", "course_reminders", "user_reminder_settings").flatMap { table ->
         database.openHelper.readableDatabase.query("SELECT * FROM $table").use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {

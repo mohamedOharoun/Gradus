@@ -9,24 +9,46 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import es.ulpgc.pamn.dominio.account.AccountGateway
 import es.ulpgc.pamn.dominio.account.SessionStore
+import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderAlgorithm
 import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
 import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettingsStore
 import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.data.session.SessionSignOut
 import es.ulpgc.pamn.dominio.data.settings.LanguageSetting
 import es.ulpgc.pamn.dominio.settings.AppLanguage
 import es.ulpgc.pamn.dominio.settings.AppSettings
 import es.ulpgc.pamn.dominio.settings.SettingsStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-// Ajustes (ajustes.md, tarea 6): el perfil sale de la sesión guardada y el modo oscuro del store.
-// Recibe los puertos por constructor: no sabe si hay HTTP ni dónde se guarda nada.
+// Preferencias combinadas que muestra Ajustes: las del dispositivo (SettingsStore) y las de
+// recordatorios de la cuenta activa (ReminderSettingsStore).
+data class SettingsPreferences(
+    val app: AppSettings = AppSettings(),
+    val reminders: ReminderSettings = ReminderSettings.DEFAULT,
+)
+
+// Ajustes (ajustes.md, tarea 6; D3/D4): el perfil sale de la sesión guardada, el modo oscuro y
+// etiquetas del dispositivo de SettingsStore, y el algoritmo/hora de recordatorios de la cuenta
+// activa vía ReminderSettingsStore.
 class SettingsViewModel(
     private val accounts: AccountGateway,
     private val sessions: SessionStore,
     private val settings: SettingsStore,
+    private val reminderSettings: ReminderSettingsStore,
     private val languages: LanguageSetting,
+    private val changeReminderAlgorithm: ChangeReminderAlgorithm,
     private val changeReminderTime: ChangeReminderTime,
     private val signOut: SessionSignOut = SessionSignOut { sessions.clear() },
 ) : ViewModel() {
@@ -36,33 +58,74 @@ class SettingsViewModel(
             accounts: AccountGateway,
             sessions: SessionStore,
             settings: SettingsStore,
+            reminderSettings: ReminderSettingsStore,
             languages: LanguageSetting,
+            changeReminderAlgorithm: ChangeReminderAlgorithm,
             changeReminderTime: ChangeReminderTime,
             signOut: SessionSignOut,
         ) = viewModelFactory {
-            initializer { SettingsViewModel(accounts, sessions, settings, languages, changeReminderTime, signOut) }
+            initializer {
+                SettingsViewModel(
+                    accounts = accounts,
+                    sessions = sessions,
+                    settings = settings,
+                    reminderSettings = reminderSettings,
+                    languages = languages,
+                    changeReminderAlgorithm = changeReminderAlgorithm,
+                    changeReminderTime = changeReminderTime,
+                    signOut = signOut,
+                )
+            }
         }
     }
 
     var state by mutableStateOf<SettingsState>(SettingsState.Loading)
         private set
 
-    // Lo elegido (o null = el del sistema). La pantalla lo combina con el tema del sistema.
-    val appSettings: StateFlow<AppSettings> = settings.settings
+    // watchForUser lee sessions.current() una sola vez al empezar a colectar y no reacciona a
+    // cambios de sesión posteriores; este flujo reinicia la suscripción solo cuando cambia el
+    // userId (login, logout o cambio de cuenta), evitando arrastrar los datos de la cuenta previa.
+    private val activeUserId = MutableStateFlow<String?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val accountReminders: Flow<ReminderSettings> = activeUserId.flatMapLatest { userId ->
+        if (userId == null) flowOf(ReminderSettings.DEFAULT)
+        else reminderSettings.settings().onStart { emit(ReminderSettings.DEFAULT) }
+    }
+
+    // Combina las preferencias del dispositivo con las de recordatorios de la cuenta activa.
+    // Usa SharingStarted.Eagerly igual que StartViewModel.
+    val preferences: StateFlow<SettingsPreferences> = combine(
+        settings.settings,
+        accountReminders,
+        ::SettingsPreferences,
+    ).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = SettingsPreferences(app = settings.settings.value),
+    )
 
     init {
         viewModelScope.launch {
-            state = sessions.current()?.let { SettingsState.Ready(it.account) } ?: SettingsState.LoggedOut
+            val session = sessions.current()
+            activeUserId.value = session?.account?.id
+            state = session?.let { SettingsState.Ready(it.account) } ?: SettingsState.LoggedOut
         }
     }
 
     // Al volver a Ajustes (p. ej. desde «Editar perfil»): se vuelve a leer la sesión para enseñar el
-    // nombre nuevo. Si se está cerrando la sesión, no se toca nada.
+    // nombre nuevo o cambiar de cuenta si varió. Si se está cerrando la sesión, no se toca nada.
     fun onResume() {
         if (!isIdle) return
         viewModelScope.launch {
             val session = sessions.current()
-            if (isIdle && session != null) state = SettingsState.Ready(session.account)
+            if (!isIdle) return@launch
+            if (session != null) {
+                state = SettingsState.Ready(session.account)
+                activeUserId.value = session.account.id
+            } else {
+                activeUserId.value = null
+            }
         }
     }
 
@@ -97,10 +160,10 @@ class SettingsViewModel(
         languages.choose(chosen)
     }
 
-    // ── Recordatorios (recordatorios.md, paso 5) ──
+    // ── Recordatorios (recordatorios.md, paso 5; sincronizacion-preferencias-recordatorios.md, D4) ──
 
     // El diálogo de recordatorios abierto (o null). Un solo estado: solo cabe uno a la vez, y vive aquí
-    // para que girar el móvil no lo cierre. Lo elegido se lee de `appSettings`: no se guarda copia.
+    // para que girar el móvil no lo cierre. Lo elegido se lee de `preferences`: no se guarda copia.
     var reminderPicker by mutableStateOf<ReminderPicker?>(null)
         private set
 
@@ -112,17 +175,15 @@ class SettingsViewModel(
         reminderPicker = null
     }
 
-    // Cambiar el algoritmo no mueve fechas: se usa desde la próxima práctica.
+    // Cambiar el algoritmo no mueve fechas: se guarda por cuenta y pide sync solo si cambió.
     fun onReminderAlgorithmChosen(chosen: ReminderAlgorithm) {
         reminderPicker = null
-        if (chosen == settings.settings.value.reminderAlgorithm) return
-        viewModelScope.launch { settings.setReminderAlgorithm(chosen) }
+        viewModelScope.launch { changeReminderAlgorithm.change(chosen) }
     }
 
-    // La hora siempre por el caso de uso: guarda, mueve los recordatorios y reprograma la alarma.
+    // La hora siempre por el caso de uso: guarda, mueve los recordatorios, reprograma y pide sync.
     fun onReminderTimeChosen(chosen: ReminderTime) {
         reminderPicker = null
-        if (chosen == settings.settings.value.reminderTime) return
         viewModelScope.launch { changeReminderTime.change(chosen) }
     }
 
@@ -140,6 +201,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             sessions.current()?.let { accounts.logOut(it) }
             signOut.signOut()
+            activeUserId.value = null
             state = SettingsState.LoggedOut
         }
     }

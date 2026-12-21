@@ -6,7 +6,10 @@ import es.ulpgc.pamn.dominio.course.progress.EnrollmentSnapshot
 import es.ulpgc.pamn.dominio.course.progress.MasteredModule
 import es.ulpgc.pamn.dominio.course.progress.ProgressSnapshot
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
 import es.ulpgc.pamn.dominio.course.reminder.ReminderState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.data.reminder.toEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -256,5 +259,48 @@ class ProgressRowsTest {
         )
 
         assertNull(rows.toSnapshot().enrollments.single().reminder)
+    }
+
+    @Test
+    fun to_rows_maps_reminder_settings_truncating_updated_at_to_micros_and_not_pending() {
+        val settings = ReminderSettings(ReminderAlgorithm.FSRS, ReminderTime(7, 30), edited)
+        val rows = ProgressSnapshot(emptyList(), reminderSettings = settings).toRows("ana")
+
+        val expectedAt = Instant.parse("2026-11-25T10:02:00.123456Z")
+        assertEquals("ana", rows.reminderSettings?.userId)
+        assertEquals("FSRS", rows.reminderSettings?.algorithm)
+        assertEquals(7, rows.reminderSettings?.hour)
+        assertEquals(30, rows.reminderSettings?.minute)
+        assertEquals(expectedAt, rows.reminderSettings?.updatedAt)
+        assertEquals(false, rows.reminderSettings?.pending)
+    }
+
+    @Test
+    fun to_pending_snapshot_includes_pending_reminder_settings_even_without_enrollments() {
+        val settings = ReminderSettings(ReminderAlgorithm.LEITNER, ReminderTime(21, 0), edited)
+        val rows = ProgressRows(
+            enrollments = emptyList(),
+            modules = emptyList(),
+            reminderSettings = settings.toEntity("ana", pending = true),
+        )
+
+        val expected = settings.copy(updatedAt = Instant.parse("2026-11-25T10:02:00.123456Z"))
+        assertEquals(expected, rows.toPendingSnapshot().reminderSettings)
+    }
+
+    @Test
+    fun to_pending_snapshot_omits_non_pending_reminder_settings() {
+        val settings = ReminderSettings(ReminderAlgorithm.LEITNER, ReminderTime(21, 0), edited)
+        val rows = ProgressRows(
+            enrollments = emptyList(),
+            modules = emptyList(),
+            reminderSettings = settings.toEntity("ana", pending = false),
+        )
+
+        assertNull(rows.toPendingSnapshot().reminderSettings)
+        assertEquals(
+            settings.copy(updatedAt = Instant.parse("2026-11-25T10:02:00.123456Z")),
+            rows.toSnapshot().reminderSettings,
+        )
     }
 }

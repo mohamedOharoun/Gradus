@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
-import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.settings.AppSettings
 import es.ulpgc.pamn.dominio.settings.PreferredTags
 import kotlinx.coroutines.runBlocking
@@ -110,93 +108,26 @@ class SharedPreferencesSettingsStoreTest {
         assertEquals(AppSettings(darkMode = false), SharedPreferencesSettingsStore(prefs).settings.value)
     }
 
-    // ── Recordatorios: algoritmo y hora (recordatorios.md, 3b) ──
-
+    // D3: las claves antiguas de recordatorios se ignoran sin migrar ni borrar.
     @Test
-    fun chosen_reminder_algorithm_is_seen_at_once_and_survives_closing_the_app() = runBlocking {
+    fun legacy_reminder_keys_are_ignored_without_affecting_device_settings() = runBlocking {
+        prefs.edit()
+            .putString("reminder_algorithm", "FSRS")
+            .putInt("reminder_hour", 8)
+            .putInt("reminder_minute", 30)
+            .commit()
+
         val store = SharedPreferencesSettingsStore(prefs)
-        store.setReminderAlgorithm(ReminderAlgorithm.FSRS)
-
-        assertEquals(ReminderAlgorithm.FSRS, store.settings.value.reminderAlgorithm)
-        assertEquals(ReminderAlgorithm.FSRS, SharedPreferencesSettingsStore(prefs).settings.value.reminderAlgorithm)
-
-        store.setReminderAlgorithm(ReminderAlgorithm.LEITNER)
-        assertEquals(ReminderAlgorithm.LEITNER, store.settings.value.reminderAlgorithm)
-        assertEquals(ReminderAlgorithm.LEITNER, SharedPreferencesSettingsStore(prefs).settings.value.reminderAlgorithm)
-    }
-
-    @Test
-    fun chosen_reminder_time_is_seen_at_once_and_survives_closing_the_app() = runBlocking {
-        val store = SharedPreferencesSettingsStore(prefs)
-        val morning = ReminderTime(hour = 8, minute = 30)
-        store.setReminderTime(morning)
-
-        assertEquals(morning, store.settings.value.reminderTime)
-        assertEquals(morning, SharedPreferencesSettingsStore(prefs).settings.value.reminderTime)
-
-        val midnight = ReminderTime(hour = 0, minute = 0)
-        store.setReminderTime(midnight)
-        assertEquals(midnight, SharedPreferencesSettingsStore(prefs).settings.value.reminderTime)
-    }
-
-    @Test
-    fun unknown_reminder_algorithm_falls_back_to_sm2() {
-        prefs.edit().putString("reminder_algorithm", "UNKNOWN_ALGO").commit()
-
-        assertEquals(ReminderAlgorithm.SM2, SharedPreferencesSettingsStore(prefs).settings.value.reminderAlgorithm)
-    }
-
-    // Los nombres guardados en el móvil son contrato estable: se escriben como literales, sin .name.
-    @Test
-    fun saved_algorithm_names_match_each_enum_constant() {
-        val expected = listOf(
-            "SM2" to ReminderAlgorithm.SM2,
-            "LEITNER" to ReminderAlgorithm.LEITNER,
-            "FSRS" to ReminderAlgorithm.FSRS,
-        )
-
-        expected.forEach { (saved, algorithm) ->
-            prefs.edit().clear().putString("reminder_algorithm", saved).commit()
-            assertEquals(algorithm, SharedPreferencesSettingsStore(prefs).settings.value.reminderAlgorithm)
-        }
-    }
-
-    @Test
-    fun out_of_range_reminder_hour_or_minute_falls_back_to_default() {
-        val invalidPairs = listOf(-1 to 15, 24 to 15, 8 to -1, 8 to 60)
-
-        invalidPairs.forEach { (hour, minute) ->
-            prefs.edit().clear().putInt("reminder_hour", hour).putInt("reminder_minute", minute).commit()
-            assertEquals(ReminderTime.DEFAULT, SharedPreferencesSettingsStore(prefs).settings.value.reminderTime)
-        }
-    }
-
-    // Si falta cualquiera de las dos claves, vuelve a 19:00 completo sin mezclar con la otra.
-    @Test
-    fun only_one_of_reminder_hour_or_minute_falls_back_to_default() {
-        prefs.edit().putInt("reminder_hour", 8).commit()
-        assertEquals(ReminderTime.DEFAULT, SharedPreferencesSettingsStore(prefs).settings.value.reminderTime)
-
-        prefs.edit().clear().putInt("reminder_minute", 30).commit()
-        assertEquals(ReminderTime.DEFAULT, SharedPreferencesSettingsStore(prefs).settings.value.reminderTime)
-    }
-
-    @Test
-    fun saving_one_preference_does_not_overwrite_the_others() = runBlocking {
-        val store = SharedPreferencesSettingsStore(prefs)
-        val expected = AppSettings(
-            darkMode = true,
-            preferredTags = tags,
-            reminderAlgorithm = ReminderAlgorithm.FSRS,
-            reminderTime = ReminderTime(hour = 21, minute = 45),
-        )
+        assertEquals(AppSettings(), store.settings.value)
 
         store.setDarkMode(true)
         store.setPreferredTags(tags)
-        store.setReminderAlgorithm(ReminderAlgorithm.FSRS)
-        store.setReminderTime(ReminderTime(hour = 21, minute = 45))
 
+        val expected = AppSettings(darkMode = true, preferredTags = tags)
         assertEquals(expected, store.settings.value)
         assertEquals(expected, SharedPreferencesSettingsStore(prefs).settings.value)
+        assertEquals("FSRS", prefs.getString("reminder_algorithm", null))
+        assertEquals(8, prefs.getInt("reminder_hour", -1))
+        assertEquals(30, prefs.getInt("reminder_minute", -1))
     }
 }

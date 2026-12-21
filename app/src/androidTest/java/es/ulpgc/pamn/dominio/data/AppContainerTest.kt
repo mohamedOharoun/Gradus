@@ -12,6 +12,7 @@ import es.ulpgc.pamn.dominio.data.publication.UserDraftsCleaner
 import es.ulpgc.pamn.dominio.data.publication.WorkUploadRequester
 import es.ulpgc.pamn.dominio.data.reminder.PracticeRecordLauncher
 import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncLauncher
+import es.ulpgc.pamn.dominio.data.reminder.RoomReminderSettingsStore
 import es.ulpgc.pamn.dominio.data.reminder.RoomReminderStore
 import es.ulpgc.pamn.dominio.data.reminder.UserRemindersCleaner
 import es.ulpgc.pamn.dominio.data.session.SessionMonitor
@@ -138,6 +139,12 @@ class AppContainerTest {
         assertSame(AppContainer.reminderStore, AppContainer.reminderStore)
     }
 
+    @Test
+    fun reminder_settings_store_is_room_reminder_settings_store_single_instance() {
+        assertTrue(AppContainer.reminderSettingsStore is RoomReminderSettingsStore)
+        assertSame(AppContainer.reminderSettingsStore, AppContainer.reminderSettingsStore)
+    }
+
     // La pausa es la del progreso: el mismo almacén Room que las inscripciones.
     @Test
     fun course_pause_store_is_the_progress_store() {
@@ -154,6 +161,7 @@ class AppContainerTest {
     fun reminder_use_cases_are_single_instances() {
         assertSame(AppContainer.toggleCourseReminder, AppContainer.toggleCourseReminder)
         assertSame(AppContainer.recordCoursePractice, AppContainer.recordCoursePractice)
+        assertSame(AppContainer.changeReminderAlgorithm, AppContainer.changeReminderAlgorithm)
         assertSame(AppContainer.changeReminderTime, AppContainer.changeReminderTime)
         assertSame(AppContainer.toggleCoursePause, AppContainer.toggleCoursePause)
         assertSame(AppContainer.notifyDueReminders, AppContainer.notifyDueReminders)
@@ -188,6 +196,10 @@ class AppContainerTest {
     @Test
     fun record_course_practice_is_wired_to_the_progress_sync_requester() =
         assertWiredToProgressSync(AppContainer.recordCoursePractice)
+
+    @Test
+    fun change_reminder_algorithm_is_wired_to_the_progress_sync_requester() =
+        assertWiredToProgressSync(AppContainer.changeReminderAlgorithm)
 
     @Test
     fun change_reminder_time_is_wired_to_the_progress_sync_requester() =

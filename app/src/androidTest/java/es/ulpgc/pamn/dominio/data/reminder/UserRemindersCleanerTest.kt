@@ -25,13 +25,14 @@ class UserRemindersCleanerTest {
     val progress = RoomProgressRule()
 
     private val dao get() = progress.database.courseReminderDao()
+    private val settingsDao get() = progress.database.userReminderSettingsDao()
 
     private val clock = object : Clock {
         override fun now(): Instant = NOW
     }
 
     @Test
-    fun clearForUser_deletes_only_that_users_reminders_keeps_enrollments_and_cancels_alarm() = runTest {
+    fun clearForUser_deletes_only_that_users_reminders_and_settings_keeps_enrollments_and_cancels_alarm() = runTest {
         val sessions = InMemorySessionStore().apply { save(REMINDER_TEST_SESSION) }
         val alarm = RecordingAlarm()
         val store = RoomReminderStore(dao, sessions)
@@ -50,6 +51,11 @@ class UserRemindersCleanerTest {
         dao.upsert(anaTrees)
         dao.upsert(betoGraphs)
 
+        val anaSettings = UserReminderSettingsEntity(ANA, "FSRS", 8, 30, REMINDER_EDITED_AT, pending = true)
+        val betoSettings = UserReminderSettingsEntity(BETO, "LEITNER", 21, 15, REMINDER_EDITED_AT, pending = false)
+        settingsDao.upsert(anaSettings)
+        settingsDao.upsert(betoSettings)
+
         // Comprobamos antes que la alarma de Ana estaba programada con su fecha futura.
         sync.sync()
         assertEquals(listOf<Any>(Scheduled(ANA_DUE)), alarm.events)
@@ -58,9 +64,11 @@ class UserRemindersCleanerTest {
 
         assertNull(dao.reminder(ANA, GRAPHS))
         assertNull(dao.reminder(ANA, TREES))
+        assertNull(settingsDao.find(ANA))
         assertTrue(dao.isEnrolled(ANA, GRAPHS))
         assertTrue(dao.isEnrolled(ANA, TREES))
         assertEquals(betoGraphs, dao.reminder(BETO, GRAPHS))
+        assertEquals(betoSettings, settingsDao.find(BETO))
         assertEquals(Cancelled, alarm.events.last())
         assertEquals(listOf<Any>(Scheduled(ANA_DUE), Cancelled), alarm.events)
     }

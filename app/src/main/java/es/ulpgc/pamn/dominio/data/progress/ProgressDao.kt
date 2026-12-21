@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import es.ulpgc.pamn.dominio.data.reminder.CourseReminderEntity
+import es.ulpgc.pamn.dominio.data.reminder.UserReminderSettingsEntity
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
 
@@ -83,6 +84,12 @@ interface ProgressDao {
     @Query("SELECT * FROM course_reminders WHERE user_id = :userId AND course_id = :courseId")
     suspend fun reminder(userId: String, courseId: String): CourseReminderEntity?
 
+    @Query("SELECT * FROM user_reminder_settings WHERE user_id = :userId AND pending = 1")
+    suspend fun pendingReminderSettings(userId: String): UserReminderSettingsEntity?
+
+    @Query("SELECT * FROM user_reminder_settings WHERE user_id = :userId")
+    suspend fun reminderSettings(userId: String): UserReminderSettingsEntity?
+
     // Sacar de la cola por clave, sin mirar fechas. Si la fila no existe, no cambia nada.
     @Query("UPDATE enrollments SET pending = 0 WHERE user_id = :userId AND course_id = :courseId")
     suspend fun unqueueEnrollment(userId: String, courseId: String)
@@ -107,6 +114,12 @@ interface ProgressDao {
     )
     suspend fun unqueueReminder(userId: String, courseId: String, sentUpdatedAt: Instant)
 
+    @Query(
+        "UPDATE user_reminder_settings SET pending = 0 " +
+            "WHERE user_id = :userId AND updated_at = :sentUpdatedAt",
+    )
+    suspend fun unqueueReminderSettings(userId: String, sentUpdatedAt: Instant)
+
     // Gana la pausa remota (LWW): sobrescribe valor y fecha y deja de estar pendiente.
     @Query(
         "UPDATE enrollments SET paused = :paused, paused_updated_at = :updatedAt, pause_pending = 0 " +
@@ -119,6 +132,10 @@ interface ProgressDao {
     // borra la fila y course_reminders no tiene hijos. Sin inscripción, la clave foránea lanza.
     @Upsert
     suspend fun upsertReminder(reminder: CourseReminderEntity)
+
+    // Ganan las preferencias remotas (LWW): se escribe la fila entera (pending = false) con @Upsert.
+    @Upsert
+    suspend fun upsertReminderSettings(settings: UserReminderSettingsEntity)
 
     // Quedarse con la fecha más antigua (MIN con dos argumentos da el menor; las fechas son
     // nanosegundos, que conservan el orden). pending no se toca.
@@ -134,17 +151,23 @@ interface ProgressDao {
     )
     suspend fun keepOlderMasteredDate(userId: String, courseId: String, moduleId: String, masteredAt: Instant)
 
-    // Lo pendiente del usuario. Las tres lecturas van en una transacción: ven el mismo estado (una foto
-    // consistente), así que cada módulo y cada recordatorio pendiente tiene su inscripción en la lista.
+    // Lo pendiente del usuario. Las cuatro lecturas van en una transacción: ven el mismo estado (una
+    // foto consistente), así que cada módulo y recordatorio pendiente tiene su inscripción, y las
+    // preferencias pendientes viajan incluso sin ninguna inscripción.
     @Transaction
-    suspend fun pendingRows(userId: String): ProgressRows =
-        ProgressRows(enrollmentsToUpload(userId), pendingModules(userId), pendingReminders(userId))
+    suspend fun pendingRows(userId: String): ProgressRows = ProgressRows(
+        enrollments = enrollmentsToUpload(userId),
+        modules = pendingModules(userId),
+        reminders = pendingReminders(userId),
+        reminderSettings = pendingReminderSettings(userId),
+    )
 
     // settle en UNA transacción: si algo lanza, se deshace todo. Nunca DELETE. Patrón Unit of Work.
     // 1. sent sale de la cola (unqueueSent, en ProgressSettle.kt).
     // 2. remote se fusiona (mergeRemote): lo que no está entra con su pending a false (de toRows); en lo
-    //    que ya estaba gana la fecha más antigua y su pending no cambia; la pausa y el recordatorio van
-    //    por LWW. Orden: enrollments → mastered_modules → course_reminders (claves foráneas).
+    //    que ya estaba gana la fecha más antigua y su pending no cambia; la pausa, el recordatorio y
+    //    las preferencias de recordatorios van por LWW. Orden: enrollments → mastered_modules →
+    //    course_reminders → user_reminder_settings (claves foráneas).
     // Sin UPSERT manual (INSERT … ON CONFLICT DO UPDATE): necesita SQLite 3.24 y Android 10 trae la 3.22.
     // Tampoco @Upsert en enrollments: reescribiría la fila entera, pending incluido.
     @Transaction

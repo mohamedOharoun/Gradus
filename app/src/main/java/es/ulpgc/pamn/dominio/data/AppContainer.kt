@@ -21,8 +21,10 @@ import es.ulpgc.pamn.dominio.course.progress.ProgressGateways
 import es.ulpgc.pamn.dominio.course.progress.ProgressStore
 import es.ulpgc.pamn.dominio.course.progress.SessionProgressSync
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
+import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderAlgorithm
 import es.ulpgc.pamn.dominio.course.reminder.ChangeReminderTime
 import es.ulpgc.pamn.dominio.course.reminder.RecordCoursePractice
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettingsStore
 import es.ulpgc.pamn.dominio.course.reminder.ReminderStore
 import es.ulpgc.pamn.dominio.course.reminder.SyncReminderSchedule
 import es.ulpgc.pamn.dominio.course.reminder.ToggleCoursePause
@@ -152,7 +154,6 @@ object AppContainer {
         ReminderModule(
             database = progressDatabase,
             sessions = sessionStore,
-            settings = settingsStore,
             enrolled = progress.enrolledCourses,
             pauses = progress.coursePauseStore,
             copies = courseCopies,
@@ -163,9 +164,11 @@ object AppContainer {
         )
     }
     val reminderStore: ReminderStore get() = reminders.reminderStore
+    val reminderSettingsStore: ReminderSettingsStore get() = reminders.reminderSettingsStore
     val syncReminderSchedule: SyncReminderSchedule get() = reminders.syncReminderSchedule
     val toggleCourseReminder: ToggleCourseReminder get() = reminders.toggleCourseReminder
     val recordCoursePractice: RecordCoursePractice get() = reminders.recordCoursePractice
+    val changeReminderAlgorithm: ChangeReminderAlgorithm get() = reminders.changeReminderAlgorithm
     val changeReminderTime: ChangeReminderTime get() = reminders.changeReminderTime
     val toggleCoursePause: ToggleCoursePause get() = reminders.toggleCoursePause
     val notifyDueReminders: NotifyDueReminders get() = reminders.notifyDueReminders

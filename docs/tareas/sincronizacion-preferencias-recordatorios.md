@@ -2,7 +2,7 @@
 
 Rama: `dev/reminders-settings-sync` (desde `develop` en `041eafb`, tras integrar `3a` / `dev/reminders-sync`). Módulos: `backend/` (Java 25 + PostgreSQL), `sharedLogic/` (KMP, Kotlin puro) y `app/` (Room v6 + Ajustes).
 
-Estado: **Pasos 1 (backend) y 2 (`sharedLogic/`) revisados y aprobados (2026-12-20); siguiente: Paso 3 (`app/`, no compila hasta cerrarlo).**
+Estado: **Pasos 1 (backend), 2 (`sharedLogic/`) y 3 (`app/`) revisados y aprobados (2026-12-20); siguiente: Paso 4 (cierre: batería completa, guía E2E y documentación).**
 
 Referencias: [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md) (base `3a` cerrada), [`recordatorios.md`](recordatorios.md), [`../arquitectura-progreso.md`](../arquitectura-progreso.md), [`../../backend/docs/api-progreso.md`](../../backend/docs/api-progreso.md) y [`../analisis-valoraciones-y-deuda.md`](../analisis-valoraciones-y-deuda.md) (II.3.7).
 
@@ -12,12 +12,11 @@ Referencias: [`sincronizacion-recordatorios.md`](sincronizacion-recordatorios.md
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Estado (2026-12-20):** Pasos 1 y 2 aprobados (`mvn test` 1736; `sharedLogic` 2362 tests, 0 fallos, iOS compila). Siguiente: **Paso 3 (`app/`)**; `app/` **no compila hasta cerrarlo** (rotura esperada).
-- **`ProgressSettle` de Room** debe reutilizar `remoteWins` (público) y `mergeReminderSettings` de `course/reminder/ReminderSettings.kt` y la regla de `pending` de `sharedLogic` (limpiar solo si `remoteWins`; nunca decidir por igualdad). Sin reimplementarlas.
-- El adaptador Room guarda `updatedAt` **truncado a microsegundos**.
-- Puerto `ReminderSettingsStore`: `settings(): Flow<ReminderSettings>`, `setAlgorithm(algorithm, updatedAt): Boolean`, `setTime(time, updatedAt): Boolean` (`false` sin sesión o sin cambio, sin escribir).
-- Prohibido `ON CONFLICT DO UPDATE` manual (SQLite 3.22). `RoomCourseCopyStoreTest` fija la versión de la base de datos (v5 → v6).
-- Contrato HTTP y LWW del backend: ver D1–D2 (sin cambios).
+- **Estado (2026-12-20):** Pasos 1, 2 y 3 aprobados (`mvn test` 1736; `sharedLogic` 2362; `app` JVM 1368, 0 fallos; instrumentados del Implementador: 400, 0 fallos; el Revisor no pudo repetirlos: no había emulador). `app/` compila y `ProgressDatabase` es v6 (`MIGRATION_5_6`).
+- **Siguiente: Paso 4** = batería completa en los 3 módulos + iOS + **suite instrumentada entera** en el emulador (incluye `ProgressDatabaseMigrationTest`, `RoomSettleReminderSettingsTest`, `RoomReminderSettingsStoreTest`, `UserRemindersCleanerTest`, que el Revisor no ejecutó).
+- **Guía E2E:** verificar que algoritmo y hora **sobreviven a `pm clear`** y que **se aíslan al cambiar de cuenta** en el mismo móvil.
+- **Documentos a actualizar:** `arquitectura-progreso.md` (v6, `user_reminder_settings`), `especificacion.md` §4.7, §5 y §8, y cerrar `II.3.7` en `analisis-valoraciones-y-deuda.md`.
+- **Deudas ajenas a apuntar:** (1) comas en nombres de test de `sharedLogic`; (2) `watchForUser` lee la sesión una sola vez y no reacciona a cambios (`SettingsViewModel` lo rodea con `activeUserId`).
 
 ---
 
@@ -125,7 +124,7 @@ Completar la sincronización de recordatorios (`3b`) convirtiendo el **algoritmo
   - **Tests mínimos (`kotlin.test`, sin comas ni paréntesis):** LWW de `ReminderSettings` y empates, edición en vuelo protegida en `settle`, `pending()` con `enrollments = []` y solo `reminderSettings` pendiente, serialización/deserialización `null` y objeto, `ChangeReminderAlgorithm` (cambia y pide sync / mismo valor no hace nada), `ChangeReminderTime` pide sync con 0 cursos.
   - **Aceptación:** `./gradlew :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde sin avisos nuevos.
 
-- [ ] **Paso 3 — App Android (`app/`): Room v6 (`MIGRATION_5_6`), módulos y Ajustes.** *(Divisible en `3a` Room/módulos y `3b` `SettingsViewModel`/`SettingsDestination` si supera ~150 líneas.)*
+- [x] **Paso 3 — App Android (`app/`): Room v6 (`MIGRATION_5_6`), módulos y Ajustes.** *(Divisible en `3a` Room/módulos y `3b` `SettingsViewModel`/`SettingsDestination` si supera ~150 líneas.)*
   - Subir `ProgressDatabase` v5 → **v6** (`MIGRATION_5_6`: `CREATE TABLE IF NOT EXISTS user_reminder_settings`, `6.json`, actualizar `RoomCourseCopyStoreTest` si fija la versión), crear `UserReminderSettingsEntity` / `UserReminderSettingsDao` / `RoomReminderSettingsStore` (sin `ON CONFLICT DO UPDATE` manual por SQLite 3.22).
   - Integrar `user_reminder_settings` en `ProgressDao.pendingRows` y `ProgressDao.settle` / `ProgressSettle` en una sola transacción atómica, limpiar `SharedPreferencesSettingsStore`, borrar la fila en `UserRemindersCleaner`, cablear en `ProgressModule`/`ReminderModule`/`AppContainer` (D5) y adaptar `SettingsViewModel` + `SettingsDestination`.
   - **Tests mínimos:** JVM (`SharedPreferencesSettingsStoreTest`, `SettingsViewModelTest`, `SettingsViewModelRemindersTest`, mappers) + instrumentados (`adb shell am instrument` sobre `ProgressDatabaseMigrationTest` v5→v6, `RoomSettleInFlightTest` / `RoomProgressSyncTest` con `reminderSettings`, aislamiento entre usuarios, `UserRemindersCleanerTest`, `ReminderModuleTest`, `AppContainerTest`, `ScreenSettingsTest`).
@@ -160,7 +159,13 @@ Completar la sincronización de recordatorios (`3b`) convirtiendo el **algoritmo
   - Política del mapper igual que `pause`/`reminder` en `3a`: en lectura (`decodeSyncResponse`), `algorithm` desconocido, `hour`/`minute` fuera de rango, `updatedAt` inválido o clave ausente lanzan `IllegalArgumentException` que se captura devolviendo `null` (`HttpProgressGateway` → `SyncOutcome.ServerFailure`); en escritura (`encodeSyncRequest`), `requireNotNull(updatedAt)` impide serializar preferencias sin marca temporal.
   - Verificación: `./gradlew -q :sharedLogic:testAndroidHostTest :sharedLogic:compileKotlinIosSimulatorArm64` en verde (2354 tests, 0 fallos, 0 omitidos, compilación iOS Simulator Arm64 OK); `app/` sin tocar (rotura esperada hasta el Paso 3).
   - Arreglo tras revisión: añadida `remoteWins(local, remote)` pública en `ReminderSettings.kt` (reutilizada por `mergeReminderSettings` y `withRemoteReminderSettings`) para no limpiar `pending` cuando un local sin truncar gana o empata; +8 tests (2362 en verde, 0 fallos).
+- **2026-12-20 · Paso 3 (3a+3b) — revisado y aprobado (2026-12-20)** (sin bloqueantes; opcionales resueltos):
+  - `UserReminderSettingsEntity` guarda `updated_at INTEGER NOT NULL` (`InstantConverter`), truncado a microsegundos con `truncateToMicros()` de `sharedLogic`.
+  - `watchForUser` (`SessionFlow.kt`) lee `sessions.current()` solo al empezar a colectar y no reacciona a cambios de sesión posteriores; por eso `SettingsViewModel` mantiene `activeUserId: MutableStateFlow<String?>` (actualizado en `init`, `onResume` y `onLogOut`) para reiniciar `reminderSettings.settings()` con `flatMapLatest` y combinarlo con `SettingsStore` usando `SharingStarted.Eagerly` (igual que `StartViewModel`).
+  - `CourseReminderDao.deleteAllReminderDataForUser` borra en una única `@Transaction` tanto `course_reminders` como `user_reminder_settings` del usuario; `SharedPreferencesSettingsStore` ignora las claves viejas sin migrarlas ni borrarlas.
+  - Verificación: `:app:testDebugUnitTest` (1368 tests, 0 fallos), `:app:compileDebugAndroidTestKotlin` y `:app:lintDebug` (0 avisos nuevos) OK; instrumentados en `emulator-5554`: 360 tests de paquetes (`data.progress`, `data.reminder`, `data.course`, `ui.screens.settings`) + 40 tests (`AppContainerTest`, `SharedPreferencesSettingsStoreTest`) = 400 tests, 0 fallos.
+  - Arreglo previo al commit (2026-12-21): `truncateToMicros` pasa a pública en `sharedLogic`, se elimina la copia de `UserReminderSettingsEntity.kt` y se completa el comentario del orden de fusión en `ProgressDao.settle` incluyendo `user_reminder_settings`.
 
 ## Siguiente paso
 
-Paso 3 — propuesta del Implementador (`app/`).
+Paso 4 — cierre (batería completa, guía E2E y documentación).
