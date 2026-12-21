@@ -10,9 +10,13 @@ import es.ulpgc.pamn.dominio.course.publication.CourseIssue
 import es.ulpgc.pamn.dominio.course.publication.CourseReport
 import es.ulpgc.pamn.dominio.course.publication.DraftStatus
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
 import es.ulpgc.pamn.dominio.course.reminder.ReminderState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.data.publication.toDomain
 import es.ulpgc.pamn.dominio.data.publication.toEntity
+import es.ulpgc.pamn.dominio.data.reminder.RoomReminderSettingsStore
 import es.ulpgc.pamn.dominio.data.reminder.toEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -216,7 +220,52 @@ class ProgressDatabaseMigrationTest {
         assertNotNull(reminders.reminder(LUIS, GRAPHS))
     }
 
+    // --- v5 -> v6 (MIGRATION_5_6) ---
+
+    @Test
+    fun migrates_v5_to_v6_creating_user_reminder_settings_and_preserving_all_v5_data() = runTest {
+        createPopulatedV5Database()
+
+        val migrated = open()
+        val dao = migrated.progressDao()
+        val settingsDao = migrated.userReminderSettingsDao()
+
+        assertEquals(6, migrated.openHelper.readableDatabase.version)
+        assertEquals(ANA_GRAPHS, dao.enrollment(ANA, GRAPHS))
+        assertEquals(ANA_TREES_PAUSED_IN_V5, dao.enrollment(ANA, TREES))
+        assertEquals(LUIS_GRAPHS, dao.enrollment(LUIS, GRAPHS))
+        assertEquals(listOf(ANA_BFS, ANA_DFS), dao.masteredModules(ANA, GRAPHS))
+        assertEquals(COURSE_COPY_JSON, migrated.courseCopyDao().loadJson(GRAPHS))
+        assertEquals(DRAFT, migrated.courseDraftDao().find(DRAFT.id)?.toDomain())
+
+        val reminder = migrated.courseReminderDao().reminder(ANA, GRAPHS)!!
+        assertEquals(REMINDER_DUE_AT, reminder.nextDueAt)
+        assertEquals(REMINDER_EDITED_AT, reminder.updatedAt)
+        assertEquals(true, reminder.pending)
+
+        // La tabla nueva nace vacía y acepta lecturas/escrituras tras la migración.
+        assertNull(settingsDao.find(ANA))
+        val settingsStore = RoomReminderSettingsStore(settingsDao, loggedInAs(ANA))
+        assertEquals(ReminderSettings.DEFAULT, settingsStore.settings().first())
+        assertEquals(true, settingsStore.setAlgorithm(ReminderAlgorithm.FSRS, PAUSED_AT))
+        assertEquals(true, settingsStore.setTime(ReminderTime(7, 30), PAUSED_AT))
+        assertEquals(
+            ReminderSettings(ReminderAlgorithm.FSRS, ReminderTime(7, 30), PAUSED_AT),
+            settingsStore.settings().first(),
+        )
+    }
+
     private suspend fun loggedInAs(userId: String) = InMemorySessionStore().also { it.save(sessionOf(userId)) }
+
+    private fun createPopulatedV5Database() =
+        createLegacyDatabase(context, TEST_DB_NAME, 5, V5_SCHEMA, V5_IDENTITY_HASH) { db ->
+            listOf(ANA_GRAPHS, ANA_TREES_PAUSED_IN_V5, LUIS_GRAPHS).forEach(db::insertEnrollmentV5)
+            listOf(ANA_BFS, ANA_DFS).forEach(db::insertMasteredModule)
+            db.insertCourseCopy(GRAPHS, COURSE_COPY_JSON)
+            db.insertCourseDraft(DRAFT.toEntity())
+            db.insertReminderV5(ANA, GRAPHS, REMINDER_DUE_AT, REMINDER_EDITED_AT, pending = true)
+            db.insertReminderV5(LUIS, GRAPHS, REMINDER_DUE_AT, REMINDER_EDITED_AT, pending = false)
+        }
 
     private fun createPopulatedV4Database() =
         createLegacyDatabase(context, TEST_DB_NAME, 4, V4_SCHEMA, V4_IDENTITY_HASH) { db ->
@@ -256,6 +305,7 @@ class ProgressDatabaseMigrationTest {
         // Como estaba en v4: pausada, sin fecha de la pausa (esa columna no existía).
         val ANA_TREES_PAUSED_IN_V4 = ANA_TREES.copy(paused = true)
         val PAUSED_AT: Instant = Instant.parse("2026-12-20T12:00:00.000001Z")
+        val ANA_TREES_PAUSED_IN_V5 = ANA_TREES.copy(paused = true, pausedUpdatedAt = PAUSED_AT, pausePending = true)
         val LUIS_TREES = EnrollmentEntity(LUIS, TREES, Instant.parse("2026-11-25T11:00:00.987654321Z"), pending = false)
         val LUIS_GRAPHS = EnrollmentEntity(LUIS, GRAPHS, Instant.parse("2026-11-25T12:00:00.111111111Z"), pending = true)
 

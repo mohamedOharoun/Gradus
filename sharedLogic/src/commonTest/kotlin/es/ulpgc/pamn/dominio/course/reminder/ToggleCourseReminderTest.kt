@@ -29,7 +29,7 @@ class ToggleCourseReminderTest {
     @Test
     fun `tomorrow is the next calendar day not 24 hours later`() = runTest {
         val fixture = ReminderFixture().enrolledIn("grafos")
-        fixture.settings.setReminderTime(EIGHT)
+        fixture.settings.setTime(EIGHT, START)
         fixture.clock.time = at("2026-11-25T23:00:00Z")
 
         fixture.toggle.setEnabled("grafos", enabled = true)
@@ -41,7 +41,7 @@ class ToggleCourseReminderTest {
     @Test
     fun `tomorrow uses the local day with a positive offset`() = runTest {
         val fixture = ReminderFixture(offset(2)).enrolledIn("grafos")
-        fixture.settings.setReminderTime(EIGHT)
+        fixture.settings.setTime(EIGHT, START)
         fixture.clock.time = at("2026-11-25T23:30:00Z")
 
         fixture.toggle.setEnabled("grafos", enabled = true)
@@ -53,7 +53,7 @@ class ToggleCourseReminderTest {
     @Test
     fun `tomorrow uses the local day with a negative offset`() = runTest {
         val fixture = ReminderFixture(offset(-5)).enrolledIn("grafos")
-        fixture.settings.setReminderTime(EIGHT)
+        fixture.settings.setTime(EIGHT, START)
         fixture.clock.time = at("2026-11-26T02:00:00Z")
 
         fixture.toggle.setEnabled("grafos", enabled = true)

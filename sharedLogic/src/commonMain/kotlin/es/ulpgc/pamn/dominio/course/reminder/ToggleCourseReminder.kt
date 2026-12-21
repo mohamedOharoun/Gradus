@@ -2,7 +2,6 @@ package es.ulpgc.pamn.dominio.course.reminder
 
 import es.ulpgc.pamn.dominio.course.progress.EnrolledCourses
 import es.ulpgc.pamn.dominio.course.progress.ProgressSyncTrigger
-import es.ulpgc.pamn.dominio.settings.SettingsStore
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -15,7 +14,7 @@ import kotlin.time.Instant
 class ToggleCourseReminder(
     private val reminders: ReminderStore,
     private val enrolled: EnrolledCourses,
-    private val settings: SettingsStore,
+    private val settings: ReminderSettingsStore,
     private val localClock: LocalReminderClock,
     private val sync: SyncReminderSchedule,
     private val progressSync: ProgressSyncTrigger,
@@ -26,7 +25,7 @@ class ToggleCourseReminder(
         if (enabled && courseId !in enrolled.enrolledCourseIds().first()) return
         // Todo lo impuro se lee antes: la lambda de update puede repetirse.
         val now = clock.now().truncateToMicros()
-        val tomorrow = localClock.dueAt(now, days = 1, settings.settings.value.reminderTime)
+        val tomorrow = localClock.dueAt(now, days = 1, settings.settings().first().time)
         var changed = false
         reminders.update(courseId) { current ->
             val next = toggled(current, courseId, enabled, tomorrow, now)

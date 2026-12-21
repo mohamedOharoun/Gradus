@@ -8,11 +8,12 @@ import es.ulpgc.pamn.dominio.course.InMemoryCourseCopyStore
 import es.ulpgc.pamn.dominio.course.progress.FakeProgressGateway
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import es.ulpgc.pamn.dominio.course.reminder.ReminderState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
 import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
 import es.ulpgc.pamn.dominio.course.reminder.ReviewGrade
 import es.ulpgc.pamn.dominio.data.progress.ProgressDatabase
 import es.ulpgc.pamn.dominio.data.progress.ProgressModule
-import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -52,7 +53,6 @@ class ReminderModuleTest {
         module = ReminderModule(
             database = database,
             sessions = sessions,
-            settings = InMemorySettingsStore(),
             enrolled = progress.enrolledCourses,
             pauses = progress.coursePauseStore,
             copies = InMemoryCourseCopyStore(),
@@ -151,9 +151,24 @@ class ReminderModuleTest {
     }
 
     @Test
-    fun changeReminderTime_requests_a_sync_once_when_it_moves_a_reminder_and_never_when_it_does_not() = runBlocking {
-        module.changeReminderTime.change(ReminderTime(21, 0))
+    fun changeReminderAlgorithm_persists_in_store_and_requests_sync_only_when_it_changes() = runBlocking {
+        module.changeReminderAlgorithm.change(ReminderAlgorithm.DEFAULT)
         assertEquals(0, syncRequests.get())
+
+        module.changeReminderAlgorithm.change(ReminderAlgorithm.FSRS)
+        assertEquals(1, syncRequests.get())
+        assertEquals(ReminderAlgorithm.FSRS, module.reminderSettingsStore.settings().first().algorithm)
+
+        module.changeReminderAlgorithm.change(ReminderAlgorithm.FSRS)
+        assertEquals(1, syncRequests.get())
+    }
+
+    @Test
+    fun changeReminderTime_requests_a_sync_whenever_time_changes_and_never_when_repeated() = runBlocking {
+        // Incluso sin cursos con recordatorio, cambiar la hora pide sync (D4).
+        module.changeReminderTime.change(ReminderTime(21, 0))
+        assertEquals(1, syncRequests.get())
+        assertEquals(ReminderTime(21, 0), module.reminderSettingsStore.settings().first().time)
 
         module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
         val before = syncRequests.get()
@@ -166,13 +181,15 @@ class ReminderModuleTest {
     }
 
     @Test
-    fun clearUserReminders_removes_the_users_reminders_and_cancels_the_alarm() = runBlocking {
+    fun clearUserReminders_removes_the_users_reminders_and_settings_and_cancels_the_alarm() = runBlocking {
         module.toggleCourseReminder.setEnabled(COURSE, enabled = true)
+        module.changeReminderAlgorithm.change(ReminderAlgorithm.FSRS)
         assertEquals(Scheduled(TOMORROW_AT_SEVEN_PM), alarm.events.last())
 
         module.clearUserReminders.clearForUser(REMINDER_TEST_SESSION.account.id)
 
         assertNull(module.reminderStore.reminder(COURSE).first())
+        assertEquals(ReminderSettings.DEFAULT, module.reminderSettingsStore.settings().first())
         assertEquals(Cancelled, alarm.events.last())
     }
 }

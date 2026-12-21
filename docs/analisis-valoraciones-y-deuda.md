@@ -289,6 +289,12 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 - **Qué ocurre hoy:** son archivos de arranque de la plantilla KMP que no se usan en `app/`.
 - **Cuándo abordarlo:** decidir antes de la entrega final de la asignatura si eliminar el paquete `gradus/` de ejemplo (dejando limpio `sharedLogic`) y documentar el estado de `sharedUI`/`iosApp` en el README.
 
+#### 4. Nombres de test con comas en ficheros antiguos de `sharedLogic` *(Severidad: Baja)*
+- **Ubicación:** ficheros antiguos de `sharedLogic/src/commonTest/` (por ejemplo `LoginFormSubmissionTest`, `MasteryTestTest` y otros).
+- **Qué ocurre hoy:** varios nombres de test con *backticks* incluyen comas (`,`), lo que incumple la regla del proyecto para compatibilidad con iOS en `kotlin.test` (detectado en la revisión del Paso 2 de `dev/reminders-settings-sync`).
+- **Por qué importa:** **no se ha comprobado** compilando los tests para iOS (`compileKotlinIosSimulatorArm64` solo compila el código principal), pero esos nombres podrían bloquear la compilación o ejecución de la suite en iOS si se activa.
+- **Solución concreta:** renombrar los tests afectados en un commit aparte eliminando comas y paréntesis de los nombres.
+
 ---
 
 ### II.3. App Android (`app/`)
@@ -331,15 +337,20 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 #### 6. ~~Si falla la limpieza local al eliminar la cuenta, no se cierra la sesión~~ *(Resuelto el 2026-12-20 en `dev/reminders-ux`)*
 - Aisladas `clearUserDrafts` y `clearUserReminders` en `DeleteAccountViewModel` (`e9c94ae`), relanzando siempre `CancellationException`, para que un fallo de limpieza local no impida cerrar la sesión.
 
-#### 7. Recordatorios y pausa no se sincronizan entre dispositivos *(Severidad: Baja — **3a resuelto** el 2026-12-20 en `dev/reminders-sync`; **3b pendiente**)*
+#### 7. ~~Recordatorios y pausa no se sincronizan entre dispositivos~~ *(Completamente resuelto: `3a` el 2026-12-20 en `dev/reminders-sync`; `3b` en `dev/reminders-settings-sync`, 2026-12-21)*
 - **Resuelto (`3a` — `dev/reminders-sync`, commits `998cf96`, `b634351`, `a7a9b05`, `24e8fae`, `4f72a59`, `6555898`):** pausa y recordatorios por curso (activado/desactivado, `nextDueAt` e historial SM-2/Leitner/FSRS) se sincronizan en `POST /api/progress/sync` con fusión LWW, `ProgressDatabase` v5 y reprogramación automática de `course-reminders` tras sincronizar (`docs/tareas/sincronizacion-recordatorios.md`).
-- **Pendiente (`3b`):** el algoritmo de repaso y la hora preferida siguen siendo locales del móvil (`SharedPreferencesSettingsStore`).
-- **Solución concreta para `3b`:** añadir migración `011` en `users`, `reminderSettings` en `POST /api/progress/sync` y preferencias por cuenta.
+- **Resuelto (`3b` — `dev/reminders-settings-sync`, pendiente de prueba E2E manual y merge):** algoritmo de repaso y hora preferida pasan a ser preferencias **por cuenta** en `user_reminder_settings` (PostgreSQL `011` + `ProgressDatabase` v6 / `MIGRATION_5_6`), sincronizadas en la raíz de `POST /api/progress/sync` (`reminderSettings`) con fusión LWW determinista y protección de ediciones en vuelo con `remoteWins` (`docs/tareas/sincronizacion-preferencias-recordatorios.md`). Tema oscuro, idioma y etiquetas preferidas siguen siendo del dispositivo.
 
 #### 8. Contraste insuficiente (4.29:1) en `course_progress` de `CourseHeader.kt` *(Severidad: Baja — accesibilidad, preexistente)*
 - **Ubicación:** `app/src/main/java/es/ulpgc/pamn/dominio/ui/screens/course/CourseHeader.kt`.
 - **Qué ocurre hoy:** el texto `course_progress` sobre el fondo tintado de la cabecera del camino tiene una relación de contraste de 4.29:1, por debajo del mínimo de 4.5:1 para texto normal (detectado durante `dev/reminders-ux`, preexistente).
 - **Solución concreta:** ajustar el color del texto o del fondo de la cabecera en el tema para superar 4.5:1 en claro y en oscuro.
+
+#### 9. `watchForUser` lee la sesión una sola vez y no reacciona a cambios *(Severidad: Baja)*
+- **Ubicación:** `app/.../data/session/SessionFlow.kt` (`watchForUser`).
+- **Qué ocurre hoy:** `watchForUser` lee `sessions.current()` únicamente al empezar a colectar; si cambia la cuenta activa mientras el `Flow` sigue suscrito, no cambia al nuevo usuario.
+- **Por qué importa:** cada consumidor tiene que rodear el límite por su cuenta (por ejemplo, `SettingsViewModel` mantiene un `activeUserId: MutableStateFlow<String?>` con `flatMapLatest` para aislar `reminderSettings.settings()` entre cuentas).
+- **Solución concreta:** evaluar un *helper* que reaccione a cambios de `sessionUpdates` (o `Flow<Session?>`) si más pantallas necesitan escuchar datos por usuario con vida larga.
 
 ---
 
@@ -364,4 +375,4 @@ Todos los puntos siguientes han sido verificados directamente en el estado actua
 | **5** | **Antes de añadir más pantallas o entregar PAMN** | ~~Enseñar el próximo recordatorio en Inicio y en el camino (II.3.5)~~ y ~~cerrar la sesión aunque falle la limpieza al eliminar la cuenta (II.3.6)~~ *(resueltos en `dev/reminders-ux`, 2026-12-20)*; **pendiente:** agrupar `AppContainer` en módulos; revisar `GradusDatabase` (`exportSchema`) | Medio |
 | **6** | **Al introducir CI/CD o antes de «Mejor valorados»** | Extraer montaje de rutas de `App.main` + tests de integración JDBC; decidir estrategia SQL/desnormalización para «Mejor valorados»; manejador uniforme 413 | Medio-Alto |
 | **7** | **Limpieza puntual / cierre del proyecto** | Unificar `courseNotFound` en backend; limpiar plantilla KMP (`gradus/`); verificar sincronización visual en Yaak | Bajo |
-| **8** | **Solo si hace falta usar varios móviles** | ~~Sincronizar recordatorios y pausa por curso (`3a`, resuelto en `dev/reminders-sync`, 2026-12-20)~~; **pendiente (`3b`):** sincronizar algoritmo de repaso y hora preferida por cuenta (II.3.7) | Bajo-Medio |
+| **8** | **Solo si hace falta usar varios móviles** | ~~Sincronizar recordatorios y pausa por curso (`3a`, resuelto en `dev/reminders-sync`, 2026-12-20) y algoritmo de repaso y hora preferida por cuenta (`3b`, resuelto en `dev/reminders-settings-sync`, 2026-12-21) (II.3.7)~~ | Completado |

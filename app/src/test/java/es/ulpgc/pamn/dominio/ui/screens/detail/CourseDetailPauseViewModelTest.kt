@@ -10,7 +10,6 @@ import es.ulpgc.pamn.dominio.course.progress.InMemoryProgressStore
 import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import es.ulpgc.pamn.dominio.course.reminder.ReminderState
-import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import es.ulpgc.pamn.dominio.ui.testing.RecordingReminderAlarm
 import es.ulpgc.pamn.dominio.ui.testing.ReminderTestKit
 import kotlinx.coroutines.CompletableDeferred
@@ -320,7 +319,7 @@ class CourseDetailPauseViewModelTest {
             progress
         }
         val usedPauses = pauses ?: progress
-        val kit = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = usedPauses)
+        val kit = ReminderTestKit(sessions, pauses = usedPauses)
         var reminderSyncCalls = 0
         val viewModel = CourseDetailViewModel(
             courseId = "g",

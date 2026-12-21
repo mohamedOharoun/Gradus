@@ -1,7 +1,7 @@
 package es.ulpgc.pamn.dominio.course.reminder
 
 import es.ulpgc.pamn.dominio.course.progress.ProgressSyncTrigger
-import es.ulpgc.pamn.dominio.settings.SettingsStore
+import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 
 // Caso de uso: anota una práctica en el recordatorio del curso, reprograma la alarma
@@ -12,7 +12,7 @@ import kotlin.time.Clock
 //   se llama siempre: el ajuste es del móvil y los recordatorios, de cada usuario.
 class RecordCoursePractice(
     private val reminders: ReminderStore,
-    private val settings: SettingsStore,
+    private val settings: ReminderSettingsStore,
     private val localClock: LocalReminderClock,
     private val sync: SyncReminderSchedule,
     private val progressSync: ProgressSyncTrigger,
@@ -22,7 +22,7 @@ class RecordCoursePractice(
     suspend fun record(courseId: String, grade: ReviewGrade) {
         // Todo lo impuro se lee antes: la lambda de update puede repetirse.
         val now = clock.now().truncateToMicros()
-        val (algorithm, time) = settings.settings.value.let { it.reminderAlgorithm to it.reminderTime }
+        val (algorithm, time) = settings.settings().first().let { it.algorithm to it.time }
         val scheduler = ReminderSchedulers.forAlgorithm(algorithm)
         var changed = false
         reminders.update(courseId) { current ->

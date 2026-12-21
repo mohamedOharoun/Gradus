@@ -43,7 +43,7 @@ class SyncRequestEncodingTest {
 
     @Test
     fun `an empty snapshot writes an empty list of enrollments`() {
-        assertEquals("""{"enrollments":[]}""", encodeSyncRequest(ProgressSnapshot(emptyList())))
+        assertEquals("""{"enrollments":[],"reminderSettings":null}""", encodeSyncRequest(ProgressSnapshot(emptyList())))
     }
 
     @Test

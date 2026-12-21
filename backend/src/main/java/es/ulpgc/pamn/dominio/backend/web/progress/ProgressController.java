@@ -38,14 +38,16 @@ public final class ProgressController {
     public void sync(Context ctx, AuthenticationResult.Authenticated authenticated) {
         switch (reader.read(ctx.bodyAsBytes())) {
             case ParsedRequest.Parsed parsed -> syncProgress
-                    .sync(authenticated.user().id(), parsed.enrollments())
+                    .sync(authenticated.user().id(), parsed.enrollments(), parsed.reminderSettings())
                     .fold(errors -> ctx.status(HttpStatus.BAD_REQUEST).json(new ErrorResponse(errors)),
                             result -> ctx.status(HttpStatus.OK).json(SyncResponse.from(result)));
             case ParsedRequest.Malformed malformed -> ctx.status(HttpStatus.BAD_REQUEST).json(ErrorResponse.of(
                     "body", ErrorCode.MALFORMED_BODY,
                     "El cuerpo no tiene la forma esperada: { \"enrollments\": [ { \"courseId\", \"enrolledAt\", "
                             + "\"mastered\": [ { \"moduleId\", \"masteredAt\" } ], "
-                            + "\"pause\": null o { … }, \"reminder\": null o { … } } ] }, con fechas ISO-8601."));
+                            + "\"pause\": null o { … }, \"reminder\": null o { … } } ], "
+                            + "\"reminderSettings\": null o { \"algorithm\", \"hour\", \"minute\", \"updatedAt\" } }, "
+                            + "con fechas ISO-8601."));
         }
     }
 

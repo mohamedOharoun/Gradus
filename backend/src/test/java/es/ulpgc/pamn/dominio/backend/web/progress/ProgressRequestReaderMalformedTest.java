@@ -24,7 +24,7 @@ class ProgressRequestReaderMalformedTest {
     private final ProgressRequestReader reader = new ProgressRequestReader();
 
     private static String enrollments(String list) {
-        return "{\"enrollments\":" + list + "}";
+        return "{\"enrollments\":" + list + ",\"reminderSettings\":null}";
     }
 
     private static String enrollment(String fields) {
@@ -171,7 +171,7 @@ class ProgressRequestReaderMalformedTest {
         // Decisión fijada: al contrario que el lector de cursos (un fichero que sube un autor), el cuerpo lo
         // genera la app, que nunca pone BOM. Se rechaza en vez de aceptarlo en silencio.
         byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
-        byte[] json = "{\"enrollments\":[]}".getBytes(StandardCharsets.UTF_8);
+        byte[] json = "{\"enrollments\":[],\"reminderSettings\":null}".getBytes(StandardCharsets.UTF_8);
         byte[] withBom = new byte[bom.length + json.length];
         System.arraycopy(bom, 0, withBom, 0, bom.length);
         System.arraycopy(json, 0, withBom, bom.length, json.length);
@@ -184,6 +184,7 @@ class ProgressRequestReaderMalformedTest {
         String deep = "[".repeat(5000) + "]".repeat(5000);
 
         assertInstanceOf(ParsedRequest.Malformed.class,
-                reader.read(("{\"enrollments\":" + deep + "}").getBytes(StandardCharsets.UTF_8)));
+                reader.read(("{\"enrollments\":" + deep + ",\"reminderSettings\":null}")
+                        .getBytes(StandardCharsets.UTF_8)));
     }
 }

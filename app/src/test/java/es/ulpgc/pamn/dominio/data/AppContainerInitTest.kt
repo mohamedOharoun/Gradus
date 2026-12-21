@@ -151,6 +151,16 @@ class AppContainerInitTest {
     }
 
     @Test
+    fun reminder_settings_store_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.reminderSettingsStore }
+    }
+
+    @Test
+    fun change_reminder_algorithm_before_init_fails_saying_what_to_call() {
+        assertFailsSayingWhatToCall { AppContainer.changeReminderAlgorithm }
+    }
+
+    @Test
     fun change_reminder_time_before_init_fails_saying_what_to_call() {
         assertFailsSayingWhatToCall { AppContainer.changeReminderTime }
     }

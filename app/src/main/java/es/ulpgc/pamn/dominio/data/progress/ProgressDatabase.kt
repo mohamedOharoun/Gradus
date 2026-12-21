@@ -13,6 +13,8 @@ import es.ulpgc.pamn.dominio.data.publication.CourseDraftDao
 import es.ulpgc.pamn.dominio.data.publication.CourseDraftEntity
 import es.ulpgc.pamn.dominio.data.reminder.CourseReminderDao
 import es.ulpgc.pamn.dominio.data.reminder.CourseReminderEntity
+import es.ulpgc.pamn.dominio.data.reminder.UserReminderSettingsDao
+import es.ulpgc.pamn.dominio.data.reminder.UserReminderSettingsEntity
 
 // La base de datos local de progreso, copias de cursos, borradores de publicación y recordatorios
 // de cursos (Room sobre SQLite).
@@ -25,8 +27,9 @@ import es.ulpgc.pamn.dominio.data.reminder.CourseReminderEntity
         CourseCopyEntity::class,
         CourseDraftEntity::class,
         CourseReminderEntity::class,
+        UserReminderSettingsEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(InstantConverter::class)
@@ -39,6 +42,8 @@ abstract class ProgressDatabase : RoomDatabase() {
     abstract fun courseDraftDao(): CourseDraftDao
 
     abstract fun courseReminderDao(): CourseReminderDao
+
+    abstract fun userReminderSettingsDao(): UserReminderSettingsDao
 
     companion object {
         const val DATABASE_NAME = "gradus-progress.db"
@@ -137,10 +142,28 @@ abstract class ProgressDatabase : RoomDatabase() {
             }
         }
 
+        // v6 (sincronización de preferencias de recordatorios por cuenta, D3): tabla nueva sin
+        // clave foránea a enrollments porque el usuario puede configurar sus preferencias antes de
+        // inscribirse en ningún curso. El SQL coincide con createSql de 6.json.
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `user_reminder_settings` (" +
+                        "`user_id` TEXT NOT NULL, " +
+                        "`algorithm` TEXT NOT NULL, " +
+                        "`hour` INTEGER NOT NULL, " +
+                        "`minute` INTEGER NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, " +
+                        "`pending` INTEGER NOT NULL DEFAULT 0, " +
+                        "PRIMARY KEY(`user_id`))",
+                )
+            }
+        }
+
         // Método fábrica (factory method). Los tests pasan otro nombre para no tocar la base real.
         fun create(context: Context, name: String = DATABASE_NAME): ProgressDatabase =
             Room.databaseBuilder(context.applicationContext, ProgressDatabase::class.java, name)
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

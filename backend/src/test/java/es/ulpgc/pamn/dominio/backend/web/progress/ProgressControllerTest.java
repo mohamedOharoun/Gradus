@@ -152,7 +152,8 @@ class ProgressControllerTest extends ProgressHttpFixture {
                       "pause": null,
                       "reminder": null
                     }
-                  ]
+                  ],
+                  "reminderSettings": null
                 }
                 """.formatted(COURSE_A);
 

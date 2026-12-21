@@ -1,15 +1,20 @@
 package es.ulpgc.pamn.dominio.course.progress
 
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
 
 // Lo que se envía al servidor o se recibe de él en una sincronización, con la forma del contrato
-// (backend/docs/api-progreso.md): inscripciones con lo dominado dentro. Las listas no tienen un
-// orden garantizado: nadie debe depender de él.
-data class ProgressSnapshot(val enrollments: List<EnrollmentSnapshot>) {
+// (backend/docs/api-progreso.md): inscripciones con lo dominado dentro y preferencias de
+// recordatorios del usuario. Las listas no tienen un orden garantizado: nadie debe depender de él.
+data class ProgressSnapshot(
+    val enrollments: List<EnrollmentSnapshot>,
+    val reminderSettings: ReminderSettings? = null,
+) {
 
-    // Sin inscripciones: en lo pendiente, no hay nada que subir. ProgressSync llama al servidor igual
-    // (B-10: así trae lo del servidor); sirve a quien quiera decidir si merece la pena sincronizar (D13).
-    val isEmpty: Boolean get() = enrollments.isEmpty()
+    // Sin inscripciones ni preferencias de recordatorios: en lo pendiente, no hay nada que subir.
+    // ProgressSync llama al servidor igual (B-10: así trae lo del servidor); sirve a quien quiera
+    // decidir si merece la pena sincronizar (D13).
+    val isEmpty: Boolean get() = enrollments.isEmpty() && reminderSettings == null
 }
 
 // Una inscripción con sus módulos dominados, su pausa y su recordatorio (en lo pendiente, solo lo que

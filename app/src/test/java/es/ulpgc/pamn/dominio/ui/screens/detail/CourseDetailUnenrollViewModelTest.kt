@@ -8,7 +8,6 @@ import es.ulpgc.pamn.dominio.course.progress.UnenrollFromCourse
 import es.ulpgc.pamn.dominio.course.progress.UnenrollOutcome
 import es.ulpgc.pamn.dominio.data.reminder.ReminderSyncRequester
 import es.ulpgc.pamn.dominio.model.FailureReason
-import es.ulpgc.pamn.dominio.settings.InMemorySettingsStore
 import es.ulpgc.pamn.dominio.ui.testing.ReminderTestKit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -351,7 +350,7 @@ class CourseDetailUnenrollViewModelTest {
         unenroll = UnenrollFromCourse(sessions, progressGateway, store),
         reminderSync = reminderSync,
         pauses = store,
-        togglePause = ReminderTestKit(sessions, InMemorySettingsStore(), pauses = store).toggleCoursePause,
+        togglePause = ReminderTestKit(sessions, pauses = store).toggleCoursePause,
     )
 
     private fun CourseDetailViewModel.ready(): CourseDetailState.Ready = state as CourseDetailState.Ready

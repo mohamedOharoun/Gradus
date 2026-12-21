@@ -1,16 +1,22 @@
 package es.ulpgc.pamn.dominio.course.progress
 
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
 import es.ulpgc.pamn.dominio.course.reminder.mergeReminder
+import es.ulpgc.pamn.dominio.course.reminder.remoteWins
+import es.ulpgc.pamn.dominio.course.reminder.truncateToMicros
 import kotlin.time.Instant
 
 // Transformaciones puras de UserProgress para la sincronización (las usa ProgressSyncStore).
 // Devuelven copias nuevas, así que se pueden usar dentro de MutableStateFlow.update.
 
 // Lo pendiente con la forma del contrato: cada curso con algo pendiente, con solo sus módulos
-// pendientes, y su pausa y su recordatorio solo si están pendientes (si no, null).
-internal fun UserProgress.pending(): ProgressSnapshot =
-    ProgressSnapshot(courses.values.filter { it.hasPending }.map { it.pendingSnapshot() })
+// pendientes, su pausa y su recordatorio solo si están pendientes (si no, null), y las
+// preferencias de recordatorios del usuario solo si están pendientes.
+internal fun UserProgress.pending(): ProgressSnapshot = ProgressSnapshot(
+    enrollments = courses.values.filter { it.hasPending }.map { it.pendingSnapshot() },
+    reminderSettings = reminderSettings.takeIf { reminderSettingsPending },
+)
 
 // settle: primero sale de la cola lo enviado, después se fusiona lo del servidor.
 internal fun UserProgress.settled(sent: ProgressSnapshot, remote: ProgressSnapshot): UserProgress =
@@ -23,30 +29,51 @@ private fun CourseProgress.pendingSnapshot() = EnrollmentSnapshot(
     reminder = reminder.takeIf { reminderPending },
 )
 
-// Inscripción y módulos, por clave, nunca por fecha. La pausa y el recordatorio, solo si se enviaron
-// y su fecha de edición local sigue siendo la enviada (D3: una edición durante el viaje sigue
-// pendiente). Un curso enviado que el móvil no tiene se ignora.
-private fun UserProgress.withoutQueued(sent: ProgressSnapshot): UserProgress =
-    sent.enrollments.fold(this) { user, course ->
-        val local = user.courses[course.enrollment.courseId] ?: return@fold user
+// Inscripción y módulos, por clave, nunca por fecha. La pausa, el recordatorio y las preferencias
+// de recordatorios, solo si se enviaron y su fecha de edición local sigue siendo la enviada
+// (D2/D3: una edición durante el viaje sigue pendiente). Un curso enviado que el móvil no tiene se ignora.
+private fun UserProgress.withoutQueued(sent: ProgressSnapshot): UserProgress {
+    val unqueuedCourses = sent.enrollments.fold(courses) { all, course ->
+        val local = all[course.enrollment.courseId] ?: return@fold all
         val unqueued = local.copy(
             enrollmentPending = false,
             pendingModules = local.pendingModules - course.mastered.map { it.moduleId }.toSet(),
             pausePending = stillPending(local.pausePending, local.pause?.updatedAt, course.pause?.updatedAt),
             reminderPending = stillPending(local.reminderPending, local.reminder?.updatedAt, course.reminder?.updatedAt),
         )
-        UserProgress(user.courses + (course.enrollment.courseId to unqueued))
+        all + (course.enrollment.courseId to unqueued)
     }
+    return copy(
+        courses = unqueuedCourses,
+        reminderSettingsPending = stillPending(
+            reminderSettingsPending,
+            reminderSettings?.updatedAt?.truncateToMicros(),
+            sent.reminderSettings?.updatedAt?.truncateToMicros(),
+        ),
+    )
+}
 
 private fun stillPending(pending: Boolean, localEdit: Instant?, sentEdit: Instant?): Boolean =
     pending && (sentEdit == null || localEdit != sentEdit)
 
 // Unión: lo que no estaba entra sin quedar pendiente (valores por defecto de CourseProgress).
-private fun UserProgress.mergedWith(remote: ProgressSnapshot): UserProgress =
-    remote.enrollments.fold(this) { user, course ->
+private fun UserProgress.mergedWith(remote: ProgressSnapshot): UserProgress {
+    val mergedCourses = remote.enrollments.fold(courses) { all, course ->
         val courseId = course.enrollment.courseId
-        val local = user.courses[courseId] ?: CourseProgress(course.enrollment)
-        UserProgress(user.courses + (courseId to local.mergedWith(course)))
+        val local = all[courseId] ?: CourseProgress(course.enrollment)
+        all + (courseId to local.mergedWith(course))
+    }
+    return copy(courses = mergedCourses).withRemoteReminderSettings(remote.reminderSettings)
+}
+
+private fun UserProgress.withRemoteReminderSettings(remote: ReminderSettings?): UserProgress =
+    if (remote != null && remoteWins(reminderSettings, remote)) {
+        copy(
+            reminderSettings = remote.copy(updatedAt = remote.updatedAt?.truncateToMicros()),
+            reminderSettingsPending = false,
+        )
+    } else {
+        this
     }
 
 // En la inscripción y los módulos gana la fecha más antigua y sus marcas de pendiente no se tocan.

@@ -28,6 +28,7 @@ class SyncResponseDecodingTest {
             """{"enrollments": [{"courseId": "c1", "enrolledAt": "2026-11-24T10:00:00Z",
                  "mastered": [{"moduleId": "bfs", "masteredAt": "2026-11-24T10:20:00Z"}],
                  "pause": null, "reminder": null}],
+                "reminderSettings": null,
                 "skipped": []}""",
         )
         assertEquals(
@@ -120,7 +121,7 @@ class SyncResponseDecodingTest {
 
     @Test
     fun `a response with nothing in it is readable`() {
-        val response = decode("""{"enrollments": [], "skipped": []}""")
+        val response = decode("""{"enrollments": [], "reminderSettings": null, "skipped": []}""")
         assertEquals(emptyList(), response.remote.enrollments)
         assertEquals(emptyList(), response.skipped)
     }
@@ -207,6 +208,7 @@ class SyncResponseDecodingTest {
                  "reminder": {"enabled": true, "nextDueAt": "2026-11-26T19:00:00Z", "lastReviewedAt": null,
                               "repetitions": 0, "lapses": 0, "intervalDays": 1, "easeFactor": 2.5, "leitnerBox": 0,
                               "fsrsStability": null, "fsrsDifficulty": null, "updatedAt": "2026-11-24T12:00:00Z", "r": true}}],
+                "reminderSettings": null,
                 "skipped": [{"courseId": "c2", "code": "REQUIRED", "z": {"a": 1}}]}""",
         )
         assertEquals(1, response.remote.enrollments.size)
@@ -219,10 +221,10 @@ class SyncResponseDecodingTest {
     // ── Lo obligatorio que falta o viene mal: no se puede leer ──
 
     @Test
-    fun `a response without enrollments cannot be read`() = assertUnreadable("""{"skipped": []}""")
+    fun `a response without enrollments cannot be read`() = assertUnreadable("""{"reminderSettings": null, "skipped": []}""")
 
     @Test
-    fun `a response without skipped cannot be read`() = assertUnreadable("""{"enrollments": []}""")
+    fun `a response without skipped cannot be read`() = assertUnreadable("""{"enrollments": [], "reminderSettings": null}""")
 
     @Test
     fun `an enrollment without courseId cannot be read`() =
@@ -385,7 +387,7 @@ class SyncResponseDecodingTest {
     }
 
     private fun enrollmentsBody(vararg enrollments: String) =
-        """{"enrollments": [${enrollments.joinToString(",")}], "skipped": []}"""
+        """{"enrollments": [${enrollments.joinToString(",")}], "reminderSettings": null, "skipped": []}"""
 
     private fun enrollmentJson(
         courseId: String = "c1",
@@ -415,7 +417,7 @@ class SyncResponseDecodingTest {
     private fun masteredBody(module: String) = enrollmentsBody(enrollmentJson(mastered = "[$module]"))
 
     private fun skippedBody(vararg entries: String) =
-        """{"enrollments": [], "skipped": [${entries.joinToString(",")}]}"""
+        """{"enrollments": [], "reminderSettings": null, "skipped": [${entries.joinToString(",")}]}"""
 
     private companion object {
         val INVALID_DATES = listOf("ayer", "", "2026-13-01T10:00:00Z", "2026-11-24", "2026-11-24 10:00:00Z", "2026-11-24T10:00:00")

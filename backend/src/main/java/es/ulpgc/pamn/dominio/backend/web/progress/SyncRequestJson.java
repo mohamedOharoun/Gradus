@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentDraft;
 import es.ulpgc.pamn.dominio.backend.domain.progress.EnrollmentPauseDraft;
 import es.ulpgc.pamn.dominio.backend.domain.progress.MasteredModuleDraft;
+import es.ulpgc.pamn.dominio.backend.domain.progress.ReminderSettingsDraft;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,11 +23,25 @@ final class SyncRequestJson {
     private SyncRequestJson() {
     }
 
-    static Optional<List<EnrollmentDraft>> drafts(JsonNode root) {
+    static Optional<ParsedRequest.Parsed> parse(JsonNode root) {
         if (!root.isObject()) {
             return Optional.empty();
         }
-        return required(root, "enrollments", nodes -> allOrNothing(nodes, SyncRequestJson::enrollment));
+        return required(root, "enrollments", nodes -> allOrNothing(nodes, SyncRequestJson::enrollment))
+                .flatMap(enrollments -> nullable(root, "reminderSettings", SyncRequestJson::reminderSettings,
+                        settings -> Optional.of(new ParsedRequest.Parsed(enrollments, settings))));
+    }
+
+    private static Optional<ReminderSettingsDraft> reminderSettings(JsonNode node) {
+        if (!node.isObject()) {
+            return Optional.empty();
+        }
+        return required(node, "algorithm", SyncRequestJson::text).flatMap(algorithm ->
+                required(node, "hour", SyncRequestJson::wholeInt).flatMap(hour ->
+                        required(node, "minute", SyncRequestJson::wholeInt).flatMap(minute ->
+                                required(node, "updatedAt", SyncRequestJson::instant)
+                                        .map(updatedAt -> new ReminderSettingsDraft(
+                                                algorithm, hour, minute, updatedAt)))));
     }
 
     private static Optional<EnrollmentDraft> enrollment(JsonNode node) {
@@ -92,6 +107,11 @@ final class SyncRequestJson {
     /** Un booleano de JSON: ni {@code "true"} ni {@code 1}. */
     static Optional<Boolean> flag(JsonNode node) {
         return node.isBoolean() ? Optional.of(node.booleanValue()) : Optional.empty();
+    }
+
+    /** Un entero de JSON: ni texto, ni booleano, ni decimal ({@code 9.0} o {@code 9.5}), ni fuera de {@code int}. */
+    private static Optional<Integer> wholeInt(JsonNode node) {
+        return node.isIntegralNumber() && node.canConvertToInt() ? Optional.of(node.intValue()) : Optional.empty();
     }
 
     /** Una lista (no un objeto ni un texto) y {@code mapper} en cada elemento, en orden; si uno falla, falla todo. */

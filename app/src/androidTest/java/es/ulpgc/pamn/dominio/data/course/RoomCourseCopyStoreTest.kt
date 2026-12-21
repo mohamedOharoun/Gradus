@@ -83,15 +83,16 @@ class RoomCourseCopyStoreTest {
     }
 
     @Test
-    fun database_opens_at_version_5_with_progress_course_copies_drafts_and_reminders_tables() = runTest {
+    fun database_opens_at_version_6_with_progress_course_copies_drafts_and_reminders_tables() = runTest {
         val db = database.openHelper.readableDatabase
 
-        assertEquals(5, db.version)
+        assertEquals(6, db.version)
         assertEquals(0, rowCount("enrollments"))
         assertEquals(0, rowCount("mastered_modules"))
         assertEquals(0, rowCount("course_copies"))
         assertEquals(0, rowCount("course_drafts"))
         assertEquals(0, rowCount("course_reminders"))
+        assertEquals(0, rowCount("user_reminder_settings"))
     }
 
     // Ida y vuelta real: OfflineCourseGateway serializa demoCourse, Room lo guarda y lo recupera

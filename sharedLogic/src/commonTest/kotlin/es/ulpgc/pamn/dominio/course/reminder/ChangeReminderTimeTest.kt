@@ -1,6 +1,7 @@
 package es.ulpgc.pamn.dominio.course.reminder
 
 import es.ulpgc.pamn.dominio.course.progress.START
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,7 @@ class ChangeReminderTimeTest {
 
         fixture.changeTime.change(EIGHT)
 
-        assertEquals(EIGHT, fixture.settings.settings.value.reminderTime)
+        assertEquals(EIGHT, fixture.settings.settings().first().time)
     }
 
     @Test
@@ -122,7 +123,7 @@ class ChangeReminderTimeTest {
     }
 
     @Test
-    fun `without session saves the time and cancels the alarm without touching reminders`() = runTest {
+    fun `without session ignores the change without touching reminders or alarm`() = runTest {
         val fixture = ReminderFixture().enrolledIn("grafos")
         val ana = reminderOf("grafos", at("2026-11-26T19:00:00Z"))
         fixture.put(ana)
@@ -130,14 +131,16 @@ class ChangeReminderTimeTest {
 
         fixture.changeTime.change(EIGHT)
 
-        assertEquals(EIGHT, fixture.settings.settings.value.reminderTime)
-        assertEquals(listOf<AlarmCall>(AlarmCall.Cancelled), fixture.alarm.calls)
+        assertEquals(ReminderSettings.DEFAULT, fixture.settings.settings().first())
+        assertEquals(emptyList(), fixture.alarm.calls)
+        assertEquals(0, fixture.progressSync.calls)
         fixture.progress.logInAs("ana")
         assertEquals(ana, fixture.reminder("grafos"))
     }
 
     // Si otra escritura (p. ej. una práctica, que ya usa la hora nueva) cambia la fecha entre la
     // lectura y el update, el caso de uso no la pisa con la que calculó a partir de la vieja.
+    // La hora preferida sí cambió, así que se pide sincronizar una vez.
     @Test
     fun `a reminder changed meanwhile is not moved`() = runTest {
         val fixture = ReminderFixture().enrolledIn("grafos")
@@ -156,7 +159,7 @@ class ChangeReminderTimeTest {
         changeTime.change(EIGHT)
 
         assertEquals(meanwhile, fixture.reminder("grafos"))
-        assertEquals(0, fixture.progressSync.calls)
+        assertEquals(1, fixture.progressSync.calls)
     }
 
     @Test
@@ -171,26 +174,25 @@ class ChangeReminderTimeTest {
         val expectedUpdatedAt = at("2026-11-25T10:00:00.123456Z")
         assertEquals(expectedUpdatedAt, fixture.reminder("grafos")?.updatedAt)
         assertEquals(expectedUpdatedAt, fixture.reminder("arboles")?.updatedAt)
+        assertEquals(expectedUpdatedAt, fixture.settings.settings().first().updatedAt)
         assertEquals(1, fixture.progressSync.calls)
     }
 
     @Test
-    fun `when no reminder moves sync is not triggered`() = runTest {
+    fun `changing time triggers sync even with zero reminders`() = runTest {
         val empty = ReminderFixture().enrolledIn("grafos")
         empty.changeTime.change(EIGHT)
-        assertEquals(0, empty.progressSync.calls)
+        assertEquals(1, empty.progressSync.calls)
 
         val onlyDue = ReminderFixture().enrolledIn("grafos")
         onlyDue.put(reminderOf("grafos", START - 1.hours))
         onlyDue.changeTime.change(EIGHT)
-        assertEquals(0, onlyDue.progressSync.calls)
+        assertEquals(1, onlyDue.progressSync.calls)
 
-        val sameTime = ReminderFixture().enrolledIn("grafos")
-        val initial = reminderOf("grafos", at("2026-11-26T08:00:00Z"))
-        sameTime.put(initial)
-        sameTime.changeTime.change(EIGHT)
-        assertEquals(initial, sameTime.reminder("grafos"))
-        assertEquals(0, sameTime.progressSync.calls)
+        val noCourses = ReminderFixture()
+        noCourses.progress.logInAs("ana")
+        noCourses.changeTime.change(EIGHT)
+        assertEquals(1, noCourses.progressSync.calls)
 
         val noSession = ReminderFixture().enrolledIn("grafos")
         noSession.put(reminderOf("grafos", at("2026-11-26T19:00:00Z")))
@@ -200,7 +202,21 @@ class ChangeReminderTimeTest {
     }
 
     @Test
-    fun `a retried update that ends with no change does not trigger sync`() = runTest {
+    fun `same time does nothing`() = runTest {
+        val fixture = ReminderFixture().enrolledIn("grafos")
+        val initial = reminderOf("grafos", at("2026-11-26T19:00:00Z"))
+        fixture.put(initial)
+
+        fixture.changeTime.change(ReminderTime.DEFAULT)
+
+        assertEquals(ReminderSettings.DEFAULT, fixture.settings.settings().first())
+        assertEquals(initial, fixture.reminder("grafos"))
+        assertEquals(emptyList(), fixture.alarm.calls)
+        assertEquals(0, fixture.progressSync.calls)
+    }
+
+    @Test
+    fun `a retried update that ends with no change keeps newer reminder and syncs preferred time`() = runTest {
         val fixture = ReminderFixture().enrolledIn("grafos")
         val original = reminderOf("grafos", at("2026-11-26T19:00:00Z"))
         fixture.put(original)
@@ -221,6 +237,6 @@ class ChangeReminderTimeTest {
         changeTime.change(EIGHT)
 
         assertEquals(meanwhile, fixture.reminder("grafos"))
-        assertEquals(0, fixture.progressSync.calls)
+        assertEquals(1, fixture.progressSync.calls)
     }
 }

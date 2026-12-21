@@ -1,21 +1,21 @@
 package es.ulpgc.pamn.dominio.course.reminder
 
 import es.ulpgc.pamn.dominio.course.progress.ProgressSyncTrigger
-import es.ulpgc.pamn.dominio.settings.SettingsStore
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 // Caso de uso: cambia la hora preferida y mueve los recordatorios del estudiante, también los
 // desactivados (para que al reactivarlos ya tengan la hora buena).
+// - Si no hay sesión o la hora no cambia, no hace nada (ni escribe ni reprograma ni sincroniza).
 // - Los no vencidos pasan al mismo día local con la hora nueva; si esa hora ya pasó hoy, el de hoy
 //   queda vencido y se verá en Inicio.
 // - Los vencidos no se tocan: moverlos no cambiaría nada, ya están en Inicio.
 // - Se escribe uno a uno (el puerto no tiene escritura en bloque); cada escritura es atómica y al
-//   final se pide sincronizar una sola vez si se movió al menos uno.
+//   final se pide sincronizar siempre que cambie la hora, aunque haya 0 cursos con recordatorio (D4).
 class ChangeReminderTime(
     private val reminders: ReminderStore,
-    private val settings: SettingsStore,
+    private val settings: ReminderSettingsStore,
     private val localClock: LocalReminderClock,
     private val sync: SyncReminderSchedule,
     private val progressSync: ProgressSyncTrigger,
@@ -23,9 +23,8 @@ class ChangeReminderTime(
 ) {
 
     suspend fun change(time: ReminderTime) {
-        settings.setReminderTime(time)
         val now = clock.now().truncateToMicros()
-        var anyChanged = false
+        if (!settings.setTime(time, now)) return
         reminders.reminders().first()
             .filterNot { it.state.isDue(now) }
             .forEach { reminder ->
@@ -33,16 +32,12 @@ class ChangeReminderTime(
                 val oldDue = reminder.state.nextDueAt
                 val newDue = localClock.dueAt(oldDue, days = 0, time)
                 if (newDue == oldDue) return@forEach
-                var updated = false
                 reminders.update(reminder.courseId) { current ->
-                    val next = current?.movedFrom(oldDue, newDue, now)
-                    updated = next != null
-                    next
+                    current?.movedFrom(oldDue, newDue, now)
                 }
-                if (updated) anyChanged = true
             }
         sync.sync()
-        if (anyChanged) progressSync.requestSync()
+        progressSync.requestSync()
     }
 }
 

@@ -22,7 +22,7 @@ class RecordCoursePracticeTest {
 
     private suspend fun firstGoodWith(algorithm: ReminderAlgorithm): ReminderState? {
         val fixture = enabled("grafos")
-        fixture.settings.setReminderAlgorithm(algorithm)
+        fixture.settings.setAlgorithm(algorithm, fixture.clock.time)
         fixture.practice.record("grafos", ReviewGrade.GOOD)
         return fixture.reminder("grafos")?.state
     }
@@ -67,7 +67,7 @@ class RecordCoursePracticeTest {
     @Test
     fun `practicing uses the preferred time from settings`() = runTest {
         val fixture = enabled("grafos")
-        fixture.settings.setReminderTime(EIGHT)
+        fixture.settings.setTime(EIGHT, fixture.clock.time)
 
         fixture.practice.record("grafos", ReviewGrade.GOOD)
 
@@ -86,7 +86,7 @@ class RecordCoursePracticeTest {
         fixture.practice.record("grafos", ReviewGrade.GOOD)
         assertEquals(6, fixture.reminder("grafos")?.state?.memory?.intervalDays)
 
-        fixture.settings.setReminderAlgorithm(ReminderAlgorithm.LEITNER)
+        fixture.settings.setAlgorithm(ReminderAlgorithm.LEITNER, fixture.clock.time)
         fixture.clock.time = at("2026-12-03T20:00:00Z")
         fixture.practice.record("grafos", ReviewGrade.GOOD)
 
@@ -102,7 +102,7 @@ class RecordCoursePracticeTest {
         val before = fixture.reminder("grafos")
         val calls = fixture.alarm.calls.toList()
 
-        fixture.settings.setReminderAlgorithm(ReminderAlgorithm.FSRS)
+        fixture.settings.setAlgorithm(ReminderAlgorithm.FSRS, fixture.clock.time)
 
         assertEquals(before, fixture.reminder("grafos"))
         assertEquals(calls, fixture.alarm.calls)

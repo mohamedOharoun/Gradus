@@ -10,7 +10,11 @@ import es.ulpgc.pamn.dominio.course.progress.SyncResponse
 import es.ulpgc.pamn.dominio.course.reminder.CourseReminder
 import es.ulpgc.pamn.dominio.course.reminder.FsrsMemory
 import es.ulpgc.pamn.dominio.course.reminder.MemoryState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderAlgorithm
+import es.ulpgc.pamn.dominio.course.reminder.ReminderSettings
 import es.ulpgc.pamn.dominio.course.reminder.ReminderState
+import es.ulpgc.pamn.dominio.course.reminder.ReminderTime
+import es.ulpgc.pamn.dominio.course.reminder.truncateToMicros
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
@@ -34,7 +38,22 @@ private val progressJson = Json {
 
 // Las fechas van con Instant.toString(): UTC con Z (el servidor trunca a µs). `nextDueAt` viaja intacto.
 internal fun encodeSyncRequest(snapshot: ProgressSnapshot): String =
-    progressJson.encodeToString(SyncRequestDto(snapshot.enrollments.map { it.toDto() }))
+    progressJson.encodeToString(
+        SyncRequestDto(
+            enrollments = snapshot.enrollments.map { it.toDto() },
+            reminderSettings = snapshot.reminderSettings?.toDto(),
+        ),
+    )
+
+private fun ReminderSettings.toDto(): ReminderSettingsDto {
+    val editAt = requireNotNull(updatedAt) { "ReminderSettings sent to server must have updatedAt" }
+    return ReminderSettingsDto(
+        algorithm = algorithm.name,
+        hour = time.hour,
+        minute = time.minute,
+        updatedAt = editAt.truncateToMicros().toString(),
+    )
+}
 
 private fun EnrollmentSnapshot.toDto() = EnrollmentDto(
     courseId = enrollment.courseId,
@@ -70,8 +89,17 @@ internal fun decodeSyncResponse(body: String): SyncResponse? = try {
 }
 
 private fun SyncResponseDto.toSyncResponse() = SyncResponse(
-    remote = ProgressSnapshot(enrollments.map { it.toSnapshot() }),
+    remote = ProgressSnapshot(
+        enrollments = enrollments.map { it.toSnapshot() },
+        reminderSettings = reminderSettings?.toDomain(),
+    ),
     skipped = skipped.map { it.toSkipped() },
+)
+
+private fun ReminderSettingsDto.toDomain() = ReminderSettings(
+    algorithm = ReminderAlgorithm.valueOf(algorithm),
+    time = ReminderTime(hour = hour, minute = minute),
+    updatedAt = Instant.parse(updatedAt).truncateToMicros(),
 )
 
 private fun EnrollmentDto.toSnapshot() = EnrollmentSnapshot(

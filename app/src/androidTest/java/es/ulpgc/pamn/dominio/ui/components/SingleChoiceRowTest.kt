@@ -133,7 +133,8 @@ class SingleChoiceRowTest {
 
         val widths = PublishedWithin.entries.map { option(it).fetchSemanticsNode().size.width }
 
-        assertTrue("anchos distintos: $widths", widths.distinct().size == 1)
+        // weight(1f) reparte el ancho en píxeles enteros; si no es divisible, puede variar en 1 px.
+        assertTrue("anchos distintos: $widths", (widths.max() - widths.min()) <= 1)
     }
 
     @Test

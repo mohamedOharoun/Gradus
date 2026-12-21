@@ -51,6 +51,7 @@ class SyncResponseTest {
                 "enrolledAt":"2026-11-24T10:00:00Z",\
                 "mastered":[{"moduleId":"bfs","masteredAt":"2026-11-24T10:20:00Z"}],\
                 "pause":null,"reminder":null}],\
+                "reminderSettings":null,\
                 "skipped":[{"courseId":"9a1c","code":"COURSE_NOT_FOUND"},\
                 {"courseId":"0b8f6d2e-0000-0000-0000-000000000001","moduleId":" ","code":"REQUIRED"}]}""",
                 json(result));
@@ -70,7 +71,7 @@ class SyncResponseTest {
                 "reminder":{"enabled":true,"nextDueAt":"2026-11-25T10:00:00Z",\
                 "lastReviewedAt":"2026-11-24T10:00:00Z","repetitions":1,"lapses":2,"intervalDays":6,\
                 "easeFactor":2.5,"leitnerBox":3,"fsrsStability":4.2,"fsrsDifficulty":5.5,\
-                "updatedAt":"2026-11-24T10:00:00Z"}}],"skipped":[]}""",
+                "updatedAt":"2026-11-24T10:00:00Z"}}],"reminderSettings":null,"skipped":[]}""",
                 json(result));
     }
 
@@ -151,7 +152,8 @@ class SyncResponseTest {
 
     @Test
     void emptyListsAreEmptyArrays() throws JsonProcessingException {
-        assertEquals("{\"enrollments\":[],\"skipped\":[]}", json(new SyncResult(List.of(), List.of())));
+        assertEquals("{\"enrollments\":[],\"reminderSettings\":null,\"skipped\":[]}",
+                json(new SyncResult(List.of(), List.of())));
     }
 
     @Test

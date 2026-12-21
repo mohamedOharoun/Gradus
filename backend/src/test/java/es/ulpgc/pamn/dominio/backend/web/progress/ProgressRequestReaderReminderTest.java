@@ -47,7 +47,8 @@ class ProgressRequestReaderReminderTest {
     }
 
     private ParsedRequest read(ObjectNode enrollment) {
-        return reader.read(("{\"enrollments\":[" + enrollment + "]}").getBytes(StandardCharsets.UTF_8));
+        return reader.read(("{\"enrollments\":[" + enrollment + "],\"reminderSettings\":null}")
+                .getBytes(StandardCharsets.UTF_8));
     }
 
     private EnrollmentDraft draft(ObjectNode enrollment) {
