@@ -903,6 +903,7 @@ class ScreenMyCoursesTest {
         composeRule.onNodeWithContentDescription("5 out of 5 stars, 1 rating")
             .assertIsDisplayed()
         scrollToText("Mobile Security")
+        scrollToText("No ratings")
         composeRule.onNodeWithText("No ratings").assertIsDisplayed()
     }
 
