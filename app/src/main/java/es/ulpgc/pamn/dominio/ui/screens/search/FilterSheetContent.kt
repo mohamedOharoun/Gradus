@@ -45,13 +45,14 @@ fun FilterSheetContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     preferredTags: List<String> = emptyList(),
+    showPreferredTags: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         SheetHeader(canReset = state.canReset, onReset = actions.onResetFilters, onClose = onClose)
         // Las tres secciones se desplazan juntas (con sugerencias o con el teclado abierto no caben)
         // y el botón se queda abajo (decisión H de la tarea 11).
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            TagFilterSection(state, preferredTags, actions)
+            TagFilterSection(state, preferredTags, actions, showPreferredTags = showPreferredTags)
             Spacer(Modifier.height(SECTION_GAP))
             CreatorSection(state, actions)
             Spacer(Modifier.height(SECTION_GAP))

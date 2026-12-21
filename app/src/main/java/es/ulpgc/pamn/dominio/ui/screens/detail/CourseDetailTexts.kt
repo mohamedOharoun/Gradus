@@ -39,8 +39,9 @@ fun masteredModulesText(masteredCount: Int, total: Int): UiText =
 fun completedProgressDescription(masteredCount: Int, total: Int): UiText =
     UiText.of(R.string.detail_progress_completed_description, masteredModulesText(masteredCount, total))
 
-// Texto del botón inferior según el estado de inscripción.
-fun ctaButtonText(enrolled: Boolean, enrolling: Boolean): UiText = when {
+// Texto del botón inferior según el estado de inscripción (o invitación a iniciar sesión sin cuenta).
+fun ctaButtonText(enrolled: Boolean, enrolling: Boolean, isGuest: Boolean = false): UiText = when {
+    isGuest -> UiText.of(R.string.detail_login_to_enroll)
     enrolled -> UiText.of(R.string.detail_go_to_course)
     enrolling -> UiText.of(R.string.enroll_enrolling)
     else -> UiText.of(R.string.detail_enroll)

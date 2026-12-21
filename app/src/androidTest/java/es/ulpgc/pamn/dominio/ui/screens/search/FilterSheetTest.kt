@@ -2,6 +2,9 @@ package es.ulpgc.pamn.dominio.ui.screens.search
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -34,6 +37,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Dp
@@ -79,9 +83,16 @@ class FilterSheetTest {
         actions: SearchActions = SearchActions(),
         count: DraftCount = DraftCount.Counting,
         preferredTags: List<String> = emptyList(),
+        showPreferredTags: Boolean = true,
     ) = composeRule.setContentInSpanish {
         GradusTheme {
-            FilterSheet(state = state, count = count, actions = actions, preferredTags = preferredTags)
+            FilterSheet(
+                state = state,
+                count = count,
+                actions = actions,
+                preferredTags = preferredTags,
+                showPreferredTags = showPreferredTags,
+            )
         }
     }
 
@@ -372,6 +383,80 @@ class FilterSheetTest {
         composeRule.onNodeWithText("Personalizar mis etiquetas").assertDoesNotExist()
         composeRule.onNodeWithText("Guarda las etiquetas que más te interesan y aparecerán aquí, a un toque.")
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun when_preferred_tags_are_hidden_your_tags_and_customize_card_do_not_appear_with_preferred_tags() {
+        show(
+            state(),
+            preferredTags = listOf("algoritmos", "kotlin"),
+            showPreferredTags = false,
+        )
+
+        tagSearchField().assertIsDisplayed()
+        composeRule.onNodeWithText("Tus etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Añadir etiqueta algoritmos").assertDoesNotExist()
+        composeRule.onNodeWithText("Personalizar mis etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithText("Guarda las etiquetas que más te interesan y aparecerán aquí, a un toque.")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun when_preferred_tags_are_hidden_customize_card_does_not_appear_with_empty_preferred_tags() {
+        show(
+            state(),
+            preferredTags = emptyList(),
+            showPreferredTags = false,
+        )
+
+        tagSearchField().assertIsDisplayed()
+        composeRule.onNodeWithText("Tus etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithText("Personalizar mis etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithText("Guarda las etiquetas que más te interesan y aparecerán aquí, a un toque.")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun when_preferred_tags_are_hidden_selected_chips_tag_field_and_suggestions_still_work() {
+        val toggled = mutableListOf<String>()
+        val typed = mutableListOf<String>()
+        val chosen = mutableListOf<String>()
+        val suggestions = listOf(TagOption("bases de datos", 4))
+        var tagText by mutableStateOf("datos")
+        composeRule.setContentInSpanish {
+            GradusTheme {
+                FilterSheet(
+                    state = state(
+                        selected = listOf("grafos"),
+                        tagSearch = TagSearch(text = tagText, status = TagSearchStatus.Loaded("datos", suggestions)),
+                    ),
+                    count = DraftCount.Counting,
+                    actions = SearchActions(
+                        onToggleTag = { toggled += it },
+                        onTagTextChange = {
+                            tagText = it
+                            typed += it
+                        },
+                        onChooseSuggestion = { chosen += it },
+                    ),
+                    preferredTags = listOf("algoritmos"),
+                    showPreferredTags = false,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tus etiquetas").assertDoesNotExist()
+        composeRule.onNodeWithText("Personalizar mis etiquetas").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("Quitar filtro grafos").assertIsDisplayed().performClick()
+        tagSearchField().assertIsDisplayed().performTextReplacement("kotlin")
+        composeRule.onNodeWithContentDescription("Añadir etiqueta bases de datos, 4 cursos")
+            .assertIsDisplayed()
+            .performClick()
+
+        assertEquals(listOf("grafos"), toggled)
+        assertEquals(listOf("kotlin"), typed)
+        assertEquals(listOf("bases de datos"), chosen)
     }
 
     // --- Restablecer ---

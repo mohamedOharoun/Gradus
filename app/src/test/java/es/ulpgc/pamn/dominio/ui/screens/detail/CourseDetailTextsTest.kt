@@ -155,6 +155,27 @@ class CourseDetailTextsTest {
     }
 
     @Test
+    fun `CTA button invites guests to log in regardless of enrollment flags`() {
+        val expected = UiText.of(R.string.detail_login_to_enroll)
+        assertEquals(expected, ctaButtonText(enrolled = false, enrolling = false, isGuest = true))
+        assertEquals(expected, ctaButtonText(enrolled = false, enrolling = true, isGuest = true))
+        assertEquals(expected, ctaButtonText(enrolled = true, enrolling = false, isGuest = true))
+        assertEquals(expected, ctaButtonText(enrolled = true, enrolling = true, isGuest = true))
+    }
+
+    @Test
+    fun `guest CTA string exists in Spanish and English`() {
+        assertEquals(
+            "Inicia sesión para inscribirte",
+            readStringResource(SPANISH_STRINGS_PATH, "detail_login_to_enroll"),
+        )
+        assertEquals(
+            "Log in to enroll",
+            readStringResource(ENGLISH_STRINGS_PATH, "detail_login_to_enroll"),
+        )
+    }
+
+    @Test
     fun `unenroll confirm button shows sending state only while sending`() {
         assertEquals(UiText.of(R.string.detail_unenroll), UnenrollDialogState.Closed.confirmButtonText())
         assertEquals(UiText.of(R.string.detail_unenroll), UnenrollDialogState.Confirming.confirmButtonText())

@@ -46,6 +46,7 @@ fun GradusNavHost(
     onPendingCourseHandled: () -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
+    guestCatalog: GuestCatalog = AppGuestCatalog,
 ) {
     // El navController ya existe aquí (y ha restaurado su pila guardada) aunque el NavHost aún no: cuando
     // llegue el grafo, aplica esa pila y la ruta inicial no cuenta.
@@ -89,7 +90,7 @@ fun GradusNavHost(
             ScreenWelcome(
                 onCreateAccount = dropUnlessResumed { navController.navigate(Route.Register) },
                 onLogin = dropUnlessResumed { navController.navigate(Route.Login) },
-                onExploreCourses = { /* el catálogo aún no existe (fuera de alcance) */ },
+                onExploreCourses = dropUnlessResumed { navController.navigate(Route.GuestSearch) },
             )
         }
         composable<Route.Register> {
@@ -144,6 +145,8 @@ fun GradusNavHost(
                 ),
             )
         }
+        // Exploración de cursos sin cuenta (GuestDestinations.kt), fuera de Main.
+        guestDestinations(navController, guestCatalog)
         // Inicio, Buscar, Mis cursos y Ajustes, con la barra de navegación (MainNavGraph.kt).
         mainGraph(navController)
     }

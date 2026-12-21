@@ -82,6 +82,21 @@ private fun EmptyPreview() = Preview(
 private fun FiltersAppliedPreview() =
     Preview(state = demoSearchState(query = CourseQuery(text = "grafos", tags = listOf("grafos", "algoritmos"))))
 
+@LightDarkPreviews
+@Composable
+private fun GuestSearchPreview() {
+    GradusTheme {
+        ScreenSearch(
+            text = "",
+            search = demoSearchState(),
+            filters = null,
+            actions = SearchActions(),
+            onBack = {},
+            showPreferredTags = false,
+        )
+    }
+}
+
 // La hoja se ve aquí sin ventana (FilterSheetContent): con ModalBottomSheet la preview no la dibuja.
 private val sampleFavorites = listOf("grafos", "algoritmos", "kotlin")
 private val sampleDataSuggestions = listOf(
