@@ -76,7 +76,8 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
 
 **Sin sesión:**
 
-- **Bienvenida:** grafo de ejemplo, «Crear cuenta», «Iniciar sesión» y «Explorar cursos sin cuenta».
+- **Bienvenida:** grafo de ejemplo, «Crear cuenta», «Iniciar sesión» y «Explorar cursos sin
+  cuenta» (abre Buscar sin sesión para recorrer el catálogo).
 - **Registro en tres pasos:**
   - **Nombre:** al menos 2 caracteres.
   - **Correo:** con formato válido.
@@ -106,6 +107,9 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
     elegir etiquetas que existen), «Tus etiquetas» a un toque o, si no hay ninguna guardada, un
     enlace para personalizarlas que vuelve a la hoja abierta.
   - Los filtros activos se ven como chips que se pueden quitar.
+  - **Sin cuenta** (`tareas/explorar-sin-cuenta.md`): se abre desde Bienvenida con botón atrás, sin
+    barra inferior y sin «Tus etiquetas» ni el enlace para personalizarlas en filtros; la búsqueda,
+    el orden y el resto de filtros funcionan igual.
 - **Mis cursos** (`tareas/subida-cursos.md`, `tareas/mejoras-mis-cursos.md`):
   - Cursos **creados** por el usuario (publicados y borradores locales) ordenados por última
     actividad, con el más reciente arriba y una sola tarjeta por curso (si un curso publicado tiene
@@ -138,7 +142,11 @@ El diseño de referencia es el Figma «Dominio · Pantallas principales».
 
 - **Ficha del curso** (`tareas/ficha-e-inscripcion-curso.md`):
   - Al pulsar un curso en **Buscar**, se abre su ficha con dos pestañas, «Sobre el curso» y
-    «Opiniones», y dos estados:
+    «Opiniones», y tres estados:
+    - **Sin cuenta** (`tareas/explorar-sin-cuenta.md`): botón inferior fijo **«Inicia sesión para
+      inscribirte»** (lleva a Inicio de sesión; volver atrás regresa a la ficha y, tras iniciar
+      sesión, se entra en Inicio sin volver al curso), pestaña «Opiniones» en solo lectura y sin
+      menú `⋮`, recordatorio ni tarjeta de valoración.
     - **No inscrito:** cabecera tintada con título, autor, número de módulos y fecha de
       publicación; cuerpo con descripción, lista «Qué aprenderás» (módulos en orden de aprendizaje)
       y etiquetas del curso como chips al final; y botón inferior fijo **«Inscribirse al curso»**.

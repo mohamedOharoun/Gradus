@@ -2,7 +2,7 @@
 
 Rama: `dev/guest-browsing` (desde `develop` en `e481053`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **Pasos 1, 2 y 3 revisados (`APROBADO`); siguiente: Paso 4 (cierre de rama, emulador y documentación)** (2026-12-21).
+Estado: **terminada** — Pasos 1 a 4 revisados (`APROBADO`) y prueba manual hecha sin fallos (2026-12-21).
 
 Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Buscar y Ficha), [`buscar-cursos.md`](buscar-cursos.md), [`mejora-busqueda-filtros.md`](mejora-busqueda-filtros.md), [`ficha-e-inscripcion-curso.md`](ficha-e-inscripcion-curso.md) y [`valoraciones-app.md`](valoraciones-app.md).
 
@@ -12,11 +12,11 @@ Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Bus
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-21):** Pasos 1, 2 y 3 revisados (`APROBADO`) en `dev/guest-browsing`. Recorrido Bienvenida → `Route.GuestSearch` → `Route.GuestCourseDetail` → Login funcionando fuera de `Route.Main`, con `GuestDependencies.kt` (`GuestCatalog`, `AppGuestCatalog` perezoso, objetos vacíos) y `GuestDestinations.kt`; `GradusNavHost` recibe `guestCatalog`. Invariantes de navegación intactos. Emulador del Paso 3: 31/31 (`GradusNavHostGuestTest` 9, `StartTest` 12, `PendingCourseTest` 10).
-- **Instrumentados aún sin ejecutar:** los nuevos de `ui.screens.search` (`ScreenSearchGuestTest`, `FilterSheetTest`), `ui.screens.detail` (`GuestCourseDetailTest`) y `ui.components` (`PrimaryButtonTest`) solo están compilados.
-- **Falta en el Paso 4:** batería completa JVM + lint, pase en emulador con `adb shell am instrument`, guía de prueba manual y actualizar `docs/especificacion.md`.
-- **Opcional (sin test hoy):** que la pestaña de la ficha de invitado se conserve al volver de Login o girar (usa `rememberSaveable`, como `CourseDetailDestination.kt`).
-- **Siguiente paso:** Paso 4, cierre.
+- **Hecho (2026-12-21):** modo invitado completo en `dev/guest-browsing`: Bienvenida → `Route.GuestSearch` (botón atrás, sin barra inferior ni «Tus etiquetas») → `Route.GuestCourseDetail` («Inicia sesión para inscribirte», opiniones de solo lectura) → Login → Inicio, todo fuera de `Route.Main`.
+- **Verificado:** JVM 1370/1370, `lintDebug` sin errores ni avisos en líneas de la rama, emulador en verde (`FilterSheetTest` 66/66, `GradusNavHostGuestTest` 10/10) y prueba manual hecha sin fallos.
+- **Docs:** `docs/especificacion.md` §5 (Bienvenida, Buscar, Ficha) actualizada.
+- **Fuera de alcance (no hecho):** `backend/` y `sharedLogic/` sin cambios; sin inscripción, valoración ni recordatorio en modo invitado; tras iniciar sesión no se vuelve al curso.
+- **Siguiente paso:** integrar la rama en `develop` (lo hacen los estudiantes).
 
 ---
 
@@ -115,11 +115,22 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
   - **Tests mínimos:** `GradusNavHostGuestTest` (instrumentado, siguiendo `NavHostTestSupport.kt` con gateway falso o configuración de test sin red real): Bienvenida → «Explorar cursos sin cuenta» → aparece Buscar con `BackButton` y sin barra inferior ni etiquetas preferidas en filtros → «Atrás» vuelve a Bienvenida; pulsar «Inicia sesión para inscribirte» abre Login y «Atrás» devuelve a la ficha; al iniciar sesión (`SignedIn`) entra en `Main` limpiando la pila de invitado. Comprobar también que `GradusNavHostStartTest` y `GradusNavHostPendingCourseTest` siguen intactos en verde.
   - **Aceptación:** `./gradlew :app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.ui.navigation.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` en verde (0 errores).
 
-- [ ] **Paso 4 — Cierre de rama, emulador y documentación.**
+- [x] **Paso 4 — Cierre de rama, emulador y documentación.**
   - Batería completa JVM + Lint: `./gradlew :app:testDebugUnitTest :app:lintDebug`.
-  - Pase instrumentado en emulador con `adb shell am instrument` sobre `ui.navigation`, `ui.screens.search`, `ui.screens.detail` y `ui.components` (por el cambio en `PrimaryButton`).
+  - Pase instrumentado en emulador con `adb shell am instrument` sobre `ui.navigation`, `ui.screens.search`, `ui.screens.detail`, `ui.components` (por el cambio en `PrimaryButton`) y las clases `ScreenSearch*` de `ui.screens`.
   - Redactar guía breve de prueba manual (ES/EN, claro/oscuro, TalkBack, flujo completo: Bienvenida → Explorar sin cuenta → filtrar sin «Tus etiquetas» → abrir ficha → pestaña Opiniones → pulsar «Inicia sesión para inscribirte» → volver atrás → iniciar sesión y comprobar que atrás en Inicio cierra la app).
   - Actualizar [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Buscar y Ficha reflejando el modo sin cuenta).
+
+---
+
+## Guía de prueba manual
+
+- **Preparación:** arranca el servidor local siguiendo [`../../README.md` (§ 2. Servidor en local)](../../README.md#2-servidor-en-local) y abre la app sin sesión iniciada (en Bienvenida).
+1. **Bienvenida → Explorar sin cuenta:** pulsa «Explorar cursos sin cuenta». *Esperado:* abre Buscar con botón atrás arriba, sin barra inferior y con el listado de cursos.
+2. **Buscar, ordenar y filtrar (sin «Tus etiquetas»):** escribe una búsqueda, cambia el orden y abre «Filtros». *Esperado:* funcionan la búsqueda, el orden, el campo `#`, creador y fecha; no aparecen «Tus etiquetas» ni «Personalizar mis etiquetas ›».
+3. **Ficha del curso y pestaña Opiniones:** toca un curso, abre «Opiniones» y gira el móvil. *Esperado:* aparece el botón «Inicia sesión para inscribirte» sin menú `⋮`, recordatorio ni «Valora el curso»; las opiniones son de solo lectura y al girar sigue en «Opiniones».
+4. **«Inicia sesión para inscribirte», atrás e inicio de sesión:** pulsa el botón inferior; en Login pulsa atrás; vuelve a pulsarlo, inicia sesión y pulsa atrás en Inicio. *Esperado:* el primer atrás devuelve a la ficha en «Opiniones»; tras iniciar sesión entra en Inicio y pulsar atrás cierra la app sin volver al flujo de invitado.
+5. **Repaso (idioma, tema, letra, TalkBack y red):** repite en inglés, tema oscuro, letra grande (el botón de la ficha no se corta), con TalkBack y sin conexión (aviso de red con «Reintentar»).
 
 ---
 
@@ -130,7 +141,8 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
 - **2026-12-21 (Paso 1, revisado):** añadidos `onBack: (() -> Unit)? = null` y `showPreferredTags: Boolean = true` en `ScreenSearch` (propagado a `FilterSheet` → `FilterSheetContent` → `TagFilterSection`), con previews claro/oscuro (`GuestSearchPreview` y `TagFilterSectionWithoutPreferredPreview`). Añadidos 3 tests en `FilterSheetTest` y 4 en `ScreenSearchGuestTest` (reutilizando `ScreenSearchTestSupport`). Unitarios de `ui.screens.search.*` (211/211) y `lintDebug` (0 errores, 0 avisos) en verde; instrumentados solo compilados (sus tests instrumentados se ejecutan en el Paso 4).
 - **2026-12-21 (Paso 2, revisado):** añadidos `isGuest: Boolean = false` en `ScreenCourseDetail` y `ctaButtonText`, el texto `detail_login_to_enroll` en ES/EN, `GuestPreview` (`@LightDarkPreviews`) y el ajuste en `PrimaryButton` (`.heightIn(min = 56.dp)` y `TextAlign.Center`) para evitar cortes con letra grande en pantalla estrecha. Añadidos 2 tests JVM en `CourseDetailTextsTest`, 6 instrumentados en `GuestCourseDetailTest` y 2 en `PrimaryButtonTest` (los instrumentados solo están compilados; sus tests instrumentados se ejecutan en el Paso 4).
 - **2026-12-21 (Paso 3, revisado):** añadidas `Route.GuestSearch` y `Route.GuestCourseDetail` fuera de `Route.Main`, creados `GuestDependencies.kt` (`GuestCatalog`, `AppGuestCatalog`, objetos vacíos y factories con `InMemoryProgressStore(NoSession)` dentro del `initializer`) y `GuestDestinations.kt`, conectado `onExploreCourses` en `GradusNavHost.kt`, y añadidos 9 tests en `GradusNavHostGuestTest`. Verificados JVM de `ui.navigation.*` (62/62), `lintDebug` (0 errores, 0 avisos) y emulador (`GradusNavHostGuestTest`, `GradusNavHostStartTest`, `GradusNavHostPendingCourseTest`: 31/31).
+- **2026-12-21 (Paso 4, revisado):** batería JVM `:app:testDebugUnitTest` (1370/1370, 95 suites) y `:app:lintDebug` (0 errores; 67 avisos y 2 hints preexistentes, 0 en líneas de esta rama). Emulador inicial: pasada (a) 275/276 y pasada (b) `ScreenSearch*` en `ui.screens` 60/60 (`ScreenSearchGuestTest` 4/4, `GuestCourseDetailTest` 6/6, `PrimaryButtonTest` 2/2). Falló `FilterSheetTest.when_preferred_tags_are_hidden_selected_chips_tag_field_and_suggestions_still_work` (pasaba texto fijo `"datos"` sin estado reactivo); corregido con `mutableStateOf("datos")` y añadido `guest_detail_keeps_opinions_tab_after_returning_from_login` en `GradusNavHostGuestTest`. Reejecución en emulador: `FilterSheetTest` 66/66 y `GradusNavHostGuestTest` 10/10 (76/76), con `:app:lintDebug` limpio (0 errores). Actualizado `docs/especificacion.md` (§5) y añadida la guía de prueba manual ; prueba manual hecha sin fallos.
 
 ## Siguiente paso
 
-**Paso 4 (cierre):** batería completa JVM + `lintDebug`; instrumentados en emulador de `ui.navigation`, `ui.screens.search`, `ui.screens.detail` y `ui.components` (los nuevos aún no se han ejecutado); guía de prueba manual y `docs/especificacion.md` (§5). Ver Relevo.
+Integrar `dev/guest-browsing` en `develop`: lo hacen los estudiantes (commits, merge y push no los hace el agente).
