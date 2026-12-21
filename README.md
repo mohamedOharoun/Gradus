@@ -29,15 +29,16 @@
 
 1. [Descripción y objetivos](#descripción-y-objetivos)
 2. [Autores](#autores)
-3. [Funcionalidades](#funcionalidades)
-4. [Capturas](#capturas)
-5. [Tecnologías](#tecnologías)
-6. [Arquitectura](#arquitectura)
-7. [Configuración, compilación y ejecución](#configuración-compilación-y-ejecución)
-8. [Servicios y despliegue](#servicios-y-despliegue)
-9. [Demostración](#demostración)
-10. [Documentación](#documentación)
-11. [Recursos, librerías y licencias](#recursos-librerías-y-licencias)
+3. [Valoración del trabajo realizado](#valoración-del-trabajo-realizado)
+4. [Funcionalidades](#funcionalidades)
+5. [Capturas](#capturas)
+6. [Tecnologías](#tecnologías)
+7. [Arquitectura](#arquitectura)
+8. [Configuración, compilación y ejecución](#configuración-compilación-y-ejecución)
+9. [Servicios y despliegue](#servicios-y-despliegue)
+10. [Demostración](#demostración)
+11. [Documentación](#documentación)
+12. [Recursos, librerías y licencias](#recursos-librerías-y-licencias)
 
 ---
 
@@ -67,6 +68,22 @@ Grupo de la asignatura *Programación de Aplicaciones Móviles Nativas* (ULPGC, 
 - **Joel Santana Alemán** · [@JoelSantanaAleman](https://github.com/JoelSantanaAleman)
 
 El reparto de tareas y la contribución de cada uno están en la memoria del proyecto.
+
+## Valoración del trabajo realizado
+
+Cada integrante valora por su cuenta el trabajo realizado.
+
+### Joel Santana Alemán
+
+Me he encargado de la base de la interfaz (tema, colores, tipografía y barra de navegación), de las
+pantallas de cuenta (registro, inicio de sesión y Ajustes con modo oscuro, idioma, cambio de
+contraseña y eliminación de la cuenta), de Inicio, de los ejercicios con foto y su envío, y de la
+puesta en producción: integración continua con GitHub Actions, el servidor en Render, la base de
+datos en Neon y la APK de la versión entregada. Lo que más me ha costado ha sido conectar la app
+con el servidor y desplegarlo, porque los errores aparecen fuera del código: red, certificados,
+variables de entorno. He aprendido Kotlin y Compose desde cero y a trabajar con IA revisando y
+entendiendo cada cambio. Como mejora, los enunciados de los ejercicios aún no muestran el formato
+Markdown y al eliminar la cuenta queda en el móvil parte del progreso local.
 
 ## Funcionalidades
 
