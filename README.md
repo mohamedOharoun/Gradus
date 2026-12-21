@@ -29,7 +29,7 @@
 
 1. [Descripción y objetivos](#descripción-y-objetivos)
 2. [Autores](#autores)
-3. [Valoración del trabajo realizado](#valoración-del-trabajo-realizado)
+3. [Distribución de tareas y aportaciones individuales](#distribución-de-tareas-y-aportaciones-individuales)
 4. [Funcionalidades](#funcionalidades)
 5. [Capturas](#capturas)
 6. [Tecnologías](#tecnologías)
@@ -37,8 +37,9 @@
 8. [Configuración, compilación y ejecución](#configuración-compilación-y-ejecución)
 9. [Servicios y despliegue](#servicios-y-despliegue)
 10. [Demostración](#demostración)
-11. [Documentación](#documentación)
-12. [Recursos, librerías y licencias](#recursos-librerías-y-licencias)
+11. [Valoración del trabajo realizado](#valoración-del-trabajo-realizado)
+12. [Documentación](#documentación)
+13. [Recursos, librerías y licencias](#recursos-librerías-y-licencias)
 
 ---
 
@@ -67,7 +68,46 @@ Grupo de la asignatura *Programación de Aplicaciones Móviles Nativas* (ULPGC, 
 - **Mohamed O. Haroun Zarkik** · [@mohamedOharoun](https://github.com/mohamedOharoun)
 - **Joel Santana Alemán** · [@JoelSantanaAleman](https://github.com/JoelSantanaAleman)
 
-El reparto de tareas y la contribución de cada uno están en la memoria del proyecto.
+## Distribución de tareas y aportaciones individuales
+
+El trabajo se repartió por funcionalidades completas, de modo que cada integrante se encargaba de
+una funcionalidad de principio a fin (servidor, lógica y pantallas) cuando era posible. Las
+decisiones de cada tarea se acordaban entre los dos antes de implementarlas.
+
+### Mohamed O. Haroun Zarkik
+
+- Estructura del proyecto con Kotlin Multiplatform y el módulo de lógica compartida.
+- Servidor: registro, inicio de sesión y sesiones; validación, publicación, catálogo y búsqueda de
+  cursos; progreso y sincronización; valoraciones y opiniones. Colección de pruebas de la API.
+- Aplicación: búsqueda con filtros y su mejora posterior; inscripción, progreso sin conexión y
+  sincronización con WorkManager; sesión cifrada; pestaña «Mis cursos», subida de cursos,
+  valoraciones, «Ver opiniones» y guía real de IA; ficha del curso con inscripción y baja;
+  valoraciones y opiniones; recordatorios, pausa de cursos, sus mejoras de interfaz y su
+  sincronización por cuenta (Room v5 y v6); corrección del cierre de sesión al eliminar cuenta y
+  exploración sin cuenta (modo invitado).
+- Especificación del formato de los cursos, contratos de la API y la mayoría de los documentos de
+  tarea.
+
+### Joel Santana Alemán
+
+- Diseño visual: tema, colores, tipografía, modo oscuro y logotipo.
+- Pantallas de bienvenida, registro e inicio de sesión, y su conexión real con el servidor.
+- Barra de navegación, pantalla de Inicio y primera versión de la ficha del curso.
+- Ajustes: idioma, modo oscuro, edición del perfil, cambio de contraseña, cierre de sesión y
+  eliminación de la cuenta.
+- Notas con la cámara (CameraX) y ejercicios con foto, incluidas las entregas en el servidor y su
+  contrato de API.
+- Versión para Windows del script que arranca el entorno local, integración continua con GitHub
+  Actions, imagen Docker del servidor y despliegue en Render (desde `main`) con la base de datos en
+  Neon.
+- Curso de ejemplo para la demostración, nombre e icono definitivos de la aplicación y README del
+  repositorio.
+
+### Trabajo conjunto
+
+Ambos integrantes participaron en la especificación general de la aplicación, en las normas del
+proyecto, en las decisiones de cada tarea, en las pruebas manuales en el emulador y en las fusiones
+de las ramas.
 
 
 ## Funcionalidades
