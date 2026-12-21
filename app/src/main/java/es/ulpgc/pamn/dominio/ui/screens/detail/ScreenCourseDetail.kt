@@ -55,14 +55,17 @@ fun ScreenCourseDetail(
     reminder: CourseReminderState?,
     reminderActions: CourseReminderActions,
     modifier: Modifier = Modifier,
+    isGuest: Boolean = false,
 ) {
     when (state) {
         // Descargando y problemas: las mismas pantallas que el camino (descargan el mismo curso).
         CourseDetailState.Loading -> CourseLoadingContent(onBack = actions.onBack, modifier = modifier)
         is CourseDetailState.Problem ->
             CourseProblemContent(state.problem, onRetry = actions.onRetry, onBack = actions.onBack, modifier = modifier)
-        is CourseDetailState.Ready ->
-            ReadyContent(state, actions, selectedTab, onSelectTab, opinions, opinionsActions, reminder, reminderActions, modifier)
+        is CourseDetailState.Ready -> ReadyContent(
+            state, actions, selectedTab, onSelectTab, opinions, opinionsActions,
+            reminder, reminderActions, modifier, isGuest,
+        )
     }
 }
 
@@ -79,6 +82,7 @@ private fun ReadyContent(
     reminder: CourseReminderState?,
     reminderActions: CourseReminderActions,
     modifier: Modifier,
+    isGuest: Boolean,
 ) {
     val listState = rememberLazyListState()
     // derivedStateOf: solo recompone cuando el booleano cambia, no en cada fotograma del scroll.
@@ -89,7 +93,7 @@ private fun ReadyContent(
         // La cabecera tintada llega hasta detrás de la barra de estado (statusBarsPadding en la
         // cabecera) y la barra inferior gestiona navigationBarsPadding().
         contentWindowInsets = WindowInsets(0),
-        bottomBar = { DetailBottomBar(state, actions) },
+        bottomBar = { DetailBottomBar(state, actions, isGuest) },
     ) { innerPadding ->
         LazyColumn(
             state = listState,
@@ -152,9 +156,14 @@ private fun ReadyContent(
     }
 }
 
-// Barra inferior fija con el botón principal («Inscribirse al curso» / «Inscribiendo…» o «Ir al curso →»).
+// Barra inferior fija con el botón principal («Inscribirse al curso» / «Inscribiendo…», «Ir al curso →»
+// o, sin cuenta, «Inicia sesión para inscribirte»).
 @Composable
-private fun DetailBottomBar(state: CourseDetailState.Ready, actions: CourseDetailActions) {
+private fun DetailBottomBar(
+    state: CourseDetailState.Ready,
+    actions: CourseDetailActions,
+    isGuest: Boolean,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
@@ -170,10 +179,10 @@ private fun DetailBottomBar(state: CourseDetailState.Ready, actions: CourseDetai
                 contentAlignment = Alignment.Center,
             ) {
                 PrimaryButton(
-                    text = ctaButtonText(state.enrolled, state.enrolling).asString(),
-                    onClick = if (state.enrolled) actions.onStart else actions.onEnroll,
-                    enabled = state.enrolled || !state.enrolling,
-                    trailingIcon = R.drawable.ic_arrow_forward.takeIf { state.enrolled },
+                    text = ctaButtonText(state.enrolled, state.enrolling, isGuest).asString(),
+                    onClick = if (!isGuest && state.enrolled) actions.onStart else actions.onEnroll,
+                    enabled = isGuest || state.enrolled || !state.enrolling,
+                    trailingIcon = R.drawable.ic_arrow_forward.takeIf { !isGuest && state.enrolled },
                     modifier = Modifier.widthIn(max = 520.dp),
                 )
             }

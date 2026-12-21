@@ -194,6 +194,7 @@
     <string name="detail_progress_completed">Completed</string>
     <string name="detail_progress_completed_description">Completed. %1$s</string>
     <string name="detail_enroll">Enroll in course</string>
+    <string name="detail_login_to_enroll">Log in to enroll</string>
     <string name="detail_go_to_course">Go to course</string>
     <string name="detail_more_options">More options</string>
     <string name="detail_pause_course">Pause course</string>

@@ -34,7 +34,11 @@ private val reminderOn = CourseReminderState(
 // `reminder` solo se pinta con el curso inscrito; las previews de la tarjeta están en
 // detail/reminder/CourseReminderCardPreviews.kt.
 @Composable
-private fun Preview(state: CourseDetailState, reminder: CourseReminderState? = null) {
+private fun Preview(
+    state: CourseDetailState,
+    reminder: CourseReminderState? = null,
+    isGuest: Boolean = false,
+) {
     GradusTheme {
         ScreenCourseDetail(
             state = state,
@@ -45,9 +49,14 @@ private fun Preview(state: CourseDetailState, reminder: CourseReminderState? = n
             opinionsActions = CourseOpinionsActions.Empty,
             reminder = reminder,
             reminderActions = CourseReminderActions.Empty,
+            isGuest = isGuest,
         )
     }
 }
+
+@LightDarkPreviews
+@Composable
+private fun GuestPreview() = Preview(CourseDetailState.Ready(published, enrolled = false), isGuest = true)
 
 @LightDarkPreviews
 @Composable

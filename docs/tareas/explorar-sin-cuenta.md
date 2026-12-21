@@ -2,7 +2,7 @@
 
 Rama: `dev/guest-browsing` (desde `develop` en `e481053`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **Paso 1 revisado (`APROBADO`); siguiente: Paso 2 (`ScreenCourseDetail` en modo invitado)** (2026-12-21).
+Estado: **Pasos 1 y 2 revisados (`APROBADO`); siguiente: Paso 3 (rutas de invitado y cableado en `GradusNavHost`)** (2026-12-21).
 
 Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Buscar y Ficha), [`buscar-cursos.md`](buscar-cursos.md), [`mejora-busqueda-filtros.md`](mejora-busqueda-filtros.md), [`ficha-e-inscripcion-curso.md`](ficha-e-inscripcion-curso.md) y [`valoraciones-app.md`](valoraciones-app.md).
 
@@ -12,11 +12,10 @@ Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Bus
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-21):** Paso 1 revisado (`APROBADO`) en `dev/guest-browsing`: `ScreenSearch` acepta `onBack: (() -> Unit)? = null` y `showPreferredTags: Boolean = true` (propagado hasta `TagFilterSection`; defaults conservan el uso con sesión, `MainNavGraph.kt` intacto).
-- **Para el Paso 3:** `guestSearchDestination` debe pasar `onBack` y `showPreferredTags = false` a `ScreenSearch`.
-- **Tests del Paso 1:** `ScreenSearchGuestTest` (4) y 3 nuevos en `FilterSheetTest` están solo compilados; se ejecutan en el emulador en el Paso 4.
-- **Decisiones cerradas:** rutas `Route.GuestSearch` y `Route.GuestCourseDetail` fuera de `Route.Main`; en ficha sin cuenta, botón inferior **«Inicia sesión para inscribirte»** (Opción A, `isGuest`) hacia `Route.Login`, sin recordatorio, sin menú `⋮` y sin tarjeta/hoja de valoración; `onEnroll` nunca llama a `detailViewModel.onEnroll()`.
-- **Siguiente paso:** Paso 2, propuesta del Implementador para `ScreenCourseDetail` en modo invitado.
+- **Dónde estamos (2026-12-21):** Pasos 1 y 2 revisados (`APROBADO`) en `dev/guest-browsing`. `ScreenSearch` acepta `onBack` y `showPreferredTags`; `ScreenCourseDetail` y `ctaButtonText` aceptan `isGuest = false` (defaults conservan el uso con sesión; `CourseDetailDestination.kt` y `MainNavGraph.kt` intactos). `PrimaryButton` usa `.heightIn(min = 56.dp)` y texto centrado.
+- **Para el Paso 3:** `guestSearchDestination` pasa `onBack` y `showPreferredTags = false`; `guestCourseDetailDestination` pasa `isGuest = true` y `reminder = null`, y su `onEnroll` navega a `Route.Login` **sin llamar a `detailViewModel.onEnroll()`**. Rutas `Route.GuestSearch` y `Route.GuestCourseDetail` fuera de `Route.Main` (sin tocar `StartState.mainExit` ni `isInMain()`).
+- **Tests instrumentales pendientes:** los de los Pasos 1 y 2 (`ScreenSearchGuestTest`, `FilterSheetTest`, `GuestCourseDetailTest`, `PrimaryButtonTest`) solo están compilados; se ejecutan en el Paso 4 (incluyendo `ui.components`).
+- **Siguiente paso:** Paso 3, propuesta del Implementador de rutas y cableado.
 
 ---
 
@@ -102,7 +101,7 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
   - **Tests mínimos:** `FilterSheetTest` (con `showPreferredTags = false` no aparecen ni «Tus etiquetas» ni «Personalizar mis etiquetas», pero sí el campo `#` y los chips seleccionados; con `true` sigue igual) + test instrumentado de `ScreenSearch` con `onBack` (botón atrás ≥ 48 dp dispara callback; sin `onBack` no aparece; ES/EN).
   - **Aceptación:** `./gradlew :app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.ui.screens.search.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` en verde (0 errores).
 
-- [ ] **Paso 2 — `ScreenCourseDetail` en modo invitado.**
+- [x] **Paso 2 — `ScreenCourseDetail` en modo invitado.**
   - Añadir `isGuest: Boolean = false` en `ScreenCourseDetail` y `ctaButtonText(enrolled, enrolling, isGuest = false)` devolviendo `R.string.detail_login_to_enroll` («Inicia sesión para inscribirte» / «Log in to enroll») cuando `isGuest == true`, sin flecha final y siempre habilitado (D3).
   - Textos ES/EN en `values/strings.xml` y `values-en/strings.xml`, y preview claro/oscuro en `ScreenCourseDetailPreviews.kt` (ficha en modo invitado).
   - **Tests mínimos:** JVM (`CourseDetailTextsTest` con `isGuest = true` en ES/EN) + instrumentados (`ScreenCourseDetailTest` o `GuestCourseDetailTest`: muestra «Inicia sesión para inscribirte» / «Log in to enroll», clic ≥ 48 dp invoca `onEnroll`, no muestra menú `⋮` ni recordatorio, y permite abrir la pestaña «Opiniones» sin tarjeta «Valora el curso»).
@@ -117,7 +116,7 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
 
 - [ ] **Paso 4 — Cierre de rama, emulador y documentación.**
   - Batería completa JVM + Lint: `./gradlew :app:testDebugUnitTest :app:lintDebug`.
-  - Pase instrumentado en emulador con `adb shell am instrument` sobre `ui.navigation`, `ui.screens.search` y `ui.screens.detail`.
+  - Pase instrumentado en emulador con `adb shell am instrument` sobre `ui.navigation`, `ui.screens.search`, `ui.screens.detail` y `ui.components` (por el cambio en `PrimaryButton`).
   - Redactar guía breve de prueba manual (ES/EN, claro/oscuro, TalkBack, flujo completo: Bienvenida → Explorar sin cuenta → filtrar sin «Tus etiquetas» → abrir ficha → pestaña Opiniones → pulsar «Inicia sesión para inscribirte» → volver atrás → iniciar sesión y comprobar que atrás en Inicio cierra la app).
   - Actualizar [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Buscar y Ficha reflejando el modo sin cuenta).
 
@@ -128,7 +127,8 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
 - **2026-12-21:** Documento de tarea creado en `dev/guest-browsing` (`e481053`). Decisiones D1–D4 (Opción A + ocultar etiquetas preferidas en filtros) cerradas; sin código modificado todavía.
 - **2026-12-21 (paso previo, revisada):** `ScreenSearchTest.kt` (56 `@Test`) dividido en `ScreenSearchTest` (16), `ScreenSearchFiltersTest` (20), `ScreenSearchStatesTest` (15), `ScreenSearchScrollTest` (5) y `ScreenSearchTestSupport.kt`; nombres idénticos a `HEAD`, compilado y 56/56 en verde en emulador.
 - **2026-12-21 (Paso 1, revisado):** añadidos `onBack: (() -> Unit)? = null` y `showPreferredTags: Boolean = true` en `ScreenSearch` (propagado a `FilterSheet` → `FilterSheetContent` → `TagFilterSection`), con previews claro/oscuro (`GuestSearchPreview` y `TagFilterSectionWithoutPreferredPreview`). Añadidos 3 tests en `FilterSheetTest` y 4 en `ScreenSearchGuestTest` (reutilizando `ScreenSearchTestSupport`). Unitarios de `ui.screens.search.*` (211/211) y `lintDebug` (0 errores, 0 avisos) en verde; instrumentados solo compilados (sus tests instrumentados se ejecutan en el Paso 4).
+- **2026-12-21 (Paso 2, revisado):** añadidos `isGuest: Boolean = false` en `ScreenCourseDetail` y `ctaButtonText`, el texto `detail_login_to_enroll` en ES/EN, `GuestPreview` (`@LightDarkPreviews`) y el ajuste en `PrimaryButton` (`.heightIn(min = 56.dp)` y `TextAlign.Center`) para evitar cortes con letra grande en pantalla estrecha. Añadidos 2 tests JVM en `CourseDetailTextsTest`, 6 instrumentados en `GuestCourseDetailTest` y 2 en `PrimaryButtonTest` (los instrumentados solo están compilados; sus tests instrumentados se ejecutan en el Paso 4).
 
 ## Siguiente paso
 
-**Paso 2:** el Implementador propone, sin editar código, los cambios de `ScreenCourseDetail` / `CourseDetailTexts` en modo invitado (`isGuest`, `detail_login_to_enroll`).
+**Paso 3:** el Implementador propone, sin editar código, las rutas `Route.GuestSearch` / `Route.GuestCourseDetail`, `GuestDestinations.kt` y el cableado de `onExploreCourses` en `GradusNavHost.kt` (ver Relevo).
