@@ -69,20 +69,6 @@ Grupo de la asignatura *Programación de Aplicaciones Móviles Nativas* (ULPGC, 
 
 El reparto de tareas y la contribución de cada uno están en la memoria del proyecto.
 
-## Valoración del trabajo realizado
-
-Cada integrante valora por su cuenta el trabajo realizado.
-
-### Joel Santana Alemán
-
-Me he encargado de la base de la interfaz (tema, colores, tipografía y barra de navegación), de las
-pantallas de cuenta (registro, inicio de sesión y Ajustes con modo oscuro, idioma, cambio de
-contraseña y eliminación de la cuenta), de Inicio, de los ejercicios con foto y su envío, y de la
-puesta en producción: integración continua con GitHub Actions, el servidor en Render, la base de
-datos en Neon y la APK de la versión entregada. Lo que más me ha costado ha sido conectar la app
-con el servidor y desplegarlo, porque los errores aparecen fuera del código: red, certificados,
-variables de entorno. He aprendido Kotlin y Compose desde cero y a trabajar con IA revisando y
-entendiendo cada cambio.
 
 ## Funcionalidades
 
@@ -312,6 +298,27 @@ Cursos de ejemplo listos para publicar desde **Mis cursos**:
 [`ejemplo-grafos.json`](backend/src/test/resources/courses/valid/ejemplo-grafos.json) y
 [`defensa.json`](backend/src/test/resources/courses/valid/defensa.json). El formato está explicado en
 [`backend/docs/especificacion-cursos-v1.md`](backend/docs/especificacion-cursos-v1.md).
+
+
+## Valoración del trabajo realizado
+
+Cada integrante valora por su cuenta el trabajo realizado.
+
+### Joel Santana Alemán
+
+Me he encargado de la base de la interfaz (tema, colores, tipografía y barra de navegación), de las
+pantallas de cuenta (registro, inicio de sesión y Ajustes con modo oscuro, idioma, cambio de
+contraseña y eliminación de la cuenta), de Inicio, de los ejercicios con foto y su envío, y de la
+puesta en producción: integración continua con GitHub Actions, el servidor en Render, la base de
+datos en Neon y la APK de la versión entregada. Lo que más me ha costado ha sido conectar la app
+con el servidor y desplegarlo, porque los errores aparecen fuera del código: red, certificados,
+variables de entorno. He aprendido Kotlin y Compose desde cero y a trabajar con IA revisando y
+entendiendo cada cambio.
+
+### Mohamed O. Haroun Zarkik
+
+La realización de este trabajo mediante el uso de agentes me ha resultado sumamente interesante. En primer lugar, ha sido la primera vez que he aplicado la IA con agentes, saltando del uso desde solo un chat. Esto me ha permitido no solo interactuar con LLMs en una nueva interfaz, sino en hacer uso de nuevas dinámicas: uso de archivos markdown para definir las reglas y tareas; pensar en cómo distribuir las tareas en diferentes subagentes; y, por último, cómo optimizar en el coste de tokens, creando prompts con instrucciones concretas y delimitando los archivos a leer. Asimismo, el uso de agentes me ha permitido crear un proyecto bastante ambicioso y grande. Por último, solo mencionar que me hubiese gustado empezar primero con las clases de Android, Kotlin y similares, para tener una mejor idea de cómo abordar el proyecto al principio, dejando los detalles de accesibilidad más adelante, comparando así lo hecho en mi trabajo.
+
 
 ## Documentación
 
