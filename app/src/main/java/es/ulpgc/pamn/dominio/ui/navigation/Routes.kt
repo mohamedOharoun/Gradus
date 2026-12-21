@@ -14,6 +14,14 @@ sealed interface Route {
     @Serializable
     data object Login : Route
 
+    // ── Sin sesión: explorar cursos sin cuenta (docs/tareas/explorar-sin-cuenta.md, D1) ──
+
+    @Serializable
+    data object GuestSearch : Route
+
+    @Serializable
+    data class GuestCourseDetail(val courseId: String) : Route
+
     // ── Con sesión: grafo anidado con la barra de navegación (docs/tareas/barra-navegacion.md) ──
 
     // El grafo entero. Se navega a Main y empieza en Home.

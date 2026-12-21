@@ -2,7 +2,7 @@
 
 Rama: `dev/guest-browsing` (desde `develop` en `e481053`). Módulo: `app/` (Compose + Material 3 + Navigation). Sin cambios en `backend/` ni en `sharedLogic/`.
 
-Estado: **Pasos 1 y 2 revisados (`APROBADO`); siguiente: Paso 3 (rutas de invitado y cableado en `GradusNavHost`)** (2026-12-21).
+Estado: **Pasos 1, 2 y 3 revisados (`APROBADO`); siguiente: Paso 4 (cierre de rama, emulador y documentación)** (2026-12-21).
 
 Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Buscar y Ficha), [`buscar-cursos.md`](buscar-cursos.md), [`mejora-busqueda-filtros.md`](mejora-busqueda-filtros.md), [`ficha-e-inscripcion-curso.md`](ficha-e-inscripcion-curso.md) y [`valoraciones-app.md`](valoraciones-app.md).
 
@@ -12,10 +12,11 @@ Referencias: [`../especificacion.md`](../especificacion.md) (§5 Bienvenida, Bus
 
 *Se **reescribe** al cerrar cada paso; nunca se acumula (máx. ~10 líneas).*
 
-- **Dónde estamos (2026-12-21):** Pasos 1 y 2 revisados (`APROBADO`) en `dev/guest-browsing`. `ScreenSearch` acepta `onBack` y `showPreferredTags`; `ScreenCourseDetail` y `ctaButtonText` aceptan `isGuest = false` (defaults conservan el uso con sesión; `CourseDetailDestination.kt` y `MainNavGraph.kt` intactos). `PrimaryButton` usa `.heightIn(min = 56.dp)` y texto centrado.
-- **Para el Paso 3:** `guestSearchDestination` pasa `onBack` y `showPreferredTags = false`; `guestCourseDetailDestination` pasa `isGuest = true` y `reminder = null`, y su `onEnroll` navega a `Route.Login` **sin llamar a `detailViewModel.onEnroll()`**. Rutas `Route.GuestSearch` y `Route.GuestCourseDetail` fuera de `Route.Main` (sin tocar `StartState.mainExit` ni `isInMain()`).
-- **Tests instrumentales pendientes:** los de los Pasos 1 y 2 (`ScreenSearchGuestTest`, `FilterSheetTest`, `GuestCourseDetailTest`, `PrimaryButtonTest`) solo están compilados; se ejecutan en el Paso 4 (incluyendo `ui.components`).
-- **Siguiente paso:** Paso 3, propuesta del Implementador de rutas y cableado.
+- **Dónde estamos (2026-12-21):** Pasos 1, 2 y 3 revisados (`APROBADO`) en `dev/guest-browsing`. Recorrido Bienvenida → `Route.GuestSearch` → `Route.GuestCourseDetail` → Login funcionando fuera de `Route.Main`, con `GuestDependencies.kt` (`GuestCatalog`, `AppGuestCatalog` perezoso, objetos vacíos) y `GuestDestinations.kt`; `GradusNavHost` recibe `guestCatalog`. Invariantes de navegación intactos. Emulador del Paso 3: 31/31 (`GradusNavHostGuestTest` 9, `StartTest` 12, `PendingCourseTest` 10).
+- **Instrumentados aún sin ejecutar:** los nuevos de `ui.screens.search` (`ScreenSearchGuestTest`, `FilterSheetTest`), `ui.screens.detail` (`GuestCourseDetailTest`) y `ui.components` (`PrimaryButtonTest`) solo están compilados.
+- **Falta en el Paso 4:** batería completa JVM + lint, pase en emulador con `adb shell am instrument`, guía de prueba manual y actualizar `docs/especificacion.md`.
+- **Opcional (sin test hoy):** que la pestaña de la ficha de invitado se conserve al volver de Login o girar (usa `rememberSaveable`, como `CourseDetailDestination.kt`).
+- **Siguiente paso:** Paso 4, cierre.
 
 ---
 
@@ -107,7 +108,7 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
   - **Tests mínimos:** JVM (`CourseDetailTextsTest` con `isGuest = true` en ES/EN) + instrumentados (`ScreenCourseDetailTest` o `GuestCourseDetailTest`: muestra «Inicia sesión para inscribirte» / «Log in to enroll», clic ≥ 48 dp invoca `onEnroll`, no muestra menú `⋮` ni recordatorio, y permite abrir la pestaña «Opiniones» sin tarjeta «Valora el curso»).
   - **Aceptación:** `./gradlew :app:testDebugUnitTest --tests "es.ulpgc.pamn.dominio.ui.screens.detail.*" :app:compileDebugAndroidTestKotlin :app:lintDebug` en verde (0 errores).
 
-- [ ] **Paso 3 — Rutas de invitado y cableado en `GradusNavHost`.**
+- [x] **Paso 3 — Rutas de invitado y cableado en `GradusNavHost`.**
   - Añadir `Route.GuestSearch` y `Route.GuestCourseDetail(val courseId: String)` en `Routes.kt` fuera de `Route.Main` (D1).
   - Crear `ui/navigation/GuestDestinations.kt` con `guestSearchDestination` y `guestCourseDetailDestination` (D2–D4: `SearchViewModel` sin inscripciones ni etiquetas preferidas; `CourseDetailViewModel` + `CourseOpinionsViewModel` sin recordatorios ni hoja de valoración; `onEnroll` navega a `Route.Login`).
   - Conectar `onExploreCourses = dropUnlessResumed { navController.navigate(Route.GuestSearch) }` y registrar `guestDestinations(navController)` en `GradusNavHost.kt` (eliminando el comentario stub).
@@ -128,7 +129,8 @@ Conectar el último botón sin acción de la pantalla de Bienvenida (**«Explora
 - **2026-12-21 (paso previo, revisada):** `ScreenSearchTest.kt` (56 `@Test`) dividido en `ScreenSearchTest` (16), `ScreenSearchFiltersTest` (20), `ScreenSearchStatesTest` (15), `ScreenSearchScrollTest` (5) y `ScreenSearchTestSupport.kt`; nombres idénticos a `HEAD`, compilado y 56/56 en verde en emulador.
 - **2026-12-21 (Paso 1, revisado):** añadidos `onBack: (() -> Unit)? = null` y `showPreferredTags: Boolean = true` en `ScreenSearch` (propagado a `FilterSheet` → `FilterSheetContent` → `TagFilterSection`), con previews claro/oscuro (`GuestSearchPreview` y `TagFilterSectionWithoutPreferredPreview`). Añadidos 3 tests en `FilterSheetTest` y 4 en `ScreenSearchGuestTest` (reutilizando `ScreenSearchTestSupport`). Unitarios de `ui.screens.search.*` (211/211) y `lintDebug` (0 errores, 0 avisos) en verde; instrumentados solo compilados (sus tests instrumentados se ejecutan en el Paso 4).
 - **2026-12-21 (Paso 2, revisado):** añadidos `isGuest: Boolean = false` en `ScreenCourseDetail` y `ctaButtonText`, el texto `detail_login_to_enroll` en ES/EN, `GuestPreview` (`@LightDarkPreviews`) y el ajuste en `PrimaryButton` (`.heightIn(min = 56.dp)` y `TextAlign.Center`) para evitar cortes con letra grande en pantalla estrecha. Añadidos 2 tests JVM en `CourseDetailTextsTest`, 6 instrumentados en `GuestCourseDetailTest` y 2 en `PrimaryButtonTest` (los instrumentados solo están compilados; sus tests instrumentados se ejecutan en el Paso 4).
+- **2026-12-21 (Paso 3, revisado):** añadidas `Route.GuestSearch` y `Route.GuestCourseDetail` fuera de `Route.Main`, creados `GuestDependencies.kt` (`GuestCatalog`, `AppGuestCatalog`, objetos vacíos y factories con `InMemoryProgressStore(NoSession)` dentro del `initializer`) y `GuestDestinations.kt`, conectado `onExploreCourses` en `GradusNavHost.kt`, y añadidos 9 tests en `GradusNavHostGuestTest`. Verificados JVM de `ui.navigation.*` (62/62), `lintDebug` (0 errores, 0 avisos) y emulador (`GradusNavHostGuestTest`, `GradusNavHostStartTest`, `GradusNavHostPendingCourseTest`: 31/31).
 
 ## Siguiente paso
 
-**Paso 3:** el Implementador propone, sin editar código, las rutas `Route.GuestSearch` / `Route.GuestCourseDetail`, `GuestDestinations.kt` y el cableado de `onExploreCourses` en `GradusNavHost.kt` (ver Relevo).
+**Paso 4 (cierre):** batería completa JVM + `lintDebug`; instrumentados en emulador de `ui.navigation`, `ui.screens.search`, `ui.screens.detail` y `ui.components` (los nuevos aún no se han ejecutado); guía de prueba manual y `docs/especificacion.md` (§5). Ver Relevo.
